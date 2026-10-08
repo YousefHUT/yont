@@ -101,14 +101,19 @@ fn build_grid(sidebar_open: bool, editor: Option<Box<dyn Component>>, active_tab
         Button::new(ID_BUTTON, if sidebar_open { "X" } else { "☰" })
             .with_style(toggle_button_style()),
     ) as Box<dyn Component>;
+    let menu_bar = Box::new(MenuBar::new(
+        ComponentId(30),
+        vec!["File".into(), "Edit".into(), "View".into(), "Help".into()],
+    )) as Box<dyn Component>;
 
     if sidebar_open {
         FlexibleGrid::new(vec![
             GridRow::new(
                 Constraint::Length(3),
-                vec![Constraint::Length(5), Constraint::Min(0)],
+                vec![Constraint::Length(5), Constraint::Length(20), Constraint::Min(0)],
             )
-            .cell(0, toggle),
+            .cell(0, toggle)
+            .cell(1, menu_bar),
             GridRow::new(
                 Constraint::Min(0),
                 vec![Constraint::Length(25), Constraint::Min(0)],
@@ -124,9 +129,10 @@ fn build_grid(sidebar_open: bool, editor: Option<Box<dyn Component>>, active_tab
         FlexibleGrid::new(vec![
             GridRow::new(
                 Constraint::Length(3),
-                vec![Constraint::Length(5), Constraint::Min(0)],
+                vec![Constraint::Length(5), Constraint::Length(20), Constraint::Min(0)],
             )
-            .cell(0, toggle),
+            .cell(0, toggle)
+            .cell(1, menu_bar),
             GridRow::new(Constraint::Min(0), vec![Constraint::Percentage(100)])
                 .cell(0, editor.unwrap_or_else(placeholder)),
         ])
@@ -262,6 +268,18 @@ fn handle_message(
                 // Focus the editor so the user can start typing immediately.
                 ctx.focused = Some(ID_EDITOR);
             }
+        }
+        AppMessage::SaveFile => {
+            if let Some(editor) = find_editor(grid)
+                && editor.save().is_ok()
+            {
+                if let Some(name) = &state.current_file {
+                    state.current_file = Some(format!("{} (saved)", name));
+                }
+            }
+        }
+        AppMessage::MenuBarClicked(_, _) => {
+            // Menu bar items clicked — overlay menus not yet implemented.
         }
         AppMessage::FocusRequested(id) => {
             ctx.focused = Some(id);

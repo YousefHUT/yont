@@ -259,6 +259,73 @@ impl EditorBuffer {
         self.clamp_cursor();
     }
 
+    /// Tab: insert 4 spaces at cursor, or at the start of each selected line.
+    pub fn indent(&mut self) {
+        if let Some((start, end)) = self.get_selection_range() {
+            // Multi-line selection: indent each line in the selection.
+            let start_line = self.text.char_to_line(start);
+            let end_line = self.text.char_to_line(end);
+            for line_idx in start_line..=end_line {
+                let line_start = self.text.line_to_char(line_idx);
+                self.text.insert(line_start, "    ");
+            }
+            // Move cursor to the end of the last indented line.
+            self.cursor_y = end_line;
+            self.cursor_x = self.line_len(end_line);
+        } else {
+            // No selection: insert 4 spaces at cursor.
+            let idx = self.cursor_char_idx();
+            self.text.insert(idx, "    ");
+            self.cursor_x += 4;
+        }
+        self.selection_anchor = None;
+        self.clamp_cursor();
+    }
+
+    /// Shift+Tab: remove up to 4 spaces from the start of the relevant line(s).
+    pub fn dedent(&mut self) {
+        if let Some((start, end)) = self.get_selection_range() {
+            // Multi-line selection: dedent each line in the selection.
+            let start_line = self.text.char_to_line(start);
+            let end_line = self.text.char_to_line(end);
+            for line_idx in start_line..=end_line {
+                let line_start = self.text.line_to_char(line_idx);
+                let line = self.text.line(line_idx);
+                let mut remove = 0;
+                for c in line.chars().take(4) {
+                    if c == ' ' {
+                        remove += 1;
+                    } else {
+                        break;
+                    }
+                }
+                if remove > 0 {
+                    self.text.remove(line_start..line_start + remove);
+                }
+            }
+            self.cursor_y = start_line;
+            self.cursor_x = 0;
+        } else {
+            // Single line: dedent the current line.
+            let line_start = self.text.line_to_char(self.cursor_y);
+            let line = self.text.line(self.cursor_y);
+            let mut remove = 0;
+            for c in line.chars().take(4) {
+                if c == ' ' {
+                    remove += 1;
+                } else {
+                    break;
+                }
+            }
+            if remove > 0 {
+                self.text.remove(line_start..line_start + remove);
+                self.cursor_x = self.cursor_x.saturating_sub(remove);
+            }
+        }
+        self.selection_anchor = None;
+        self.clamp_cursor();
+    }
+
     /// Delete: remove the char under the cursor, merging lines when the
     /// char under the cursor is a newline.
     pub fn delete_forward(&mut self) {

@@ -6,7 +6,7 @@
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
-use crossterm::event::KeyCode;
+use crossterm::event::{KeyCode, MouseEventKind};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -156,6 +156,43 @@ impl Component for FileExplorerWidget {
                         } else {
                             EventResult::Ignored
                         }
+                    }
+                    _ => EventResult::Ignored,
+                }
+            }
+            InputEvent::Mouse { kind, x, y, .. } => {
+                let area = self.last_area.get();
+                match kind {
+                    MouseEventKind::ScrollDown => {
+                        let height = area.height as usize;
+                        let total = self.items.len();
+                        let max_scroll = total.saturating_sub(height);
+                        let mut scroll_offset = self.scroll_offset.get();
+                        scroll_offset = (scroll_offset + 3).min(max_scroll);
+                        self.scroll_offset.set(scroll_offset);
+                        EventResult::handled()
+                    }
+                    MouseEventKind::ScrollUp => {
+                        let mut scroll_offset = self.scroll_offset.get();
+                        scroll_offset = scroll_offset.saturating_sub(3);
+                        self.scroll_offset.set(scroll_offset);
+                        EventResult::handled()
+                    }
+                    MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
+                        if area.contains((*x, *y).into()) {
+                            let rel_y = (*y - area.y) as usize;
+                            let clicked_idx = self.scroll_offset.get() + rel_y;
+                            if clicked_idx < self.items.len() {
+                                self.selected = clicked_idx;
+                                let item = &self.items[clicked_idx];
+                                if item.is_dir {
+                                    self.toggle_dir(clicked_idx);
+                                } else {
+                                    return EventResult::message(AppMessage::OpenFile(item.path.clone()));
+                                }
+                            }
+                        }
+                        EventResult::handled()
                     }
                     _ => EventResult::Ignored,
                 }

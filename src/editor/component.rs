@@ -1,13 +1,14 @@
 //! Phase 9 editor component: renders the rope buffer and routes input.
 
 use std::cell::Cell;
+use std::path::PathBuf;
 
-use crossterm::event::{KeyCode, KeyModifiers};
+use crossterm::event::{KeyCode, KeyModifiers, MouseEventKind};
 use ratatui::{
     Frame,
     layout::Rect,
     style::Color,
-    widgets::Paragraph,
+    widgets::{Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
 };
 
 use dok::prelude::*;
@@ -23,6 +24,8 @@ pub struct EditorWidget {
     scroll_x: usize,
     /// Area from the last render, for mouse hit-testing later.
     last_area: Cell<Option<Rect>>,
+    /// Path of the currently open file, if any.
+    current_file_path: Option<PathBuf>,
 }
 
 impl EditorWidget {
@@ -33,6 +36,7 @@ impl EditorWidget {
             scroll_y: 0,
             scroll_x: 0,
             last_area: Cell::new(None),
+            current_file_path: None,
         }
     }
 
@@ -44,6 +48,16 @@ impl EditorWidget {
         self.buffer = EditorBuffer::from_rope(rope);
         self.scroll_y = 0;
         self.scroll_x = 0;
+        self.current_file_path = Some(path.to_path_buf());
+        Ok(())
+    }
+
+    /// Save the buffer to the current file path.
+    pub fn save(&self) -> std::io::Result<()> {
+        if let Some(path) = &self.current_file_path {
+            let mut file = std::fs::File::create(path)?;
+            self.buffer.text.write_to(&mut file)?;
+        }
         Ok(())
     }
 
@@ -60,6 +74,23 @@ impl EditorWidget {
             self.scroll_x = self.buffer.cursor_x + 1 - width;
         }
     }
+
+    /// Map a mouse click (x, y) to a logical cursor position.
+    /// Returns (cursor_x, cursor_y) or None if the click is outside the text area.
+    fn click_to_cursor(&self, x: u16, y: u16, area: Rect, gutter_width: usize) -> Option<(usize, usize)> {
+        let text_x = area.x + gutter_width as u16;
+        let text_y = area.y;
+        if x < text_x || y < text_y {
+            return None;
+        }
+        let rel_x = (x - text_x) as usize + self.scroll_x;
+        let rel_y = (y - text_y) as usize + self.scroll_y;
+        if rel_y >= self.buffer.line_count() {
+            return None;
+        }
+        let max_x = self.buffer.line_len(rel_y);
+        Some((rel_x.min(max_x), rel_y))
+    }
 }
 
 impl Component for EditorWidget {
@@ -73,12 +104,13 @@ impl Component for EditorWidget {
                 if !ctx.is_focused(self.id) {
                     return EventResult::Ignored;
                 }
-                // Ctrl-modified keys are reserved for word jumps / shortcuts;
-                // only pass genuine Ctrl+Char combos back out.
                 let ctrl = modifiers.contains(KeyModifiers::CONTROL);
                 let shift = modifiers.contains(KeyModifiers::SHIFT);
                 if ctrl {
                     match code {
+                        KeyCode::Char('s') => {
+                            return EventResult::message(AppMessage::SaveFile);
+                        }
                         KeyCode::Left => self.buffer.move_word_left(shift),
                         KeyCode::Right => self.buffer.move_word_right(shift),
                         _ => return EventResult::Ignored,
@@ -109,6 +141,13 @@ impl Component for EditorWidget {
                     KeyCode::Right => self.buffer.move_right(shift),
                     KeyCode::Up => self.buffer.move_up(shift),
                     KeyCode::Down => self.buffer.move_down(shift),
+                    KeyCode::Tab => {
+                        if shift {
+                            self.buffer.dedent();
+                        } else {
+                            self.buffer.indent();
+                        }
+                    }
                     _ => return EventResult::Ignored,
                 }
                 let gutter = self.buffer.line_count().to_string().len().max(3) + 1;
@@ -119,6 +158,52 @@ impl Component for EditorWidget {
                     .unwrap_or((80, 24));
                 self.ensure_cursor_visible(w.saturating_sub(gutter), h);
                 EventResult::Consumed(None)
+            }
+            InputEvent::Mouse { kind, x, y, .. } => {
+                if !ctx.is_focused(self.id) {
+                    return EventResult::Ignored;
+                }
+                let area = self.last_area.get().unwrap_or(Rect::default());
+                let gutter_width = self.buffer.line_count().to_string().len().max(3) + 1;
+                match kind {
+                    MouseEventKind::ScrollDown => {
+                        let height = area.height as usize;
+                        let total = self.buffer.line_count();
+                        let max_scroll = total.saturating_sub(height);
+                        self.scroll_y = (self.scroll_y + 3).min(max_scroll);
+                        EventResult::handled()
+                    }
+                    MouseEventKind::ScrollUp => {
+                        self.scroll_y = self.scroll_y.saturating_sub(3);
+                        EventResult::handled()
+                    }
+                    MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
+                        if let Some((cx, cy)) = self.click_to_cursor(*x, *y, area, gutter_width) {
+                            self.buffer.cursor_x = cx;
+                            self.buffer.cursor_y = cy;
+                            self.buffer.selection_anchor = Some((cx, cy));
+                            self.ensure_cursor_visible(
+                                (area.width as usize).saturating_sub(gutter_width),
+                                area.height as usize,
+                            );
+                            return EventResult::handled();
+                        }
+                        EventResult::Ignored
+                    }
+                    MouseEventKind::Drag(crossterm::event::MouseButton::Left) => {
+                        if let Some((cx, cy)) = self.click_to_cursor(*x, *y, area, gutter_width) {
+                            self.buffer.cursor_x = cx;
+                            self.buffer.cursor_y = cy;
+                            self.ensure_cursor_visible(
+                                (area.width as usize).saturating_sub(gutter_width),
+                                area.height as usize,
+                            );
+                            return EventResult::handled();
+                        }
+                        EventResult::Ignored
+                    }
+                    _ => EventResult::Ignored,
+                }
             }
             _ => EventResult::Ignored,
         }
@@ -193,6 +278,30 @@ impl Component for EditorWidget {
         let ratatui_lines: Vec<ratatui::text::Line<'static>> =
             lines.iter().map(|l| l.to_ratatui()).collect();
         frame.render_widget(Paragraph::new(ratatui_lines), area);
+
+        // ---- Scrollbar on the right edge ----
+        let show_scrollbar = total > height;
+        if show_scrollbar {
+            let max_offset = total.saturating_sub(height);
+            let position = if max_offset == 0 {
+                0
+            } else {
+                self.scroll_y.min(max_offset)
+            };
+            let mut sb_state = ScrollbarState::new(total)
+                .position(position)
+                .viewport_content_length(height);
+            frame.render_stateful_widget(
+                Scrollbar::new(ScrollbarOrientation::VerticalRight),
+                Rect {
+                    x: area.x + area.width.saturating_sub(1),
+                    y: area.y,
+                    width: 1,
+                    height: area.height,
+                },
+                &mut sb_state,
+            );
+        }
 
         // Map logical cursor to terminal coordinates, offset by the gutter.
         if ctx.is_focused(self.id) {
