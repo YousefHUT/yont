@@ -11,6 +11,13 @@ pub struct EditorBuffer {
     /// Logical cursor position (0-indexed).
     pub cursor_x: usize,
     pub cursor_y: usize,
+    /// Anchor (x, y) where the current selection started, if any.
+    pub selection_anchor: Option<(usize, usize)>,
+}
+
+/// Word characters: alphanumeric or underscore.
+fn is_word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
 }
 
 impl Default for EditorBuffer {
@@ -25,6 +32,7 @@ impl EditorBuffer {
             text: Rope::new(),
             cursor_x: 0,
             cursor_y: 0,
+            selection_anchor: None,
         }
     }
 
@@ -33,6 +41,7 @@ impl EditorBuffer {
             text,
             cursor_x: 0,
             cursor_y: 0,
+            selection_anchor: None,
         };
         buf.clamp_cursor();
         buf
@@ -84,10 +93,39 @@ impl EditorBuffer {
     }
 
     // ------------------------------------------------------------------
-    // Cursor movement
+    // Selection & movement
     // ------------------------------------------------------------------
 
-    pub fn move_left(&mut self) {
+    /// Anchor bookkeeping for every movement command: with `extend`, seed
+    /// the anchor at the current cursor position (once); without it, the
+    /// selection collapses.
+    fn begin_move(&mut self, extend: bool) {
+        if extend {
+            if self.selection_anchor.is_none() {
+                self.selection_anchor = Some((self.cursor_x, self.cursor_y));
+            }
+        } else {
+            self.selection_anchor = None;
+        }
+    }
+
+    /// Ordered `(start, end)` 1D char indices of the current selection,
+    /// or `None` when there is no active selection (or it's empty).
+    pub fn get_selection_range(&self) -> Option<(usize, usize)> {
+        let (ax, ay) = self.selection_anchor?;
+        let a = self
+            .text
+            .line_to_char(ay.min(self.text.len_lines().saturating_sub(1)))
+            + ax.min(self.line_len(ay));
+        let b = self.cursor_char_idx();
+        if a == b {
+            return None;
+        }
+        Some(if a <= b { (a, b) } else { (b, a) })
+    }
+
+    pub fn move_left(&mut self, extend: bool) {
+        self.begin_move(extend);
         if self.cursor_x > 0 {
             self.cursor_x -= 1;
         } else if self.cursor_y > 0 {
@@ -97,7 +135,8 @@ impl EditorBuffer {
         }
     }
 
-    pub fn move_right(&mut self) {
+    pub fn move_right(&mut self, extend: bool) {
+        self.begin_move(extend);
         if self.cursor_x < self.line_len(self.cursor_y) {
             self.cursor_x += 1;
         } else if self.cursor_y + 1 < self.text.len_lines() {
@@ -107,7 +146,8 @@ impl EditorBuffer {
         }
     }
 
-    pub fn move_up(&mut self) {
+    pub fn move_up(&mut self, extend: bool) {
+        self.begin_move(extend);
         if self.cursor_y > 0 {
             self.cursor_y -= 1;
             let max_x = self.line_len(self.cursor_y);
@@ -117,7 +157,8 @@ impl EditorBuffer {
         }
     }
 
-    pub fn move_down(&mut self) {
+    pub fn move_down(&mut self, extend: bool) {
+        self.begin_move(extend);
         if self.cursor_y + 1 < self.text.len_lines() {
             self.cursor_y += 1;
             let max_x = self.line_len(self.cursor_y);
@@ -125,6 +166,54 @@ impl EditorBuffer {
                 self.cursor_x = max_x;
             }
         }
+    }
+
+    /// `Ctrl+Left`: jump to the start of the previous alphanumeric word
+    /// (skipping any whitespace/separators in between).
+    pub fn move_word_left(&mut self, extend: bool) {
+        self.begin_move(extend);
+        let mut idx = self.cursor_char_idx();
+        // Skip whitespace / non-word chars to the left.
+        while idx > 0 && !is_word_char(self.text.char(idx - 1)) {
+            idx -= 1;
+        }
+        // Skip the word chars themselves.
+        while idx > 0 && is_word_char(self.text.char(idx - 1)) {
+            idx -= 1;
+        }
+        self.set_cursor_from_char_idx(idx);
+    }
+
+    /// `Ctrl+Right`: jump to the end of the next alphanumeric word
+    /// (skipping any whitespace/separators in between).
+    pub fn move_word_right(&mut self, extend: bool) {
+        self.begin_move(extend);
+        let mut idx = self.cursor_char_idx();
+        let len = self.text.len_chars();
+        // Skip whitespace / non-word chars to the right.
+        while idx < len && !is_word_char(self.text.char(idx)) {
+            idx += 1;
+        }
+        // Skip the word chars themselves.
+        while idx < len && is_word_char(self.text.char(idx)) {
+            idx += 1;
+        }
+        self.set_cursor_from_char_idx(idx);
+    }
+
+    /// Convert a 1D char index back to the logical cursor position.
+    fn set_cursor_from_char_idx(&mut self, idx: usize) {
+        let y = self.text.char_to_line(idx.min(self.text.len_chars()));
+        self.cursor_y = y;
+        self.cursor_x = idx.min(self.text.len_chars()) - self.text.line_to_char(y);
+        // A cursor may sit on the '\n' of a line — pull it back to EOL.
+        let max_x = self.line_len(self.cursor_y);
+        if self.cursor_x > max_x {
+            // e.g. idx pointed at the newline of line y-1's content;
+            // clamp keeps us on the same line's tail.
+            self.cursor_x = max_x;
+        }
+        self.clamp_cursor();
     }
 
     // ------------------------------------------------------------------
@@ -135,6 +224,7 @@ impl EditorBuffer {
         let idx = self.cursor_char_idx();
         self.text.insert_char(idx, c);
         self.cursor_x += 1;
+        self.selection_anchor = None;
         self.clamp_cursor();
     }
 
@@ -143,6 +233,7 @@ impl EditorBuffer {
         self.text.insert_char(idx, '\n');
         self.cursor_y += 1;
         self.cursor_x = 0;
+        self.selection_anchor = None;
         self.clamp_cursor();
     }
 
@@ -164,6 +255,7 @@ impl EditorBuffer {
             self.cursor_y -= 1;
             self.cursor_x = prev_len;
         }
+        self.selection_anchor = None;
         self.clamp_cursor();
     }
 
@@ -184,6 +276,7 @@ impl EditorBuffer {
                 self.cursor_x = prev_len;
             }
         }
+        self.selection_anchor = None;
         self.clamp_cursor();
     }
 }
