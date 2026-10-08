@@ -1,0 +1,13 @@
+[package]
+name = "yont-editor"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "yont"
+path = "src/main.rs"
+
+[dependencies]
+dok = { package = "dok-lib", path = "../dok-lib" }
+crossterm = "0.29"
+ratatui = "0.30"
