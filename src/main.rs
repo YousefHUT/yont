@@ -13,7 +13,7 @@ use crossterm::{
 use ratatui::{
     Frame as RatatuiFrame, Terminal,
     backend::CrosstermBackend,
-    layout::{Constraint, Rect},
+    layout::{Constraint, Direction, Layout, Rect},
 };
 
 use dok::prelude::*;
@@ -22,8 +22,10 @@ use dok::theme::{BorderStyle, Padding, Style, WidgetStyle};
 use ratatui::style::Color;
 
 mod editor;
+mod sidebar;
 
 use editor::{EditorBuffer, EditorWidget};
+use sidebar::FileExplorerWidget;
 
 /// RAII guard: restores the terminal even on panic/early return.
 struct TerminalGuard;
@@ -52,6 +54,8 @@ const ID_SIDEBAR_TAB: ComponentId = ComponentId(20);
 struct AppState {
     sidebar_open: bool,
     active_sidebar_tab: usize,
+    /// Name of the currently open file, if any.
+    current_file: Option<String>,
 }
 
 impl Default for AppState {
@@ -59,6 +63,7 @@ impl Default for AppState {
         Self {
             sidebar_open: false,
             active_sidebar_tab: 0,
+            current_file: None,
         }
     }
 }
@@ -81,7 +86,7 @@ fn sidebar_tabs() -> Tab {
     Tab::new(
         ID_SIDEBAR_TAB,
         vec![
-            ("Files".into(), Box::new(Label::new(ComponentId(21), "File Explorer here")) as Box<dyn Component>),
+            ("Files".into(), Box::new(FileExplorerWidget::new(ComponentId(21))) as Box<dyn Component>),
             ("Git".into(), Box::new(Label::new(ComponentId(22), "Git status here")) as Box<dyn Component>),
             ("Ext".into(), Box::new(Label::new(ComponentId(23), "Extensions here")) as Box<dyn Component>),
         ],
@@ -177,7 +182,20 @@ fn run(terminal: &mut Terminal<CrosstermBackend<Stdout>>, file_path: &str) -> io
     loop {
         terminal.draw(|frame: &mut RatatuiFrame| {
             let area: Rect = frame.area();
-            grid.draw(frame, area, &ctx);
+            // Split off a 1-row status bar at the bottom.
+            let rows = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Min(0), Constraint::Length(1)])
+                .split(area);
+            grid.draw(frame, rows[0], &ctx);
+            // Status bar: show the currently open file.
+            let status = match &state.current_file {
+                Some(name) => format!(" {}", name),
+                None => " No file".to_string(),
+            };
+            let status_bar = ratatui::widgets::Paragraph::new(status)
+                .style(ratatui::style::Style::default().fg(Color::Black).bg(Color::White));
+            frame.render_widget(status_bar, rows[1]);
         })?;
 
         match event::read()? {
@@ -189,8 +207,9 @@ fn run(terminal: &mut Terminal<CrosstermBackend<Stdout>>, file_path: &str) -> io
                 if key.code == KeyCode::Esc {
                     break;
                 }
-                // Global hotkey: F4 toggles the sidebar.
-                if key.code == KeyCode::F(4) {
+                // Global hotkey: Ctrl+B toggles the sidebar (VS Code standard).
+                if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('b')
+                {
                     state.sidebar_open = !state.sidebar_open;
                     rebuild(&mut grid, &state);
                     continue;
@@ -234,11 +253,37 @@ fn handle_message(
             state.sidebar_open = !state.sidebar_open;
             rebuild(grid, state);
         }
+        AppMessage::OpenFile(path) => {
+            // Find the editor widget in the grid and load the file.
+            if let Some(editor) = find_editor(grid)
+                && editor.load_file(&path).is_ok()
+            {
+                state.current_file = path.file_name().map(|n| n.to_string_lossy().to_string());
+                // Focus the editor so the user can start typing immediately.
+                ctx.focused = Some(ID_EDITOR);
+            }
+        }
         AppMessage::FocusRequested(id) => {
             ctx.focused = Some(id);
         }
         _ => {}
     }
+}
+
+/// Find the editor widget anywhere in the grid tree.
+fn find_editor(grid: &mut FlexibleGrid) -> Option<&mut EditorWidget> {
+    for row in &mut grid.rows {
+        for cell in &mut row.cells {
+            if let Some(child) = cell
+                && child.id() == ID_EDITOR
+            {
+                // Downcast via Any: Component: Any, so we can coerce.
+                let any: &mut dyn std::any::Any = child;
+                return any.downcast_mut::<EditorWidget>();
+            }
+        }
+    }
+    None
 }
 
 fn main() -> io::Result<()> {

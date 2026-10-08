@@ -36,6 +36,17 @@ impl EditorWidget {
         }
     }
 
+    /// Load a file from disk into the editor buffer.
+    /// Resets cursor and scroll offsets to the beginning.
+    pub fn load_file(&mut self, path: &std::path::Path) -> std::io::Result<()> {
+        let file = std::fs::File::open(path)?;
+        let rope = ropey::Rope::from_reader(file).unwrap_or_default();
+        self.buffer = EditorBuffer::from_rope(rope);
+        self.scroll_y = 0;
+        self.scroll_x = 0;
+        Ok(())
+    }
+
     /// Adjust scroll offsets so the cursor is visible.
     fn ensure_cursor_visible(&mut self, width: usize, height: usize) {
         if self.buffer.cursor_y < self.scroll_y {
