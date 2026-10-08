@@ -18,6 +18,8 @@ use ratatui::{
 
 use dok::prelude::*;
 use dok::layout::{FlexibleGrid, GridRow};
+use dok::theme::{BorderStyle, Padding, Style, WidgetStyle};
+use ratatui::style::Color;
 
 mod editor;
 
@@ -61,14 +63,27 @@ impl Default for AppState {
     }
 }
 
+/// Borderless toggle-button style: zero border thickness, zero padding.
+fn toggle_button_style() -> WidgetStyle {
+    let base = Style::new()
+        .border(BorderStyle::None)
+        .padding(Padding::ZERO)
+        .bg(Color::Reset)
+        .fg(Color::Gray);
+    WidgetStyle {
+        normal: base.clone(),
+        hover: base.clone().fg(Color::White).bold(),
+        focused: base.fg(Color::Black).bg(Color::Gray).bold(),
+    }
+}
+
 fn sidebar_tabs() -> Tab {
     Tab::new(
         ID_SIDEBAR_TAB,
         vec![
-            ("Files".into(), Box::new(Label::new(ComponentId(21), "File Explorer goes here")) as Box<dyn Component>),
-            ("Git".into(), Box::new(Label::new(ComponentId(22), "Git status goes here")) as Box<dyn Component>),
-            ("Extensions".into(), Box::new(Label::new(ComponentId(23), "Extensions go here")) as Box<dyn Component>),
-            ("Settings".into(), Box::new(Label::new(ComponentId(24), "Settings go here")) as Box<dyn Component>),
+            ("Files".into(), Box::new(Label::new(ComponentId(21), "File Explorer here")) as Box<dyn Component>),
+            ("Git".into(), Box::new(Label::new(ComponentId(22), "Git status here")) as Box<dyn Component>),
+            ("Ext".into(), Box::new(Label::new(ComponentId(23), "Extensions here")) as Box<dyn Component>),
         ],
     )
 }
@@ -79,7 +94,7 @@ fn sidebar_tabs() -> Tab {
 fn build_grid(sidebar_open: bool, editor: Option<Box<dyn Component>>, active_tab: usize) -> FlexibleGrid {
     let toggle = Box::new(
         Button::new(ID_BUTTON, if sidebar_open { "X" } else { "☰" })
-            .with_style(Theme::thin_blue()),
+            .with_style(toggle_button_style()),
     ) as Box<dyn Component>;
 
     if sidebar_open {
@@ -212,6 +227,10 @@ fn handle_message(
 ) {
     match msg {
         AppMessage::ButtonClicked(id) if id == ID_BUTTON => {
+            state.sidebar_open = !state.sidebar_open;
+            rebuild(grid, state);
+        }
+        AppMessage::ToggleSidebar => {
             state.sidebar_open = !state.sidebar_open;
             rebuild(grid, state);
         }
