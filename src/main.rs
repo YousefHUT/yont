@@ -1,7 +1,7 @@
 //! yont — a text editor built on the `dok` TUI framework.
 //!
-//! Phase 8 bootstrap: proves the `dok-lib` linkage by rendering a simple
-//! shell that shows the target file path.
+//! Phase 12: dynamic application layout — a toggleable left sidebar
+//! (Files / Git / Extensions / Settings tabs) wrapping the editor view.
 
 use std::io::{self, Stdout};
 
@@ -13,10 +13,11 @@ use crossterm::{
 use ratatui::{
     Frame as RatatuiFrame, Terminal,
     backend::CrosstermBackend,
-    layout::Rect,
+    layout::{Constraint, Rect},
 };
 
 use dok::prelude::*;
+use dok::layout::{FlexibleGrid, GridRow};
 
 mod editor;
 
@@ -40,29 +41,128 @@ impl Drop for TerminalGuard {
     }
 }
 
+// Well-known component ids.
+const ID_BUTTON: ComponentId = ComponentId(1);
+const ID_EDITOR: ComponentId = ComponentId(10);
+const ID_SIDEBAR_TAB: ComponentId = ComponentId(20);
+
+/// Dynamic layout state for the root application.
+struct AppState {
+    sidebar_open: bool,
+    active_sidebar_tab: usize,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            sidebar_open: false,
+            active_sidebar_tab: 0,
+        }
+    }
+}
+
+fn sidebar_tabs() -> Tab {
+    Tab::new(
+        ID_SIDEBAR_TAB,
+        vec![
+            ("Files".into(), Box::new(Label::new(ComponentId(21), "File Explorer goes here")) as Box<dyn Component>),
+            ("Git".into(), Box::new(Label::new(ComponentId(22), "Git status goes here")) as Box<dyn Component>),
+            ("Extensions".into(), Box::new(Label::new(ComponentId(23), "Extensions go here")) as Box<dyn Component>),
+            ("Settings".into(), Box::new(Label::new(ComponentId(24), "Settings go here")) as Box<dyn Component>),
+        ],
+    )
+}
+
+/// Build the root layout. `editor` is moved in when provided; its slot is
+/// always the editor cell. Ownership moves between rebuilds so the editor
+/// buffer survives sidebar toggles.
+fn build_grid(sidebar_open: bool, editor: Option<Box<dyn Component>>, active_tab: usize) -> FlexibleGrid {
+    let toggle = Box::new(
+        Button::new(ID_BUTTON, if sidebar_open { "X" } else { "☰" })
+            .with_style(Theme::thin_blue()),
+    ) as Box<dyn Component>;
+
+    if sidebar_open {
+        FlexibleGrid::new(vec![
+            GridRow::new(
+                Constraint::Length(3),
+                vec![Constraint::Length(5), Constraint::Min(0)],
+            )
+            .cell(0, toggle),
+            GridRow::new(
+                Constraint::Min(0),
+                vec![Constraint::Length(25), Constraint::Min(0)],
+            )
+            .cell(0, {
+                let mut tab = sidebar_tabs();
+                tab.set_active(active_tab);
+                Box::new(tab) as Box<dyn Component>
+            })
+            .cell(1, editor.unwrap_or_else(placeholder)),
+        ])
+    } else {
+        FlexibleGrid::new(vec![
+            GridRow::new(
+                Constraint::Length(3),
+                vec![Constraint::Length(5), Constraint::Min(0)],
+            )
+            .cell(0, toggle),
+            GridRow::new(Constraint::Min(0), vec![Constraint::Percentage(100)])
+                .cell(0, editor.unwrap_or_else(placeholder)),
+        ])
+    }
+}
+
+fn placeholder() -> Box<dyn Component> {
+    Box::new(EditorWidget::new(ID_EDITOR, EditorBuffer::default()))
+}
+
+/// Remove and return the child with `id` from the grid, if present.
+fn take_child(grid: &mut FlexibleGrid, id: ComponentId) -> Option<Box<dyn Component>> {
+    for row in grid.rows.iter_mut() {
+        for cell in row.cells.iter_mut() {
+            if let Some(child) = cell
+                && child.id() == id
+            {
+                return cell.take();
+            }
+        }
+    }
+    None
+}
+
+/// Rebuild the root grid for the current state, re-parenting the live
+/// editor (and its buffer) into the new layout.
+fn rebuild(grid: &mut FlexibleGrid, state: &AppState) {
+    let editor = take_child(grid, ID_EDITOR);
+    *grid = build_grid(state.sidebar_open, editor, state.active_sidebar_tab);
+}
+
 fn run(terminal: &mut Terminal<CrosstermBackend<Stdout>>, file_path: &str) -> io::Result<()> {
     let rope = if file_path.is_empty() {
         ropey::Rope::new()
     } else {
         match std::fs::File::open(file_path) {
             Ok(f) => ropey::Rope::from_reader(f).unwrap_or_default(),
-            Err(_) => {
-                // File doesn't exist yet — start with an empty buffer.
-                ropey::Rope::new()
-            }
+            Err(_) => ropey::Rope::new(), // File doesn't exist yet.
         }
     };
 
-    let mut editor = EditorWidget::new(ComponentId(10), EditorBuffer::from_rope(rope));
-    let ctx = UiContext {
-        focused: Some(ComponentId(10)),
+    let mut state = AppState::default();
+    let editor: Box<dyn Component> = Box::new(EditorWidget::new(
+        ID_EDITOR,
+        EditorBuffer::from_rope(rope),
+    ));
+    let mut grid = build_grid(state.sidebar_open, Some(editor), state.active_sidebar_tab);
+    let mut ctx = UiContext {
+        focused: Some(ID_EDITOR),
         ..Default::default()
     };
 
     loop {
         terminal.draw(|frame: &mut RatatuiFrame| {
             let area: Rect = frame.area();
-            editor.draw(frame, area, &ctx);
+            grid.draw(frame, area, &ctx);
         })?;
 
         match event::read()? {
@@ -74,16 +174,52 @@ fn run(terminal: &mut Terminal<CrosstermBackend<Stdout>>, file_path: &str) -> io
                 if key.code == KeyCode::Esc {
                     break;
                 }
+                // Global hotkey: F4 toggles the sidebar.
+                if key.code == KeyCode::F(4) {
+                    state.sidebar_open = !state.sidebar_open;
+                    rebuild(&mut grid, &state);
+                    continue;
+                }
                 let input = InputEvent::from(Event::Key(key));
-                let _ = editor.handle_event(&input, &ctx);
+                let result = grid.handle_event(&input, &ctx);
+                if let Some(msg) = result.into_message() {
+                    handle_message(msg, &mut state, &mut grid, &mut ctx);
+                }
+            }
+            Event::Mouse(m) => {
+                ctx.mouse_pos = Some((m.column, m.row));
+                let input = InputEvent::from(Event::Mouse(m));
+                let result = grid.handle_event(&input, &ctx);
+                if let Some(msg) = result.into_message() {
+                    handle_message(msg, &mut state, &mut grid, &mut ctx);
+                }
             }
             Event::Resize(w, h) => {
-                let _ = editor.handle_event(&InputEvent::Resize(w, h), &ctx);
+                let _ = grid.handle_event(&InputEvent::Resize(w, h), &ctx);
             }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// Central message routing for app-level messages.
+fn handle_message(
+    msg: AppMessage,
+    state: &mut AppState,
+    grid: &mut FlexibleGrid,
+    ctx: &mut UiContext,
+) {
+    match msg {
+        AppMessage::ButtonClicked(id) if id == ID_BUTTON => {
+            state.sidebar_open = !state.sidebar_open;
+            rebuild(grid, state);
+        }
+        AppMessage::FocusRequested(id) => {
+            ctx.focused = Some(id);
+        }
+        _ => {}
+    }
 }
 
 fn main() -> io::Result<()> {
