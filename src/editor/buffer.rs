@@ -2,6 +2,15 @@
 
 use ropey::Rope;
 
+/// A snapshot of the buffer state for undo/redo — includes cursor and anchor.
+#[derive(Clone)]
+pub struct HistorySnapshot {
+    pub text: Rope,
+    pub cursor_x: usize,
+    pub cursor_y: usize,
+    pub anchor: Option<(usize, usize)>,
+}
+
 /// A high-performance text buffer with a 0-indexed logical cursor.
 ///
 /// All cursor math is strict and panic-free: every mutation clamps the
@@ -15,8 +24,8 @@ pub struct EditorBuffer {
     pub selection_anchor: Option<(usize, usize)>,
     /// Number of spaces per tab stop.
     pub tab_width: usize,
-    /// Undo history stack — each entry is a full rope snapshot.
-    history: Vec<Rope>,
+    /// Undo history stack — each entry is a full state snapshot.
+    history: Vec<HistorySnapshot>,
     /// Current position within the history stack.
     history_index: usize,
 }
@@ -304,22 +313,31 @@ impl EditorBuffer {
     // Undo/Redo history
     // ------------------------------------------------------------------
 
-    /// Push a snapshot of the current text onto the history stack.
+    /// Push a snapshot of the current state onto the history stack.
     /// Truncates any redo states beyond the current index.
     pub fn push_history(&mut self) {
         // Truncate redo states
         self.history.truncate(self.history_index + 1);
-        // Push current state
-        self.history.push(self.text.clone());
+        // Push current state with cursor and anchor
+        self.history.push(HistorySnapshot {
+            text: self.text.clone(),
+            cursor_x: self.cursor_x,
+            cursor_y: self.cursor_y,
+            anchor: self.selection_anchor,
+        });
         self.history_index = self.history.len() - 1;
     }
 
-    /// Undo: restore the previous state. Returns true if undo was performed.
+    /// Undo: restore the previous state including cursor position.
+    /// Returns true if undo was performed.
     pub fn undo(&mut self) -> bool {
         if self.history_index > 0 {
             self.history_index -= 1;
-            self.text = self.history[self.history_index].clone();
-            self.selection_anchor = None;
+            let snapshot = self.history[self.history_index].clone();
+            self.text = snapshot.text;
+            self.cursor_x = snapshot.cursor_x;
+            self.cursor_y = snapshot.cursor_y;
+            self.selection_anchor = snapshot.anchor;
             self.clamp_cursor();
             true
         } else {
@@ -327,12 +345,16 @@ impl EditorBuffer {
         }
     }
 
-    /// Redo: restore the next state. Returns true if redo was performed.
+    /// Redo: restore the next state including cursor position.
+    /// Returns true if redo was performed.
     pub fn redo(&mut self) -> bool {
         if self.history_index + 1 < self.history.len() {
             self.history_index += 1;
-            self.text = self.history[self.history_index].clone();
-            self.selection_anchor = None;
+            let snapshot = self.history[self.history_index].clone();
+            self.text = snapshot.text;
+            self.cursor_x = snapshot.cursor_x;
+            self.cursor_y = snapshot.cursor_y;
+            self.selection_anchor = snapshot.anchor;
             self.clamp_cursor();
             true
         } else {

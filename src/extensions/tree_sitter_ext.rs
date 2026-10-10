@@ -70,6 +70,11 @@ impl Extension for TreeSitterExtension {
         }
     }
 
+    fn on_file_open(&mut self, _path: &std::path::Path, text: &Rope) {
+        // Parse the initial file into the tree.
+        self.on_text_edit(text);
+    }
+
     fn on_text_edit(&mut self, text: &Rope) {
         if !self.enabled {
             return;
@@ -83,7 +88,6 @@ impl Extension for TreeSitterExtension {
             return None;
         }
         let tree = self.tree.as_ref()?;
-        let source: String = text.slice(..).to_string();
         let line_start_byte = text.line_to_byte(line_idx);
         let line_end_byte = text.line_to_byte(line_idx + 1);
         let line_text = text.line(line_idx);
@@ -129,9 +133,9 @@ impl Extension for TreeSitterExtension {
         let mut last_char_end = 0usize;
 
         for (start_byte, end_byte, kind) in spans {
-            // Convert byte offsets to char offsets
-            let start_char = source[..start_byte].chars().count();
-            let end_char = source[..end_byte].chars().count();
+            // Convert byte offsets to char offsets using ropey's built-in mapping
+            let start_char = text.byte_to_char(start_byte);
+            let end_char = text.byte_to_char(end_byte);
 
             // Add uncolored gap before this span
             if start_char > last_char_end {

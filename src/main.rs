@@ -187,6 +187,9 @@ fn run(terminal: &mut Terminal<CrosstermBackend<Stdout>>, file_path: &str) -> io
         ..Default::default()
     };
 
+    // Populate the extensions sidebar on boot.
+    refresh_extensions_widget(&mut grid);
+
     loop {
         terminal.draw(|frame: &mut RatatuiFrame| {
             let area: Rect = frame.area();

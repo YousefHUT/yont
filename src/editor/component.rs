@@ -145,10 +145,26 @@ impl Component for EditorWidget {
                         }
                         KeyCode::Char('z') => {
                             self.buffer.undo();
+                            // Sync viewport to restored cursor position.
+                            let (w, h) = self
+                                .last_area
+                                .get()
+                                .map(|a| (a.width as usize, a.height as usize))
+                                .unwrap_or((80, 24));
+                            let gutter = self.buffer.line_count().to_string().len().max(3) + 1;
+                            self.ensure_cursor_visible(w.saturating_sub(gutter), h);
                             return EventResult::Consumed(None);
                         }
                         KeyCode::Char('y') => {
                             self.buffer.redo();
+                            // Sync viewport to restored cursor position.
+                            let (w, h) = self
+                                .last_area
+                                .get()
+                                .map(|a| (a.width as usize, a.height as usize))
+                                .unwrap_or((80, 24));
+                            let gutter = self.buffer.line_count().to_string().len().max(3) + 1;
+                            self.ensure_cursor_visible(w.saturating_sub(gutter), h);
                             return EventResult::Consumed(None);
                         }
                         KeyCode::Char('c') => {
