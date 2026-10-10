@@ -14,6 +14,7 @@ use ratatui::{
 use dok::prelude::*;
 
 use crate::editor::buffer::EditorBuffer;
+use crate::extensions::ExtensionManager;
 
 /// The root editor widget: owns an [`EditorBuffer`] and renders the
 /// visible window, scrolling to keep the cursor on screen.
@@ -28,6 +29,8 @@ pub struct EditorWidget {
     current_file_path: Option<PathBuf>,
     /// Persistent system clipboard handle — keeps the OS clipboard alive.
     clipboard: Option<arboard::Clipboard>,
+    /// Extension manager for syntax highlighting and other plugins.
+    extensions: ExtensionManager,
 }
 
 impl EditorWidget {
@@ -40,6 +43,7 @@ impl EditorWidget {
             last_area: Cell::new(None),
             current_file_path: None,
             clipboard: arboard::Clipboard::new().ok(),
+            extensions: ExtensionManager::new(),
         }
     }
 
@@ -52,6 +56,8 @@ impl EditorWidget {
         self.scroll_y = 0;
         self.scroll_x = 0;
         self.current_file_path = Some(path.to_path_buf());
+        // Notify extensions about the file open.
+        self.extensions.on_file_open(path, &self.buffer.text);
         Ok(())
     }
 
@@ -64,19 +70,32 @@ impl EditorWidget {
         Ok(())
     }
 
+    /// Get mutable access to the extension manager.
+    pub fn extensions_mut(&mut self) -> &mut ExtensionManager {
+        &mut self.extensions
+    }
+
+    /// Scrolloff margins — keep the cursor away from viewport edges.
+    const SCROLLOFF_X: usize = 5;
+    const SCROLLOFF_Y: usize = 2;
+
     /// Ensure the cursor is visible by adjusting both scroll offsets.
     fn ensure_cursor_visible(&mut self, viewport_width: usize, viewport_height: usize) {
-        // Vertical follow
-        if self.buffer.cursor_y < self.scroll_y {
-            self.scroll_y = self.buffer.cursor_y;
-        } else if viewport_height > 0 && self.buffer.cursor_y >= self.scroll_y + viewport_height {
-            self.scroll_y = self.buffer.cursor_y - viewport_height + 1;
+        // Vertical follow with scrolloff
+        if self.buffer.cursor_y < self.scroll_y + Self::SCROLLOFF_Y {
+            self.scroll_y = self.buffer.cursor_y.saturating_sub(Self::SCROLLOFF_Y);
+        } else if viewport_height > 0
+            && self.buffer.cursor_y >= self.scroll_y + viewport_height - Self::SCROLLOFF_Y
+        {
+            self.scroll_y = (self.buffer.cursor_y + Self::SCROLLOFF_Y + 1).saturating_sub(viewport_height);
         }
-        // Horizontal follow
-        if self.buffer.cursor_x < self.scroll_x {
-            self.scroll_x = self.buffer.cursor_x;
-        } else if viewport_width > 0 && self.buffer.cursor_x >= self.scroll_x + viewport_width {
-            self.scroll_x = self.buffer.cursor_x - viewport_width + 1;
+        // Horizontal follow with scrolloff
+        if self.buffer.cursor_x < self.scroll_x + Self::SCROLLOFF_X {
+            self.scroll_x = self.buffer.cursor_x.saturating_sub(Self::SCROLLOFF_X);
+        } else if viewport_width > 0
+            && self.buffer.cursor_x >= self.scroll_x + viewport_width - Self::SCROLLOFF_X
+        {
+            self.scroll_x = (self.buffer.cursor_x + Self::SCROLLOFF_X + 1).saturating_sub(viewport_width);
         }
     }
 
@@ -195,6 +214,8 @@ impl Component for EditorWidget {
                     .map(|a| (a.width as usize, a.height as usize))
                     .unwrap_or((80, 24));
                 self.ensure_cursor_visible(w.saturating_sub(gutter), h);
+                // Notify extensions about text edits.
+                self.extensions.on_text_edit(&self.buffer.text);
                 EventResult::Consumed(None)
             }
             InputEvent::Mouse { kind, x, y, .. } => {
@@ -338,13 +359,13 @@ impl Component for EditorWidget {
         let show_scrollbar = total > height;
         if show_scrollbar {
             let max_y = total.saturating_sub(height);
-            let position = if max_y == 0 {
-                0
+            let position_y = if max_y > 0 {
+                self.scroll_y * (total.saturating_sub(1)) / max_y
             } else {
-                self.scroll_y.min(max_y)
+                0
             };
             let mut sb_state = ScrollbarState::new(total)
-                .position(position)
+                .position(position_y)
                 .viewport_content_length(height);
             frame.render_stateful_widget(
                 Scrollbar::new(ScrollbarOrientation::VerticalRight),

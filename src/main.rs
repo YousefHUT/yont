@@ -22,9 +22,11 @@ use dok::theme::{BorderStyle, Padding, Style, WidgetStyle};
 use ratatui::style::Color;
 
 mod editor;
+mod extensions;
 mod sidebar;
 
 use editor::{EditorBuffer, EditorWidget};
+use extensions::ExtensionsWidget;
 use sidebar::FileExplorerWidget;
 
 /// RAII guard: restores the terminal even on panic/early return.
@@ -88,7 +90,7 @@ fn sidebar_tabs() -> Tab {
         vec![
             ("Files".into(), Box::new(FileExplorerWidget::new(ComponentId(21))) as Box<dyn Component>),
             ("Git".into(), Box::new(Label::new(ComponentId(22), "Git status here")) as Box<dyn Component>),
-            ("Ext".into(), Box::new(Label::new(ComponentId(23), "Extensions here")) as Box<dyn Component>),
+            ("Ext".into(), Box::new(ExtensionsWidget::new(ComponentId(23), vec![])) as Box<dyn Component>),
         ],
     )
 }
@@ -280,6 +282,12 @@ fn handle_message(
         }
         AppMessage::MenuBarClicked(_, _) => {
             // Menu bar items clicked — overlay menus not yet implemented.
+        }
+        AppMessage::ToggleExtension(id) => {
+            // Find the editor widget and toggle the extension.
+            if let Some(editor) = find_editor(grid) {
+                editor.extensions_mut().toggle(&id);
+            }
         }
         AppMessage::FocusRequested(id) => {
             ctx.focused = Some(id);
