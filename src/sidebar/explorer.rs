@@ -178,7 +178,7 @@ impl Component for FileExplorerWidget {
                         self.scroll_offset.set(scroll_offset);
                         EventResult::handled()
                     }
-                    MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
+                    MouseEventKind::Up(crossterm::event::MouseButton::Left) => {
                         if area.contains((*x, *y).into()) {
                             let rel_y = (*y - area.y) as usize;
                             let clicked_idx = self.scroll_offset.get() + rel_y;
@@ -187,12 +187,13 @@ impl Component for FileExplorerWidget {
                                 let item = &self.items[clicked_idx];
                                 if item.is_dir {
                                     self.toggle_dir(clicked_idx);
+                                    return EventResult::handled();
                                 } else {
-                                    return EventResult::message(AppMessage::OpenFile(item.path.clone()));
+                                    return EventResult::Consumed(Some(AppMessage::OpenFile(item.path.clone())));
                                 }
                             }
                         }
-                        EventResult::handled()
+                        EventResult::Ignored
                     }
                     _ => EventResult::Ignored,
                 }

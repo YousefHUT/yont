@@ -111,6 +111,39 @@ impl Component for EditorWidget {
                         KeyCode::Char('s') => {
                             return EventResult::message(AppMessage::SaveFile);
                         }
+                        KeyCode::Char('c') => {
+                            // Copy selection to system clipboard.
+                            if let Some((start, end)) = self.buffer.get_selection_range() {
+                                let text: String = self.buffer.text.slice(start..end).to_string();
+                                if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                                    let _ = clipboard.set_text(text);
+                                }
+                            }
+                            return EventResult::Consumed(None);
+                        }
+                        KeyCode::Char('x') => {
+                            // Cut selection to system clipboard.
+                            if let Some((start, end)) = self.buffer.get_selection_range() {
+                                let text: String = self.buffer.text.slice(start..end).to_string();
+                                if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                                    let _ = clipboard.set_text(text);
+                                }
+                                self.buffer.delete_selection();
+                            }
+                            return EventResult::Consumed(None);
+                        }
+                        KeyCode::Char('v') => {
+                            // Paste from system clipboard.
+                            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                                if let Ok(text) = clipboard.get_text() {
+                                    self.buffer.delete_selection();
+                                    for c in text.chars() {
+                                        self.buffer.insert_char(c);
+                                    }
+                                }
+                            }
+                            return EventResult::Consumed(None);
+                        }
                         KeyCode::Left => self.buffer.move_word_left(shift),
                         KeyCode::Right => self.buffer.move_word_right(shift),
                         _ => return EventResult::Ignored,

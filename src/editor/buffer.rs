@@ -217,10 +217,30 @@ impl EditorBuffer {
     }
 
     // ------------------------------------------------------------------
+    // Selection deletion
+    // ------------------------------------------------------------------
+
+    /// Delete the current selection. Returns `true` if a selection was
+    /// deleted, `false` if there was no selection.
+    pub fn delete_selection(&mut self) -> bool {
+        if let Some((start, end)) = self.get_selection_range() {
+            self.text.remove(start..end);
+            self.set_cursor_from_char_idx(start);
+            self.selection_anchor = None;
+            self.clamp_cursor();
+            true
+        } else {
+            false
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Fundamental mutations
     // ------------------------------------------------------------------
 
     pub fn insert_char(&mut self, c: char) {
+        // Delete selection first if one exists.
+        self.delete_selection();
         let idx = self.cursor_char_idx();
         self.text.insert_char(idx, c);
         self.cursor_x += 1;
@@ -229,6 +249,8 @@ impl EditorBuffer {
     }
 
     pub fn insert_newline(&mut self) {
+        // Delete selection first if one exists.
+        self.delete_selection();
         let idx = self.cursor_char_idx();
         self.text.insert_char(idx, '\n');
         self.cursor_y += 1;
@@ -240,6 +262,10 @@ impl EditorBuffer {
     /// Backspace: delete the char before the cursor, merging lines at
     /// column 0.
     pub fn delete_backward(&mut self) {
+        // Delete selection first if one exists.
+        if self.delete_selection() {
+            return;
+        }
         if self.cursor_x == 0 && self.cursor_y == 0 {
             return;
         }
@@ -329,6 +355,10 @@ impl EditorBuffer {
     /// Delete: remove the char under the cursor, merging lines when the
     /// char under the cursor is a newline.
     pub fn delete_forward(&mut self) {
+        // Delete selection first if one exists.
+        if self.delete_selection() {
+            return;
+        }
         let idx = self.cursor_char_idx();
         if idx >= self.text.len_chars() {
             return;
