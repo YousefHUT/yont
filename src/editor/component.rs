@@ -135,6 +135,14 @@ impl Component for EditorWidget {
                         KeyCode::Char('s') => {
                             return EventResult::message(AppMessage::SaveFile);
                         }
+                        KeyCode::Char('z') => {
+                            self.buffer.undo();
+                            return EventResult::Consumed(None);
+                        }
+                        KeyCode::Char('y') => {
+                            self.buffer.redo();
+                            return EventResult::Consumed(None);
+                        }
                         KeyCode::Char('c') => {
                             // Copy selection to system clipboard.
                             if let Some((start, end)) = self.buffer.get_selection_range() {
@@ -189,10 +197,18 @@ impl Component for EditorWidget {
                         self.buffer.insert_newline();
                     }
                     KeyCode::Backspace => {
-                        self.buffer.delete_backward();
+                        if ctrl {
+                            self.buffer.delete_word_backward();
+                        } else {
+                            self.buffer.delete_backward();
+                        }
                     }
                     KeyCode::Delete => {
-                        self.buffer.delete_forward();
+                        if ctrl {
+                            self.buffer.delete_word_forward();
+                        } else {
+                            self.buffer.delete_forward();
+                        }
                     }
                     KeyCode::Left => self.buffer.move_left(shift),
                     KeyCode::Right => self.buffer.move_right(shift),
@@ -224,6 +240,8 @@ impl Component for EditorWidget {
                 }
                 let area = self.last_area.get().unwrap_or(Rect::default());
                 let gutter_width = self.buffer.line_count().to_string().len().max(3) + 1;
+                let scrollbar_x = area.right().saturating_sub(1);
+                let text_x = area.x + gutter_width as u16;
                 match kind {
                     MouseEventKind::ScrollDown => {
                         let height = area.height as usize;
@@ -236,6 +254,58 @@ impl Component for EditorWidget {
                         self.scroll_y = self.scroll_y.saturating_sub(3);
                         EventResult::handled()
                     }
+                    // Scrollbar drag: route to Y-axis scroll only
+                    MouseEventKind::Down(crossterm::event::MouseButton::Left) if *x == scrollbar_x => {
+                        // Start scrollbar drag — scroll proportionally
+                        let height = area.height as usize;
+                        let total = self.buffer.line_count();
+                        if height > 0 && total > height {
+                            let rel_y = (*y - area.y) as usize;
+                            let max_scroll = total.saturating_sub(height);
+                            self.scroll_y = (rel_y * max_scroll / height).min(max_scroll);
+                        }
+                        EventResult::handled()
+                    }
+                    MouseEventKind::Drag(crossterm::event::MouseButton::Left) if *x == scrollbar_x => {
+                        // Continue scrollbar drag
+                        let height = area.height as usize;
+                        let total = self.buffer.line_count();
+                        if height > 0 && total > height {
+                            let rel_y = (*y - area.y) as usize;
+                            let max_scroll = total.saturating_sub(height);
+                            self.scroll_y = (rel_y * max_scroll / height).min(max_scroll);
+                        }
+                        EventResult::handled()
+                    }
+                    // Gutter click/drag: select entire line(s)
+                    MouseEventKind::Down(crossterm::event::MouseButton::Left) if *x < text_x => {
+                        let rel_y = (*y - area.y) as usize + self.scroll_y;
+                        if rel_y < self.buffer.line_count() {
+                            self.buffer.cursor_y = rel_y;
+                            self.buffer.cursor_x = self.buffer.line_len(rel_y);
+                            self.buffer.selection_anchor = Some((0, rel_y));
+                            self.ensure_cursor_visible(
+                                (area.width as usize).saturating_sub(gutter_width),
+                                area.height as usize,
+                            );
+                            return EventResult::handled();
+                        }
+                        EventResult::Ignored
+                    }
+                    MouseEventKind::Drag(crossterm::event::MouseButton::Left) if *x < text_x => {
+                        let rel_y = (*y - area.y) as usize + self.scroll_y;
+                        if rel_y < self.buffer.line_count() {
+                            self.buffer.cursor_y = rel_y;
+                            self.buffer.cursor_x = self.buffer.line_len(rel_y);
+                            self.ensure_cursor_visible(
+                                (area.width as usize).saturating_sub(gutter_width),
+                                area.height as usize,
+                            );
+                            return EventResult::handled();
+                        }
+                        EventResult::Ignored
+                    }
+                    // Text area: normal selection
                     MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
                         if let Some((cx, cy)) = self.click_to_cursor(*x, *y, area, gutter_width) {
                             self.buffer.cursor_x = cx;

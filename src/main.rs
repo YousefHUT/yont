@@ -280,8 +280,24 @@ fn handle_message(
                 }
             }
         }
-        AppMessage::MenuBarClicked(_, _) => {
-            // Menu bar items clicked — overlay menus not yet implemented.
+        AppMessage::MenuBarClicked(_, idx) => {
+            // Menu bar items clicked — wire basic actions for now.
+            match idx {
+                0 => {
+                    // "File" menu — emit SaveFile
+                    if let Some(editor) = find_editor(grid)
+                        && editor.save().is_ok()
+                    {
+                        if let Some(name) = &state.current_file {
+                            state.current_file = Some(format!("{} (saved)", name));
+                        }
+                    }
+                }
+                1 => {
+                    // "Edit" menu — placeholder to prove routing works
+                }
+                _ => {}
+            }
         }
         AppMessage::ToggleExtension(id) => {
             // Find the editor widget and toggle the extension.

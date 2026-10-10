@@ -13,6 +13,12 @@ pub struct EditorBuffer {
     pub cursor_y: usize,
     /// Anchor (x, y) where the current selection started, if any.
     pub selection_anchor: Option<(usize, usize)>,
+    /// Number of spaces per tab stop.
+    pub tab_width: usize,
+    /// Undo history stack — each entry is a full rope snapshot.
+    history: Vec<Rope>,
+    /// Current position within the history stack.
+    history_index: usize,
 }
 
 /// Word characters: alphanumeric or underscore.
@@ -28,12 +34,18 @@ impl Default for EditorBuffer {
 
 impl EditorBuffer {
     pub fn new() -> Self {
-        Self {
-            text: Rope::new(),
+        let text = Rope::new();
+        let mut buf = Self {
+            text,
             cursor_x: 0,
             cursor_y: 0,
             selection_anchor: None,
-        }
+            tab_width: 4,
+            history: Vec::new(),
+            history_index: 0,
+        };
+        buf.push_history();
+        buf
     }
 
     pub fn from_rope(text: Rope) -> Self {
@@ -42,8 +54,12 @@ impl EditorBuffer {
             cursor_x: 0,
             cursor_y: 0,
             selection_anchor: None,
+            tab_width: 4,
+            history: Vec::new(),
+            history_index: 0,
         };
         buf.clamp_cursor();
+        buf.push_history();
         buf
     }
 
@@ -235,6 +251,96 @@ impl EditorBuffer {
     }
 
     // ------------------------------------------------------------------
+    // Word deletion
+    // ------------------------------------------------------------------
+
+    /// Delete the word before the cursor (back to the previous word boundary).
+    pub fn delete_word_backward(&mut self) {
+        if self.delete_selection() {
+            return;
+        }
+        let mut idx = self.cursor_char_idx();
+        if idx == 0 {
+            return;
+        }
+        // Skip whitespace / non-word chars to the left.
+        while idx > 0 && !is_word_char(self.text.char(idx - 1)) {
+            idx -= 1;
+        }
+        // Skip the word chars themselves.
+        while idx > 0 && is_word_char(self.text.char(idx - 1)) {
+            idx -= 1;
+        }
+        self.text.remove(idx..self.cursor_char_idx());
+        self.set_cursor_from_char_idx(idx);
+        self.selection_anchor = None;
+        self.clamp_cursor();
+    }
+
+    /// Delete the word after the cursor (forward to the next word boundary).
+    pub fn delete_word_forward(&mut self) {
+        if self.delete_selection() {
+            return;
+        }
+        let mut idx = self.cursor_char_idx();
+        let len = self.text.len_chars();
+        if idx >= len {
+            return;
+        }
+        // Skip word chars to the right.
+        while idx < len && is_word_char(self.text.char(idx)) {
+            idx += 1;
+        }
+        // Skip whitespace / non-word chars to the right.
+        while idx < len && !is_word_char(self.text.char(idx)) {
+            idx += 1;
+        }
+        self.text.remove(self.cursor_char_idx()..idx);
+        self.selection_anchor = None;
+        self.clamp_cursor();
+    }
+
+    // ------------------------------------------------------------------
+    // Undo/Redo history
+    // ------------------------------------------------------------------
+
+    /// Push a snapshot of the current text onto the history stack.
+    /// Truncates any redo states beyond the current index.
+    pub fn push_history(&mut self) {
+        // Truncate redo states
+        self.history.truncate(self.history_index + 1);
+        // Push current state
+        self.history.push(self.text.clone());
+        self.history_index = self.history.len() - 1;
+    }
+
+    /// Undo: restore the previous state. Returns true if undo was performed.
+    pub fn undo(&mut self) -> bool {
+        if self.history_index > 0 {
+            self.history_index -= 1;
+            self.text = self.history[self.history_index].clone();
+            self.selection_anchor = None;
+            self.clamp_cursor();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Redo: restore the next state. Returns true if redo was performed.
+    pub fn redo(&mut self) -> bool {
+        if self.history_index + 1 < self.history.len() {
+            self.history_index += 1;
+            self.text = self.history[self.history_index].clone();
+            self.selection_anchor = None;
+            self.clamp_cursor();
+            true
+        } else {
+            false
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Fundamental mutations
     // ------------------------------------------------------------------
 
@@ -246,6 +352,7 @@ impl EditorBuffer {
         self.cursor_x += 1;
         self.selection_anchor = None;
         self.clamp_cursor();
+        self.push_history();
     }
 
     pub fn insert_newline(&mut self) {
@@ -257,13 +364,16 @@ impl EditorBuffer {
         self.cursor_x = 0;
         self.selection_anchor = None;
         self.clamp_cursor();
+        self.push_history();
     }
 
-    /// Backspace: delete the char before the cursor, merging lines at
-    /// column 0.
+    /// Smart backspace: if the preceding characters are spaces and
+    /// `cursor_x % tab_width == 0`, delete up to `tab_width` spaces.
+    /// Otherwise, delete a single character.
     pub fn delete_backward(&mut self) {
         // Delete selection first if one exists.
         if self.delete_selection() {
+            self.push_history();
             return;
         }
         if self.cursor_x == 0 && self.cursor_y == 0 {
@@ -271,8 +381,28 @@ impl EditorBuffer {
         }
         let idx = self.cursor_char_idx();
         if self.cursor_x > 0 {
-            self.text.remove(idx - 1..idx);
-            self.cursor_x -= 1;
+            // Smart tab deletion: if preceded by spaces and at a tab stop
+            let spaces_to_delete = if self.cursor_x % self.tab_width == 0 {
+                // Count preceding spaces
+                let mut count = 0;
+                for _i in (0..self.cursor_x).rev() {
+                    if self.text.char(idx - 1 - count) == ' ' {
+                        count += 1;
+                    } else {
+                        break;
+                    }
+                }
+                count.min(self.tab_width)
+            } else {
+                0
+            };
+            if spaces_to_delete > 0 {
+                self.text.remove(idx - spaces_to_delete..idx);
+                self.cursor_x -= spaces_to_delete;
+            } else {
+                self.text.remove(idx - 1..idx);
+                self.cursor_x -= 1;
+            }
         } else {
             // cursor_y > 0: remove the newline ending the previous line.
             let prev_len = self.line_len(self.cursor_y - 1);
@@ -283,32 +413,35 @@ impl EditorBuffer {
         }
         self.selection_anchor = None;
         self.clamp_cursor();
+        self.push_history();
     }
 
-    /// Tab: insert 4 spaces at cursor, or at the start of each selected line.
+    /// Tab: insert tab_width spaces at cursor, or at the start of each selected line.
     pub fn indent(&mut self) {
+        let spaces = " ".repeat(self.tab_width);
         if let Some((start, end)) = self.get_selection_range() {
             // Multi-line selection: indent each line in the selection.
             let start_line = self.text.char_to_line(start);
             let end_line = self.text.char_to_line(end);
             for line_idx in start_line..=end_line {
                 let line_start = self.text.line_to_char(line_idx);
-                self.text.insert(line_start, "    ");
+                self.text.insert(line_start, &spaces);
             }
             // Move cursor to the end of the last indented line.
             self.cursor_y = end_line;
             self.cursor_x = self.line_len(end_line);
         } else {
-            // No selection: insert 4 spaces at cursor.
+            // No selection: insert tab_width spaces at cursor.
             let idx = self.cursor_char_idx();
-            self.text.insert(idx, "    ");
-            self.cursor_x += 4;
+            self.text.insert(idx, &spaces);
+            self.cursor_x += self.tab_width;
         }
         self.selection_anchor = None;
         self.clamp_cursor();
+        self.push_history();
     }
 
-    /// Shift+Tab: remove up to 4 spaces from the start of the relevant line(s).
+    /// Shift+Tab: remove up to tab_width spaces from the start of the relevant line(s).
     pub fn dedent(&mut self) {
         if let Some((start, end)) = self.get_selection_range() {
             // Multi-line selection: dedent each line in the selection.
@@ -318,7 +451,7 @@ impl EditorBuffer {
                 let line_start = self.text.line_to_char(line_idx);
                 let line = self.text.line(line_idx);
                 let mut remove = 0;
-                for c in line.chars().take(4) {
+                for c in line.chars().take(self.tab_width) {
                     if c == ' ' {
                         remove += 1;
                     } else {
@@ -336,7 +469,7 @@ impl EditorBuffer {
             let line_start = self.text.line_to_char(self.cursor_y);
             let line = self.text.line(self.cursor_y);
             let mut remove = 0;
-            for c in line.chars().take(4) {
+            for c in line.chars().take(self.tab_width) {
                 if c == ' ' {
                     remove += 1;
                 } else {
@@ -350,6 +483,7 @@ impl EditorBuffer {
         }
         self.selection_anchor = None;
         self.clamp_cursor();
+        self.push_history();
     }
 
     /// Delete: remove the char under the cursor, merging lines when the
@@ -357,6 +491,7 @@ impl EditorBuffer {
     pub fn delete_forward(&mut self) {
         // Delete selection first if one exists.
         if self.delete_selection() {
+            self.push_history();
             return;
         }
         let idx = self.cursor_char_idx();
@@ -375,5 +510,6 @@ impl EditorBuffer {
         }
         self.selection_anchor = None;
         self.clamp_cursor();
+        self.push_history();
     }
 }
