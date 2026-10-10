@@ -26,6 +26,8 @@ pub struct EditorWidget {
     last_area: Cell<Option<Rect>>,
     /// Path of the currently open file, if any.
     current_file_path: Option<PathBuf>,
+    /// Persistent system clipboard handle — keeps the OS clipboard alive.
+    clipboard: Option<arboard::Clipboard>,
 }
 
 impl EditorWidget {
@@ -37,6 +39,7 @@ impl EditorWidget {
             scroll_x: 0,
             last_area: Cell::new(None),
             current_file_path: None,
+            clipboard: arboard::Clipboard::new().ok(),
         }
     }
 
@@ -61,17 +64,19 @@ impl EditorWidget {
         Ok(())
     }
 
-    /// Adjust scroll offsets so the cursor is visible.
-    fn ensure_cursor_visible(&mut self, width: usize, height: usize) {
+    /// Ensure the cursor is visible by adjusting both scroll offsets.
+    fn ensure_cursor_visible(&mut self, viewport_width: usize, viewport_height: usize) {
+        // Vertical follow
         if self.buffer.cursor_y < self.scroll_y {
             self.scroll_y = self.buffer.cursor_y;
-        } else if height > 0 && self.buffer.cursor_y >= self.scroll_y + height {
-            self.scroll_y = self.buffer.cursor_y + 1 - height;
+        } else if viewport_height > 0 && self.buffer.cursor_y >= self.scroll_y + viewport_height {
+            self.scroll_y = self.buffer.cursor_y - viewport_height + 1;
         }
+        // Horizontal follow
         if self.buffer.cursor_x < self.scroll_x {
             self.scroll_x = self.buffer.cursor_x;
-        } else if width > 0 && self.buffer.cursor_x >= self.scroll_x + width {
-            self.scroll_x = self.buffer.cursor_x + 1 - width;
+        } else if viewport_width > 0 && self.buffer.cursor_x >= self.scroll_x + viewport_width {
+            self.scroll_x = self.buffer.cursor_x - viewport_width + 1;
         }
     }
 
@@ -115,7 +120,7 @@ impl Component for EditorWidget {
                             // Copy selection to system clipboard.
                             if let Some((start, end)) = self.buffer.get_selection_range() {
                                 let text: String = self.buffer.text.slice(start..end).to_string();
-                                if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                                if let Some(clipboard) = &mut self.clipboard {
                                     let _ = clipboard.set_text(text);
                                 }
                             }
@@ -125,7 +130,7 @@ impl Component for EditorWidget {
                             // Cut selection to system clipboard.
                             if let Some((start, end)) = self.buffer.get_selection_range() {
                                 let text: String = self.buffer.text.slice(start..end).to_string();
-                                if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                                if let Some(clipboard) = &mut self.clipboard {
                                     let _ = clipboard.set_text(text);
                                 }
                                 self.buffer.delete_selection();
@@ -134,7 +139,7 @@ impl Component for EditorWidget {
                         }
                         KeyCode::Char('v') => {
                             // Paste from system clipboard.
-                            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                            if let Some(clipboard) = &mut self.clipboard {
                                 if let Ok(text) = clipboard.get_text() {
                                     self.buffer.delete_selection();
                                     for c in text.chars() {
@@ -312,14 +317,31 @@ impl Component for EditorWidget {
             lines.iter().map(|l| l.to_ratatui()).collect();
         frame.render_widget(Paragraph::new(ratatui_lines), area);
 
-        // ---- Scrollbar on the right edge ----
+        // ---- Horizontal overflow indicators ----
+        let text_x = area.x + gutter_width as u16;
+        let indicator_style = ratatui::style::Style::default()
+            .fg(Color::Yellow)
+            .add_modifier(ratatui::style::Modifier::BOLD);
+        if self.scroll_x > 0 {
+            let line = ratatui::text::Line::from(ratatui::text::Span::styled("<", indicator_style));
+            let para = ratatui::widgets::Paragraph::new(line);
+            frame.render_widget(para, Rect { x: text_x, y: area.y, width: 1, height: 1 });
+        }
+        let max_line_len = (0..total).map(|i| self.buffer.line_len(i)).max().unwrap_or(0);
+        if (self.scroll_x + width) < max_line_len {
+            let line = ratatui::text::Line::from(ratatui::text::Span::styled(">", indicator_style));
+            let para = ratatui::widgets::Paragraph::new(line);
+            frame.render_widget(para, Rect { x: text_x + width as u16 - 1, y: area.y, width: 1, height: 1 });
+        }
+
+        // ---- Scrollbar on the right edge (ratio-scaled thumb) ----
         let show_scrollbar = total > height;
         if show_scrollbar {
-            let max_offset = total.saturating_sub(height);
-            let position = if max_offset == 0 {
+            let max_y = total.saturating_sub(height);
+            let position = if max_y == 0 {
                 0
             } else {
-                self.scroll_y.min(max_offset)
+                self.scroll_y.min(max_y)
             };
             let mut sb_state = ScrollbarState::new(total)
                 .position(position)

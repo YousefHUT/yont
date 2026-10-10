@@ -109,7 +109,7 @@ fn build_grid(sidebar_open: bool, editor: Option<Box<dyn Component>>, active_tab
     if sidebar_open {
         FlexibleGrid::new(vec![
             GridRow::new(
-                Constraint::Length(3),
+                Constraint::Length(1),
                 vec![Constraint::Length(5), Constraint::Length(20), Constraint::Min(0)],
             )
             .cell(0, toggle)
@@ -128,7 +128,7 @@ fn build_grid(sidebar_open: bool, editor: Option<Box<dyn Component>>, active_tab
     } else {
         FlexibleGrid::new(vec![
             GridRow::new(
-                Constraint::Length(3),
+                Constraint::Length(1),
                 vec![Constraint::Length(5), Constraint::Length(20), Constraint::Min(0)],
             )
             .cell(0, toggle)
@@ -206,7 +206,7 @@ fn run(terminal: &mut Terminal<CrosstermBackend<Stdout>>, file_path: &str) -> io
 
         match event::read()? {
             Event::Key(key) if key.kind == KeyEventKind::Press => {
-                if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c')
+                if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('q')
                 {
                     break;
                 }
