@@ -304,11 +304,35 @@ fn handle_message(
             if let Some(editor) = find_editor(grid) {
                 editor.extensions_mut().toggle(&id);
             }
+            // Refresh the Extensions sidebar widget with updated metadata.
+            refresh_extensions_widget(grid);
         }
         AppMessage::FocusRequested(id) => {
             ctx.focused = Some(id);
         }
         _ => {}
+    }
+}
+
+/// Refresh the Extensions sidebar widget with current extension metadata.
+fn refresh_extensions_widget(grid: &mut FlexibleGrid) {
+    // Collect current info from the editor first.
+    let info = find_editor(grid)
+        .map(|editor| editor.extensions().get_all_info());
+    if let Some(info) = info {
+        // Now update the ExtensionsWidget.
+        for row in &mut grid.rows {
+            for cell in &mut row.cells {
+                if let Some(child) = cell
+                    && child.id() == ComponentId(23)
+                {
+                    let any: &mut dyn std::any::Any = child;
+                    if let Some(widget) = any.downcast_mut::<ExtensionsWidget>() {
+                        widget.update_items(info.clone());
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -37,6 +37,7 @@ pub trait Extension {
 }
 
 /// Metadata about an extension instance (for UI display).
+#[derive(Clone)]
 pub struct ExtensionInfo {
     pub id: String,
     pub name: String,

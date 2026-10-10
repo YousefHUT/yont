@@ -14,7 +14,7 @@ use ratatui::{
 use dok::prelude::*;
 
 use crate::editor::buffer::EditorBuffer;
-use crate::extensions::ExtensionManager;
+use crate::extensions::{ExtensionManager, TreeSitterExtension};
 
 /// The root editor widget: owns an [`EditorBuffer`] and renders the
 /// visible window, scrolling to keep the cursor on screen.
@@ -35,6 +35,9 @@ pub struct EditorWidget {
 
 impl EditorWidget {
     pub fn new(id: ComponentId, buffer: EditorBuffer) -> Self {
+        let mut extensions = ExtensionManager::new();
+        // Register the tree-sitter syntax highlighter by default.
+        extensions.register(Box::new(TreeSitterExtension::new()));
         Self {
             id,
             buffer,
@@ -43,7 +46,7 @@ impl EditorWidget {
             last_area: Cell::new(None),
             current_file_path: None,
             clipboard: arboard::Clipboard::new().ok(),
-            extensions: ExtensionManager::new(),
+            extensions,
         }
     }
 
@@ -73,6 +76,11 @@ impl EditorWidget {
     /// Get mutable access to the extension manager.
     pub fn extensions_mut(&mut self) -> &mut ExtensionManager {
         &mut self.extensions
+    }
+
+    /// Get read-only access to the extension manager.
+    pub fn extensions(&self) -> &ExtensionManager {
+        &self.extensions
     }
 
     /// Scrolloff margins — keep the cursor away from viewport edges.
@@ -168,10 +176,7 @@ impl Component for EditorWidget {
                             // Paste from system clipboard.
                             if let Some(clipboard) = &mut self.clipboard {
                                 if let Ok(text) = clipboard.get_text() {
-                                    self.buffer.delete_selection();
-                                    for c in text.chars() {
-                                        self.buffer.insert_char(c);
-                                    }
+                                    self.buffer.paste(&text);
                                 }
                             }
                             return EventResult::Consumed(None);

@@ -355,6 +355,23 @@ impl EditorBuffer {
         self.push_history();
     }
 
+    /// Paste a string into the buffer at the cursor position.
+    /// Handles multiline text correctly by inserting the entire string
+    /// directly into the Rope and recalculating the logical cursor.
+    pub fn paste(&mut self, text: &str) {
+        // Delete selection first if one exists.
+        self.delete_selection();
+        let char_idx = self.cursor_char_idx();
+        self.text.insert(char_idx, text);
+        // Recalculate logical cursor position after insertion
+        let new_idx = char_idx + text.chars().count();
+        self.cursor_y = self.text.char_to_line(new_idx);
+        self.cursor_x = new_idx - self.text.line_to_char(self.cursor_y);
+        self.selection_anchor = None;
+        self.clamp_cursor();
+        self.push_history();
+    }
+
     pub fn insert_newline(&mut self) {
         // Delete selection first if one exists.
         self.delete_selection();
