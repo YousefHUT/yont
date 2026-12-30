@@ -1,0 +1,212 @@
+//! Derlenmiş `yont` ikilisini gerçek bir PTY içinde sürer; ekranı ve diskteki sonucu denetler.
+#![cfg(unix)]
+
+use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+use std::io::{Read, Write};
+use std::num::NonZeroU16;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+struct Yont {
+    screen: Arc<Mutex<vt100::Parser>>,
+    raw: Arc<Mutex<Vec<u8>>>,
+    input: Box<dyn Write + Send>,
+    child: Box<dyn portable_pty::Child + Send + Sync>,
+    master: Box<dyn portable_pty::MasterPty + Send>,
+    home: tempfile::TempDir,
+}
+
+fn start(root: &Path, args: &[&str], w: u16, h: u16) -> Yont {
+    start_in(tempfile::tempdir().unwrap(), root, args, w, h)
+}
+
+fn start_in(home: tempfile::TempDir, root: &Path, args: &[&str], w: u16, h: u16) -> Yont {
+    let pair = native_pty_system()
+        .openpty(PtySize { rows: h, cols: w, pixel_width: 0, pixel_height: 0 })
+        .unwrap();
+    // Dil sunucusu sorusu testlere karışmasın.
+    let real = root.canonicalize().unwrap();
+    if !home.path().join("state/durum.json").exists() {
+        std::fs::create_dir_all(home.path().join("state")).unwrap();
+        std::fs::write(
+            home.path().join("state/durum.json"),
+            format!(
+                "{{\"lang\":{:?},\"trusted\":{{{:?}:false}}}}",
+                std::env::var("YONT_TEST_DIL").unwrap_or("tr".into()),
+                real.to_str().unwrap()
+            ),
+        )
+        .unwrap();
+    }
+    let mut c = CommandBuilder::new(env!("CARGO_BIN_EXE_yont"));
+    c.args(args);
+    c.cwd(root);
+    c.env("YONT_HOME", home.path());
+    c.env("YONT_PANO", "bellek");
+    c.env("SHELL", "/bin/sh");
+    c.env("TERM", "xterm-256color");
+    c.env("COLORTERM", "truecolor");
+    let child = pair.slave.spawn_command(c).unwrap();
+    drop(pair.slave);
+    let nz = |v| NonZeroU16::new(v).unwrap();
+    let screen = Arc::new(Mutex::new(vt100::Parser::new(nz(h), nz(w), 0)));
+    let raw = Arc::new(Mutex::new(Vec::new()));
+    let mut r = pair.master.try_clone_reader().unwrap();
+    let (s2, r2) = (screen.clone(), raw.clone());
+    std::thread::spawn(move || {
+        let mut b = [0; 16384];
+        while let Ok(n) = r.read(&mut b) {
+            if n == 0 {
+                return;
+            }
+            s2.lock().unwrap().process(&b[..n]);
+            r2.lock().unwrap().extend_from_slice(&b[..n]);
+        }
+    });
+    let input = pair.master.take_writer().unwrap();
+    Yont { screen, raw, input, child, master: pair.master, home }
+}
+
+impl Yont {
+    fn text(&self) -> String {
+        self.screen.lock().unwrap().screen().contents()
+    }
+    fn send(&mut self, s: &str) {
+        self.input.write_all(s.as_bytes()).unwrap();
+        self.input.flush().unwrap();
+    }
+    fn wait(&self, s: &str) {
+        self.until(s, |t| t.contains(s));
+    }
+    fn until(&self, what: &str, f: impl Fn(&str) -> bool) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while !f(&self.text()) {
+            assert!(Instant::now() < end, "ekranda görünmedi: {what}\n{}", self.text());
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    }
+    fn click(&mut self, s: &str) {
+        let t = self.text();
+        let (y, l) = t
+            .lines()
+            .enumerate()
+            .find(|(_, l)| l.contains(s))
+            .unwrap_or_else(|| panic!("yok: {s}\n{t}"));
+        let x = l[..l.find(s).unwrap()].chars().count() + 2;
+        self.send(&format!("\x1b[<0;{x};{}M\x1b[<0;{x};{}m", y + 1, y + 1));
+    }
+    fn exit(&mut self) {
+        let end = Instant::now() + Duration::from_secs(5);
+        while self.child.try_wait().unwrap().is_none() {
+            assert!(Instant::now() < end, "kapanmadı\n{}", self.text());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+impl Drop for Yont {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+#[test]
+fn ac_yaz_kaydet_cik() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("merhaba.rs"), "fn main() {}\n").unwrap();
+    let mut y = start(t.path(), &[], 110, 32);
+    y.wait("merhaba.rs");
+    y.click("merhaba.rs");
+    y.wait("fn main() {}");
+    // End, sol, Enter: parantez üç satıra bölünür. Ctrl+Backspace (0x08) kelime siler.
+    y.send("\x1b[F\x1b[D\rselam dünya\x08");
+    y.wait("selam ");
+    // Çok satırlı yapıştırma tek seferde gelir ve yapı korunur.
+    y.send("\x1b[200~if x {\n    y();\n}\x1b[201~");
+    y.wait("y();");
+    y.send("\x13");
+    y.wait("merhaba.rs kaydedildi");
+    assert_eq!(
+        std::fs::read_to_string(t.path().join("merhaba.rs")).unwrap(),
+        "fn main() {\n    selam if x {\n    y();\n}\n}\n"
+    );
+    y.send("\x11");
+    y.wait("Dosya bul");
+    y.send("\x11");
+    y.exit();
+    std::thread::sleep(Duration::from_millis(50));
+    let raw = y.raw.lock().unwrap().clone();
+    let tail = String::from_utf8_lossy(&raw[raw.len().saturating_sub(300)..]).into_owned();
+    for s in ["\x1b[?1049l", "\x1b[?1000l", "\x1b[?2004l", "\x1b[?25h"] {
+        assert!(tail.contains(s), "{s:?} {tail:?}");
+    }
+}
+
+#[test]
+fn boyut_degisir_ve_cokme_sonrasi_kurtarir() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("a.txt"), "eski\n").unwrap();
+    let mut y = start(t.path(), &["a.txt"], 120, 40);
+    y.wait("eski");
+    y.send("yeni ");
+    y.wait("yeni eski");
+    for (w, h) in [(44, 40), (80, 24), (120, 40)] {
+        let nz = |v| NonZeroU16::new(v).unwrap();
+        y.screen.lock().unwrap().set_size(nz(h), nz(w));
+        y.master.resize(PtySize { rows: h, cols: w, pixel_width: 0, pixel_height: 0 }).unwrap();
+        std::thread::sleep(Duration::from_millis(150));
+        y.wait("yeni eski");
+        assert_eq!(y.text().contains("Trm"), w == 44);
+    }
+    // Kurtarma dosyası en geç 2 saniyede yazılır; sonra süreç zorla öldürülür.
+    std::thread::sleep(Duration::from_millis(2300));
+    y.child.kill().unwrap();
+    y.exit();
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "eski\n");
+    let home = std::mem::replace(&mut y.home, tempfile::tempdir().unwrap());
+    let mut y = start_in(home, t.path(), &[], 100, 30);
+    y.wait("kaydedilmemiş metin kaldı");
+    y.send("\r");
+    y.wait("yeni eski");
+}
+
+#[test]
+fn terminaldeki_program_dosyayi_degistirir() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("a.txt"), "bir\n").unwrap();
+    let mut y = start(t.path(), &["a.txt"], 120, 36);
+    y.wait("bir");
+    y.send("\x1bt");
+    y.until("kabuk", |s| s.contains("$ ") || s.contains("# "));
+    y.send("printf 'bir\\nAI yazdi\\n' > a.txt; echo bitti$((40+2))\r");
+    y.wait("bitti42");
+    y.wait("1 dosya değişti");
+    assert!(
+        y.text().lines().any(|l| l.contains("◆") && l.contains("2") && l.contains("AI yazdi")),
+        "{}",
+        y.text()
+    );
+}
+
+#[test]
+fn ingilizce_arayuz() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("a.md"), "# Title\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(home.path().join("state")).unwrap();
+    std::fs::write(home.path().join("state/durum.json"), "{\"lang\":\"en\"}").unwrap();
+    let mut y = start_in(home, t.path(), &["a.md"], 130, 40);
+    y.wait("File  Edit  View");
+    let turkish = |s: &str| s.chars().filter(|c| "çğıöşüÇĞİÖŞÜ".contains(*c)).collect::<String>();
+    // Paneller, menüler ve yardım: hiçbirinde Türkçe harf kalmamalı.
+    for k in [
+        "\x1b1", "\x1b2", "\x1b3", "\x1b4", "\x1b5", "\x1b6", "\x1bm", "\x1b[C", "\x1b[C", "\x1b",
+        "\x05", "\x1b", "\x06", "\x1b", "\x1bOP",
+    ] {
+        y.send(k);
+        std::thread::sleep(Duration::from_millis(120));
+        assert_eq!(turkish(&y.text()), "", "{k:?}\n{}", y.text());
+    }
+    y.wait("yont shortcuts");
+}

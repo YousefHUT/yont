@@ -1,0 +1,527 @@
+//! Kenar panellerinin satırları. Çizim, tıklama ve klavye hepsi bu listeden çalışır.
+
+use super::overlay::Item;
+use super::{Act, App, Panel};
+use crate::keymap::Command;
+use crate::{f, s};
+use crate::{git, project};
+use ratatui::style::{Color, Modifier, Style};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+#[derive(Default)]
+pub struct RowItem {
+    pub left: Vec<(String, Style)>,
+    pub right: Vec<(String, Style, Act)>,
+    pub act: Option<Act>,
+    /// `Space` ile yapılan iş.
+    pub alt: Option<Act>,
+    /// `Delete` ile yapılan iş.
+    pub del: Option<Act>,
+    pub path: Option<PathBuf>,
+}
+
+fn ago(t: Instant) -> String {
+    match t.elapsed().as_secs() {
+        0..=9 => s!("şimdi", "now").into(),
+        s @ 10..=59 => f!("{s} sn", "{s} s"),
+        s @ 60..=3599 => f!("{} dk", "{} min", s / 60),
+        s => f!("{} sa", "{} h", s / 3600),
+    }
+}
+
+impl App {
+    pub fn letter_color(&self, c: char) -> Color {
+        let t = &self.theme;
+        match c {
+            '+' | 'A' => t.green,
+            'D' | '!' => t.red,
+            'R' | 'C' => t.teal,
+            _ => t.yellow,
+        }
+    }
+
+    fn head(&self, s: impl Into<String>, right: Vec<(String, Style, Act)>) -> RowItem {
+        RowItem {
+            left: vec![(s.into(), Style::new().fg(self.theme.accent).add_modifier(Modifier::BOLD))],
+            right,
+            ..Default::default()
+        }
+    }
+
+    fn note(&self, s: impl Into<String>) -> RowItem {
+        RowItem { left: vec![(s.into(), Style::new().fg(self.theme.dim))], ..Default::default() }
+    }
+
+    fn button(&self, s: &str, a: Act) -> (String, Style, Act) {
+        (format!(" {s} "), Style::new().fg(self.theme.sub).bg(self.theme.raised), a)
+    }
+
+    pub fn rows(&self, p: Panel) -> Vec<RowItem> {
+        match p {
+            Panel::Files => self.file_rows(),
+            Panel::Search => self.search_rows(),
+            Panel::Git => self.git_rows(),
+            Panel::Graph => self.graph_rows(),
+            Panel::Changes => self.change_rows(),
+            Panel::Problems => self.problem_rows(),
+        }
+    }
+
+    /// Klasör açık değilken gösterilen başlangıç satırları.
+    fn start_rows(&self) -> Vec<RowItem> {
+        let t = &self.theme;
+        let mut v = vec![
+            self.note(s!("Açık klasör yok", "No folder open")),
+            RowItem {
+                right: vec![
+                    self.button(s!("Klasör aç", "Open folder"), Act::Cmd(Command::AddWorkspace)),
+                ],
+                ..Default::default()
+            },
+        ];
+        let recent: Vec<&PathBuf> =
+            self.state.recent.iter().filter(|p| p.is_dir()).take(8).collect();
+        if !recent.is_empty() {
+            v.push(self.head(s!("Son açılanlar", "Recent"), Vec::new()));
+        }
+        v.extend(recent.into_iter().map(|p| RowItem {
+            left: vec![(super::menus::short(p), Style::new().fg(t.fg))],
+            act: Some(Act::AddSpace(p.clone())),
+            ..Default::default()
+        }));
+        v
+    }
+
+    fn file_rows(&self) -> Vec<RowItem> {
+        if self.empty {
+            return self.start_rows();
+        }
+        let t = &self.theme;
+        let cur = self.current_path();
+        // Klasör, içindeki değişikliğin rengini taşır.
+        let mut dirs: std::collections::HashSet<&Path> = Default::default();
+        for p in self.git_letters.keys() {
+            dirs.extend(p.ancestors().skip(1).take_while(|a| a.starts_with(&self.root)));
+        }
+        self.tree
+            .rows
+            .iter()
+            .map(|r| {
+                let l = self.git_letters.get(&r.path).copied();
+                let fg = match l {
+                    Some(c) => self.letter_color(c),
+                    None if r.dir && dirs.contains(r.path.as_path()) => t.yellow,
+                    None if r.dir => t.blue,
+                    None => t.fg,
+                };
+                let mut st = Style::new().fg(fg);
+                if cur.as_deref() == Some(&r.path) {
+                    st = st.add_modifier(Modifier::BOLD);
+                }
+                let mark = if r.dir { if r.open { "▾ " } else { "▸ " } } else { "  " };
+                RowItem {
+                    left: vec![
+                        (format!("{}{mark}", "  ".repeat(r.depth)), Style::new().fg(t.dim)),
+                        (r.name.clone(), st),
+                    ],
+                    right: l
+                        .map(|c| {
+                            (format!("{c} "), Style::new().fg(self.letter_color(c)), Act::None)
+                        })
+                        .into_iter()
+                        .collect(),
+                    act: Some(if r.dir {
+                        Act::ToggleDir(r.path.clone())
+                    } else {
+                        Act::Open(r.path.clone(), None)
+                    }),
+                    alt: None,
+                    del: Some(Act::AskDelete(r.path.clone())),
+                    path: Some(r.path.clone()),
+                }
+            })
+            .collect()
+    }
+
+    fn search_rows(&self) -> Vec<RowItem> {
+        let t = &self.theme;
+        let s = &self.search;
+        let mut v = Vec::new();
+        let mut n = 0;
+        let mut last = "";
+        for h in &s.hits {
+            if h.path != last {
+                last = &h.path;
+                n += 1;
+                let (dir, name) = h.path.rsplit_once('/').unwrap_or(("", &h.path));
+                v.push(RowItem {
+                    left: vec![
+                        (name.to_string(), Style::new().fg(t.blue).add_modifier(Modifier::BOLD)),
+                        (format!("  {dir}"), Style::new().fg(t.dim)),
+                    ],
+                    act: Some(Act::Open(self.root.join(&h.path), None)),
+                    path: Some(self.root.join(&h.path)),
+                    ..Default::default()
+                });
+            }
+            let c: Vec<char> = h.text.chars().collect();
+            // Eşleşme dar panelde de görünsün diye satır onun az öncesinden başlar.
+            let ws = c.iter().take_while(|c| c.is_whitespace()).count();
+            let from = h.col.saturating_sub(12).max(ws).min(h.col).min(c.len());
+            let end = (h.col + h.len).min(c.len()).max(from);
+            let mid = h.col.min(c.len());
+            let part =
+                |a: usize, b: usize| c[a.min(b)..b].iter().collect::<String>().replace('\t', " ");
+            v.push(RowItem {
+                left: vec![
+                    (format!("{:>4} ", h.line + 1), Style::new().fg(t.faint)),
+                    (
+                        format!("{}{}", if from > ws { "…" } else { "" }, part(from, mid)),
+                        Style::new().fg(t.sub),
+                    ),
+                    (part(mid, end), Style::new().fg(t.bg).bg(t.yellow)),
+                    (part(end, c.len()), Style::new().fg(t.sub)),
+                ],
+                act: Some(Act::Open(self.root.join(&h.path), Some((h.line, h.col)))),
+                path: Some(self.root.join(&h.path)),
+                ..Default::default()
+            });
+        }
+        let limit =
+            if s.hits.len() >= project::MAX_HITS { s!(" (sınır)", " (limit)") } else { "" };
+        let head = if s.error {
+            s!("Geçersiz düzenli ifade", "Invalid regular expression").to_string()
+        } else if s.q.text.chars().count() < 2 {
+            s!("En az 2 karakter yaz", "Type at least 2 characters").into()
+        } else if !s.done {
+            f!("Aranıyor… {}", "Searching… {}", s.hits.len())
+        } else if s.hits.is_empty() {
+            s!("Sonuç yok", "No results").into()
+        } else {
+            f!("{n} dosyada {} sonuç{limit}", "{} results in {n} files{limit}", s.hits.len())
+        };
+        v.insert(0, self.note(head));
+        v
+    }
+
+    fn git_rows(&self) -> Vec<RowItem> {
+        let t = &self.theme;
+        let Some(g) = &self.git else {
+            let e = self.git_error.as_deref().unwrap_or(s!("Okunuyor…", "Reading…"));
+            if e.contains("not a git repository") {
+                let mut r =
+                    self.note(s!("Burası bir Git deposu değil.", "This is not a Git repository."));
+                r.right = Vec::new();
+                let b = RowItem {
+                    right: vec![self.button(
+                        s!("Depo oluştur (git init)", "Create repository (git init)"),
+                        Act::RunInTerminal("git init".into()),
+                    )],
+                    ..Default::default()
+                };
+                return vec![r, b];
+            }
+            return vec![self.note(e)];
+        };
+        let mut v = Vec::new();
+        let sync = match (g.upstream, g.ahead, g.behind) {
+            (false, ..) => s!(" (uzak dal yok)", " (no upstream)").to_string(),
+            (_, 0, 0) => String::new(),
+            (_, a, b) => format!(" ↑{a} ↓{b}"),
+        };
+        v.push(RowItem {
+            left: vec![
+                (format!("⎇ {}", g.branch), Style::new().fg(t.mauve).add_modifier(Modifier::BOLD)),
+                (sync, Style::new().fg(t.dim)),
+            ],
+            act: Some(Act::Cmd(Command::SwitchBranch)),
+            ..Default::default()
+        });
+        v.push(RowItem {
+            right: vec![
+                self.button("Commit", Act::Cmd(Command::Commit)),
+                self.button("Pull", Act::Cmd(Command::GitPull)),
+                self.button("Push", Act::Cmd(Command::GitPush)),
+            ],
+            left: self
+                .git_busy
+                .map(|b| (format!("{b}… "), Style::new().fg(t.orange)))
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        });
+        let row = |e: &git::Entry, staged: bool| {
+            let (dir, name) = e.path.rsplit_once('/').unwrap_or(("", &e.path));
+            let c = if staged { e.index } else { e.letter() };
+            let paths: Vec<String> =
+                std::iter::once(e.path.clone()).chain(e.from.clone().filter(|_| staged)).collect();
+            let toggle = if staged { Act::Unstage(paths) } else { Act::Stage(paths) };
+            let mut right = Vec::new();
+            if !staged {
+                right.push((" ↶ ".into(), Style::new().fg(t.red), Act::AskDiscard(e.path.clone())));
+            }
+            right.push((
+                if staged { " − " } else { " + " }.into(),
+                Style::new().fg(t.green).add_modifier(Modifier::BOLD),
+                toggle.clone(),
+            ));
+            let open = if e.conflict() || (e.untracked() && g.top.join(&e.path).is_file()) {
+                Act::Open(g.top.join(&e.path), None)
+            } else {
+                Act::GitDiff(e.path.clone(), staged)
+            };
+            RowItem {
+                left: vec![
+                    (format!(" {c} "), Style::new().fg(self.letter_color(c))),
+                    (name.to_string(), Style::new().fg(t.fg)),
+                    (format!("  {dir}"), Style::new().fg(t.faint)),
+                ],
+                right,
+                act: Some(open),
+                alt: Some(toggle),
+                del: (!staged).then(|| Act::AskDiscard(e.path.clone())),
+                path: Some(g.top.join(&e.path)),
+            }
+        };
+        let staged: Vec<_> = g.entries.iter().filter(|e| e.staged()).collect();
+        let work: Vec<_> = g.entries.iter().filter(|e| e.unstaged()).collect();
+        let all = |v: &[&git::Entry]| {
+            v.iter()
+                .flat_map(|e| std::iter::once(e.path.clone()).chain(e.from.clone()))
+                .collect::<Vec<_>>()
+        };
+        if !staged.is_empty() {
+            v.push(self.head(
+                f!("Hazır ({})", "Staged ({})", staged.len()),
+                vec![self.button("−", Act::Unstage(all(&staged)))],
+            ));
+            v.extend(staged.iter().map(|e| row(e, true)));
+        }
+        if !work.is_empty() {
+            v.push(self.head(
+                f!("Değişen ({})", "Changed ({})", work.len()),
+                vec![self.button("+", Act::Stage(all(&work)))],
+            ));
+            v.extend(work.iter().map(|e| row(e, false)));
+        }
+        if g.entries.is_empty() {
+            v.push(self.note(s!("Değişiklik yok", "No changes")));
+        }
+        if !g.log.is_empty() {
+            v.push(self.head(s!("Son commit'ler", "Recent commits"), Vec::new()));
+            v.extend(g.log.iter().map(|(id, s, when)| RowItem {
+                left: vec![
+                    (format!(" {s}"), Style::new().fg(t.sub)),
+                    (format!("  {}", git::ago(when)), Style::new().fg(t.faint)),
+                ],
+                act: Some(Act::ShowCommit(id.clone())),
+                ..Default::default()
+            }));
+        }
+        v
+    }
+
+    fn graph_rows(&self) -> Vec<RowItem> {
+        let t = &self.theme;
+        if !self.graph_ready {
+            return vec![self.note(s!("Graf kuruluyor…", "Building the graph…"))];
+        }
+        let mut v = Vec::new();
+        match self.graph.graphify {
+            Some(true) => v.push(self.note(s!("graphify katmanı açık", "graphify layer is on"))),
+            Some(false) => v.push(self.note(s!(
+                "graphify katmanı eski, /graphify --update ile yenilenir",
+                "graphify layer is outdated, refresh with /graphify --update"
+            ))),
+            None => {}
+        }
+        if let Some(f) = self.graph_file() {
+            let back = (!self.graph_history.is_empty())
+                .then(|| self.button(s!("‹ geri", "‹ back"), Act::GraphBack));
+            v.push(RowItem {
+                left: vec![(
+                    format!("● {f}"),
+                    Style::new().fg(t.mauve).add_modifier(Modifier::BOLD),
+                )],
+                right: back.into_iter().collect(),
+                act: Some(Act::Open(self.root.join(&f), None)),
+                ..Default::default()
+            });
+            v.push(RowItem {
+                right: vec![
+                    self.button(s!("Aç", "Open"), Act::GraphOpen),
+                    self.button(s!("Kopyala", "Copy"), Act::ContextOf(f.clone(), false)),
+                    self.button(s!("Terminale", "To terminal"), Act::ContextOf(f.clone(), true)),
+                ],
+                ..Default::default()
+            });
+            let (ins, outs) = self.graph.neighbors(&f);
+            for (title, list) in [
+                (s!("Bunu kullananlar", "Used by"), ins),
+                (s!("Bunun kullandıkları", "Uses"), outs),
+            ] {
+                v.push(self.head(format!("{title} ({})", list.len()), Vec::new()));
+                for n in list {
+                    let name = n.file.rsplit('/').next().unwrap_or(&n.file).to_string();
+                    v.push(RowItem {
+                        left: vec![
+                            (if n.guess { " ┄ " } else { " ─ " }.into(), Style::new().fg(t.faint)),
+                            (name, Style::new().fg(if n.guess { t.sub } else { t.fg })),
+                            (format!("  {}", n.why), Style::new().fg(t.dim)),
+                        ],
+                        act: Some(Act::GraphCenter(n.file.clone())),
+                        alt: Some(Act::Open(self.root.join(&n.file), None)),
+                        path: Some(self.root.join(&n.file)),
+                        ..Default::default()
+                    });
+                }
+            }
+        }
+        let hubs = self.graph.hubs(12);
+        if !hubs.is_empty() {
+            v.push(self.head(s!("En bağlantılı dosyalar", "Most connected files"), Vec::new()));
+            v.extend(hubs.into_iter().map(|(f, n)| RowItem {
+                left: vec![
+                    (format!(" {n:>3} "), Style::new().fg(t.orange)),
+                    (f.clone(), Style::new().fg(t.fg)),
+                ],
+                act: Some(Act::GraphCenter(f.clone())),
+                alt: Some(Act::Open(self.root.join(&f), None)),
+                path: Some(self.root.join(&f)),
+                ..Default::default()
+            }));
+        }
+        v
+    }
+
+    fn change_rows(&self) -> Vec<RowItem> {
+        let t = &self.theme;
+        if self.changes.is_empty() {
+            return vec![
+                self.note(s!("Dışarıdan değişiklik yok.", "No outside changes.")),
+                self.note(s!(
+                    "AI aracın ya da başka bir program dosya değiştirince burada görünür.",
+                    "Files changed by your AI tool or other programs appear here."
+                )),
+            ];
+        }
+        let mut v = vec![self.head(
+            f!("{} dosya değişti", "{} files changed", self.changes.len()),
+            vec![self.button(s!("Hepsi görüldü", "Mark all seen"), Act::SeenAll)],
+        )];
+        v.extend(self.changes.iter().map(|c| {
+            let r = self.rel(&c.path);
+            let (dir, name) = r.rsplit_once('/').unwrap_or(("", &r));
+            RowItem {
+                left: vec![
+                    (
+                        if c.deleted { " ✕ " } else { " ◆ " }.into(),
+                        Style::new().fg(if c.deleted { t.red } else { t.mauve }),
+                    ),
+                    (name.to_string(), Style::new().fg(t.fg)),
+                    (format!("  {} {dir}", ago(c.at)), Style::new().fg(t.faint)),
+                ],
+                right: vec![(" ✓ ".into(), Style::new().fg(t.green), Act::Seen(c.path.clone()))],
+                act: Some(Act::ShowChange(c.path.clone())),
+                alt: Some(Act::Seen(c.path.clone())),
+                path: Some(c.path.clone()),
+                del: None,
+            }
+        }));
+        v
+    }
+
+    fn problem_rows(&self) -> Vec<RowItem> {
+        let t = &self.theme;
+        let mut v: Vec<RowItem> = self
+            .lsp_error
+            .iter()
+            .map(|e| RowItem {
+                left: vec![(e.clone(), Style::new().fg(t.red))],
+                act: Some(Act::CopyText(e.clone())),
+                ..Default::default()
+            })
+            .collect();
+        for (p, d) in &self.problems {
+            v.push(RowItem {
+                left: vec![(self.rel(p), Style::new().fg(t.blue).add_modifier(Modifier::BOLD))],
+                act: Some(Act::Open(p.clone(), None)),
+                ..Default::default()
+            });
+            for x in d {
+                v.push(RowItem {
+                    left: vec![
+                        (" ● ".into(), Style::new().fg(self.severity(x.severity))),
+                        (format!("{} ", x.start.line + 1), Style::new().fg(t.faint)),
+                        (x.message.lines().next().unwrap_or("").to_string(), Style::new().fg(t.fg)),
+                    ],
+                    act: Some(Act::Open(p.clone(), Some((x.start.line, x.start.utf16)))),
+                    ..Default::default()
+                });
+            }
+        }
+        if v.is_empty() {
+            v.push(self.note(if self.lsp.is_empty() {
+                s!("Çalışan dil sunucusu yok", "No language server is running")
+            } else {
+                s!("Sorun yok", "No problems")
+            }));
+        }
+        v
+    }
+
+    pub fn severity(&self, s: u8) -> Color {
+        match s {
+            1 => self.theme.red,
+            2 => self.theme.yellow,
+            3 => self.theme.blue,
+            _ => self.theme.teal,
+        }
+    }
+
+    /// Satırın sağ tık menüsü.
+    pub fn row_menu(&self, r: &RowItem) -> Vec<Item> {
+        let mut v = Vec::new();
+        let dir = match &r.path {
+            Some(p) if p.is_dir() => p.clone(),
+            Some(p) => p.parent().unwrap_or(&self.root).to_path_buf(),
+            None => self.root.clone(),
+        };
+        if self.panel == Panel::Files {
+            v.push(Item::new(s!("Yeni dosya…", "New file…"), "", Act::NewFileIn(dir.clone())));
+            v.push(Item::new(s!("Yeni klasör…", "New folder…"), "", Act::NewDirIn(dir)));
+            v.push(Item::new(
+                s!("Gizlileri göster / sakla", "Show / hide ignored files"),
+                "",
+                Act::Cmd(Command::ToggleHidden),
+            ));
+        }
+        if let Some(p) = &r.path {
+            let rel = self.rel(p);
+            if p.is_file() {
+                v.push(Item::new(s!("Aç", "Open"), "", Act::Open(p.clone(), None)));
+                v.push(Item::new(
+                    s!("AI bağlamını kopyala", "Copy AI context"),
+                    "",
+                    Act::ContextOf(rel.clone(), false),
+                ));
+                v.push(Item::new(
+                    s!("AI bağlamını terminale yapıştır", "Paste AI context into terminal"),
+                    "",
+                    Act::ContextOf(rel.clone(), true),
+                ));
+            }
+            v.push(Item::new(s!("Yolu kopyala", "Copy path"), "", Act::CopyText(rel)));
+            if self.panel == Panel::Files {
+                v.push(Item::new(
+                    s!("Yeniden adlandır…", "Rename…"),
+                    "",
+                    Act::RenamePath(p.clone()),
+                ));
+                v.push(Item::new(s!("Sil…", "Delete…"), "", Act::AskDelete(p.clone())));
+            }
+        }
+        v
+    }
+}

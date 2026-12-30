@@ -1,0 +1,263 @@
+//! Palet, dosya bulma, soru ve onay kutuları.
+
+use super::{Act, App};
+use crate::keymap::Command;
+use crate::project::fuzzy;
+use crate::text::Buffer;
+use crate::{f, s};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Item {
+    pub label: String,
+    pub detail: String,
+    pub act: Act,
+}
+
+impl Item {
+    pub fn new(label: impl Into<String>, detail: impl Into<String>, act: Act) -> Self {
+        Self { label: label.into(), detail: detail.into(), act }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Dosya bulma; `>` ile komut, `:` ile satır moduna geçer.
+    Files,
+    List,
+    /// Listede olmayan ad yazılırsa yeni dal oluşturur.
+    Branches,
+    /// Gezinirken uygulanır; vazgeçilirse bu temaya dönülür.
+    Themes(&'static str),
+    Folders,
+}
+
+pub struct Picker {
+    pub kind: Kind,
+    pub title: String,
+    pub query: Buffer,
+    pub items: Vec<Item>,
+    pub shown: Vec<(Item, Vec<u32>)>,
+    pub sel: usize,
+    pub scroll: usize,
+    /// Sağ tık menüsünün konumu.
+    pub at: Option<(u16, u16)>,
+    /// Üst menülerden biriyse sırası.
+    pub menu: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ask {
+    OpenPath,
+    SaveAs(u64, bool),
+    Line,
+    NewFile(PathBuf),
+    NewDir(PathBuf),
+    RenamePath(PathBuf),
+    RenameSymbol,
+}
+
+pub struct Prompt {
+    pub title: String,
+    pub input: Buffer,
+    pub ask: Ask,
+    pub hint: String,
+}
+
+pub struct Confirm {
+    pub text: String,
+    pub buttons: Vec<(String, Act)>,
+    pub sel: usize,
+}
+
+pub enum Overlay {
+    Pick(Picker),
+    Prompt(Prompt),
+    Confirm(Confirm),
+}
+
+impl Picker {
+    pub fn list(title: &str, items: Vec<Item>) -> Self {
+        let mut p = Self {
+            kind: Kind::List,
+            title: title.into(),
+            query: Buffer::from_text(""),
+            items,
+            shown: Vec::new(),
+            sel: 0,
+            scroll: 0,
+            at: None,
+            menu: None,
+        };
+        p.filter(&[], &[]);
+        p
+    }
+
+    pub fn filter(&mut self, files: &[String], commands: &[Item]) {
+        let q = self.query.text();
+        let pick = |items: &[Item], q: &str| {
+            fuzzy(items.iter().map(|i| i.label.as_str()), q, false, 300)
+                .into_iter()
+                .map(|(i, m)| (items[i].clone(), m))
+                .collect::<Vec<_>>()
+        };
+        self.shown = match self.kind {
+            Kind::Files if q.starts_with('>') => {
+                pick(commands, q[1..].trim_start()).into_iter().collect()
+            }
+            Kind::Files if q.starts_with(':') => Vec::new(),
+            Kind::Files => {
+                // Son açılanlar üstte durur.
+                let recent = self.items.iter().map(|i| i.label.as_str());
+                let rest = files
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|f| !self.items.iter().any(|i| i.label == *f));
+                let all: Vec<&str> = recent.chain(rest).collect();
+                fuzzy(all.iter().copied(), &q, true, 200)
+                    .into_iter()
+                    .map(|(i, m)| {
+                        (Item::new(all[i], "", Act::Open(PathBuf::from(all[i]), None)), m)
+                    })
+                    .collect()
+            }
+            Kind::List | Kind::Themes(_) => pick(&self.items, &q),
+            Kind::Folders if q.starts_with(['/', '~']) => {
+                super::menus::typed_folders(&q).into_iter().map(|i| (i, Vec::new())).collect()
+            }
+            // Süzerken "bu klasörü aç" ve ".." araya girmez.
+            Kind::Folders if !q.is_empty() => pick(
+                &self
+                    .items
+                    .iter()
+                    .filter(|i| !i.label.starts_with(['✓', '.']))
+                    .cloned()
+                    .collect::<Vec<_>>(),
+                &q,
+            ),
+            Kind::Folders => pick(&self.items, &q),
+            Kind::Branches => {
+                let mut v = pick(&self.items, &q);
+                let name = q.trim().replace(' ', "-");
+                if !name.is_empty() && !self.items.iter().any(|i| i.label == name) {
+                    v.push((
+                        Item::new(
+                            f!("+ Yeni dal: {name}", "+ New branch: {name}"),
+                            "",
+                            Act::Branch(name, true),
+                        ),
+                        Vec::new(),
+                    ));
+                }
+                v
+            }
+        };
+        self.sel = 0;
+        self.scroll = 0;
+    }
+
+    /// Seçimi taşır; ayraç satırları atlanır.
+    pub fn step(&mut self, down: bool) {
+        let n = self.shown.len();
+        for _ in 0..n {
+            self.sel = if down { self.sel + 1 } else { self.sel + n - 1 } % n;
+            if self.shown[self.sel].0.label != super::menus::SEPARATOR {
+                break;
+            }
+        }
+    }
+}
+
+impl App {
+    pub fn command_items(&self) -> Vec<Item> {
+        Command::ALL
+            .iter()
+            .filter(|c| !c.title().starts_with("İmleç") && !c.title().starts_with("Seçim"))
+            .map(|c| Item::new(c.text(), self.keys.label(*c), Act::Cmd(*c)))
+            .collect()
+    }
+
+    pub fn open_finder(&mut self, prefix: &str) {
+        let mut items = Vec::new();
+        for d in self.docs.iter().rev() {
+            if let Some(p) = &d.d.path
+                && p.starts_with(&self.root)
+            {
+                let r = self.rel(p);
+                items.push(Item::new(r.clone(), s!("açık", "open"), Act::Open(r.into(), None)));
+            }
+        }
+        let mut p = Picker {
+            kind: Kind::Files,
+            title: s!("Dosya bul", "Find file").into(),
+            query: Buffer::from_text(prefix),
+            items,
+            shown: Vec::new(),
+            sel: 0,
+            scroll: 0,
+            at: None,
+            menu: None,
+        };
+        let end = p.query.rope().len_chars();
+        p.query.set_caret(end, false);
+        p.filter(&self.files, &self.command_items());
+        self.overlay = Some(Overlay::Pick(p));
+    }
+
+    pub fn refilter(&mut self) {
+        let cmds = self.command_items();
+        let files = self.files.clone();
+        if let Some(Overlay::Pick(p)) = &mut self.overlay {
+            p.filter(&files, &cmds);
+        }
+    }
+
+    pub fn menu(&mut self, at: (u16, u16), items: Vec<Item>) {
+        let mut p = Picker::list("", items);
+        p.at = Some(at);
+        self.overlay = Some(Overlay::Pick(p));
+    }
+
+    pub fn prompt(&mut self, title: &str, value: &str, ask: Ask, hint: &str) {
+        let mut input = Buffer::from_text(value);
+        // Ad değiştirirken uzantı seçim dışında kalır.
+        let end = value.chars().count();
+        let stem = value
+            .rfind('.')
+            .filter(|i| *i > 0 && matches!(ask, Ask::RenamePath(_)))
+            .map_or(end, |i| value[..i].chars().count());
+        input.select(0..stem);
+        self.overlay =
+            Some(Overlay::Prompt(Prompt { title: title.into(), input, ask, hint: hint.into() }));
+    }
+
+    pub fn confirm(&mut self, text: impl Into<String>, buttons: Vec<(&str, Act)>) {
+        self.overlay = Some(Overlay::Confirm(Confirm {
+            text: text.into(),
+            buttons: buttons.into_iter().map(|(s, a)| (s.to_string(), a)).collect(),
+            sel: 0,
+        }));
+    }
+
+    pub fn ask_recovery(&mut self) {
+        let names: Vec<String> = self
+            .recoveries
+            .iter()
+            .take(5)
+            .map(|r| r.path.as_ref().map_or(s!("adsız", "untitled").into(), |p| self.rel(p)))
+            .collect();
+        let all = (0..self.recoveries.len()).collect();
+        self.confirm(
+            f!(
+                "Önceki oturum kapanırken kaydedilmemiş metin kaldı:\n{}",
+                "The previous session ended with unsaved text:\n{}",
+                names.join("\n")
+            ),
+            vec![
+                (s!("Geri yükle", "Restore"), Act::Recover(all)),
+                (s!("Sil", "Delete"), Act::DropRecovery),
+                (s!("Sonra", "Later"), Act::None),
+            ],
+        );
+    }
+}

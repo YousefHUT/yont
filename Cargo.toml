@@ -1,17 +1,50 @@
 [package]
-name = "yont-editor"
-version = "0.1.0"
-edition = "2024"
-
-[[bin]]
 name = "yont"
-path = "src/main.rs"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Terminalde çalışan, fare destekli, Git ve bağlam grafı içeren kod editörü"
 
 [dependencies]
-dok = { package = "dok-lib", path = "../dok-lib" }
-crossterm = "0.29"
 ratatui = "0.30"
-ropey = "1.6"
-arboard = "3.4"
-tree-sitter = "0.20"
-tree-sitter-rust = "0.20"
+crossterm = "0.29"
+ropey = { version = "1.6", default-features = false, features = ["simd"] }
+unicode-segmentation = "1"
+unicode-width = "0.2"
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+portable-pty = "0.9"
+vt100 = "0.18"
+ignore = "0.4"
+notify = "9"
+similar = "3"
+nucleo-matcher = "0.3"
+regex = "1"
+encoding_rs = "0.8"
+chardetng = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+toml = "1"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+trash = "5"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 4
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2

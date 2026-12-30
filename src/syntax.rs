@@ -1,0 +1,357 @@
+//! Arka planda artımlı renklendirme.
+//!
+//! İşçi, her belge için 64 satırda bir çözümleme durumu saklar. Düzenlemeden sonra en yakın
+//! durumdan başlar ve yalnızca ekrana gereken yere kadar ilerler.
+
+use crate::document::ext_of;
+use crate::{Msg, Tx};
+use ratatui::style::{Color, Modifier};
+use ropey::Rope;
+use std::collections::HashMap;
+use std::ops::Range;
+use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, OnceLock};
+use syntect::highlighting::{
+    FontStyle, HighlightState, Highlighter as Hl, RangedHighlightIterator, Theme,
+};
+use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
+pub use two_face::theme::EmbeddedThemeName as ThemeName;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Span {
+    /// Karakter sayısı.
+    pub len: usize,
+    pub fg: Color,
+    pub mods: Modifier,
+}
+pub type Spans = Arc<[Span]>;
+
+pub const MAX_BYTES: usize = 5 << 20;
+pub const MAX_LINE: usize = 10_000;
+const STEP: usize = 64;
+
+pub fn set() -> &'static SyntaxSet {
+    static S: OnceLock<SyntaxSet> = OnceLock::new();
+    S.get_or_init(two_face::syntax::extra_newlines)
+}
+
+fn theme(name: ThemeName) -> &'static Theme {
+    static T: OnceLock<two_face::theme::EmbeddedLazyThemeSet> = OnceLock::new();
+    T.get_or_init(two_face::theme::extra).get(name)
+}
+
+pub fn syntax_for(path: Option<&Path>, first_line: &str) -> Option<&'static SyntaxReference> {
+    let s = set();
+    let by_ext = |e: &str| {
+        let e = match e {
+            "ino" | "pde" => "cpp",
+            "shader" | "hlsl" | "cginc" | "wgsl" | "gdshader" => "glsl",
+            "jsonc" | "json5" | "webmanifest" => "json",
+            "mjs" | "cjs" => "js",
+            "mts" | "cts" => "ts",
+            "kts" => "kt",
+            "markdown" => "md",
+            "bashrc" | "zshrc" | "env" => "sh",
+            e => e,
+        };
+        s.find_syntax_by_extension(e).or_else(|| s.find_syntax_by_token(e))
+    };
+    path.and_then(|p| {
+        let name = p.file_name()?.to_string_lossy().into_owned();
+        s.find_syntax_by_extension(&name).or_else(|| by_ext(&ext_of(p)))
+    })
+    .or_else(|| s.find_syntax_by_first_line(first_line))
+    .filter(|x| x.name != "Plain Text")
+}
+
+/// Markdown kod bloklarındaki dil adından.
+pub fn syntax_by_token(t: &str) -> Option<&'static SyntaxReference> {
+    syntax_for(Some(Path::new(&format!("x.{t}"))), "")
+}
+
+fn color(c: syntect::highlighting::Color) -> Color {
+    Color::Rgb(c.r, c.g, c.b)
+}
+
+#[derive(Clone)]
+struct St {
+    parse: ParseState,
+    hl: HighlightState,
+}
+
+impl St {
+    fn new(syn: &SyntaxReference, h: &Hl) -> Self {
+        Self { parse: ParseState::new(syn), hl: HighlightState::new(h, ScopeStack::new()) }
+    }
+
+    fn line(&mut self, line: &str, h: &Hl) -> Spans {
+        if line.len() > MAX_LINE {
+            return Arc::from([]);
+        }
+        let Ok(ops) = self.parse.parse_line(line, set()) else { return Arc::from([]) };
+        let mut out: Vec<Span> = Vec::new();
+        for (style, text, _) in RangedHighlightIterator::new(&mut self.hl, &ops, line, h) {
+            let len = text.trim_end_matches(['\n', '\r']).chars().count();
+            if len == 0 {
+                continue;
+            }
+            let mut mods = Modifier::empty();
+            for (f, m) in [
+                (FontStyle::BOLD, Modifier::BOLD),
+                (FontStyle::ITALIC, Modifier::ITALIC),
+                (FontStyle::UNDERLINE, Modifier::UNDERLINED),
+            ] {
+                if style.font_style.contains(f) {
+                    mods |= m;
+                }
+            }
+            let fg = color(style.foreground);
+            match out.last_mut() {
+                Some(l) if l.fg == fg && l.mods == mods => l.len += len,
+                _ => out.push(Span { len, fg, mods }),
+            }
+        }
+        out.into()
+    }
+}
+
+/// Küçük metinler için eşzamanlı renklendirme (önizlemedeki kod blokları, fark görünümü).
+pub fn highlight_text(text: &str, syn: &SyntaxReference, name: ThemeName) -> Vec<Spans> {
+    let h = Hl::new(theme(name));
+    let mut st = St::new(syn, &h);
+    text.split_inclusive('\n').map(|l| st.line(l, &h)).collect()
+}
+
+pub enum Req {
+    Update {
+        doc: u64,
+        version: u64,
+        rope: Rope,
+        syntax: &'static str,
+        from: usize,
+        view: Range<usize>,
+    },
+    View {
+        doc: u64,
+        view: Range<usize>,
+    },
+    Close(u64),
+    Theme(ThemeName),
+}
+
+struct Job {
+    version: u64,
+    rope: Rope,
+    syntax: &'static SyntaxReference,
+    /// `states[i]`, `i * STEP` numaralı satırın başındaki durumdur.
+    states: Vec<St>,
+    done: usize,
+    view: Range<usize>,
+    guessed: Range<usize>,
+}
+
+pub struct Highlighter {
+    tx: Sender<Req>,
+}
+
+impl Highlighter {
+    pub fn spawn(out: Tx, name: ThemeName) -> Self {
+        let (tx, rx) = channel();
+        std::thread::Builder::new()
+            .name("renk".into())
+            .spawn(move || work(rx, out, name))
+            .expect("iş parçacığı");
+        Self { tx }
+    }
+    pub fn send(&self, r: Req) {
+        let _ = self.tx.send(r);
+    }
+}
+
+fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
+    let mut jobs: HashMap<u64, Job> = HashMap::new();
+    'main: loop {
+        let busy = jobs.values().any(|j| j.done < j.view.end.min(j.rope.len_lines()));
+        // İş yoksa beklenir; varsa yalnızca birikmiş istekler alınır.
+        let mut next = if busy { rx.try_recv().ok() } else { rx.recv().ok().or_else(|| None) };
+        if next.is_none() && !busy {
+            return;
+        }
+        while let Some(r) = next {
+            match r {
+                Req::Update { doc, version, rope, syntax, from, view } => {
+                    let Some(syn) = set().find_syntax_by_name(syntax) else { continue 'main };
+                    let j = jobs.entry(doc).or_insert_with(|| Job {
+                        version,
+                        rope: rope.clone(),
+                        syntax: syn,
+                        states: Vec::new(),
+                        done: 0,
+                        view: 0..0,
+                        guessed: 0..0,
+                    });
+                    if j.syntax.name != syn.name {
+                        j.states.clear();
+                        j.syntax = syn;
+                    }
+                    j.states.truncate(from / STEP + 1);
+                    j.done =
+                        j.done.min(from / STEP * STEP).min(j.states.len().saturating_sub(1) * STEP);
+                    (j.version, j.rope, j.view, j.guessed) = (version, rope, view, 0..0);
+                }
+                Req::View { doc, view } => {
+                    if let Some(j) = jobs.get_mut(&doc) {
+                        j.view = view;
+                    }
+                }
+                Req::Close(d) => {
+                    jobs.remove(&d);
+                }
+                Req::Theme(d) => {
+                    name = d;
+                    for j in jobs.values_mut() {
+                        j.states.clear();
+                        (j.done, j.guessed) = (0, 0..0);
+                    }
+                }
+            }
+            next = rx.try_recv().ok();
+        }
+        let h = Hl::new(theme(name));
+        for (&doc, j) in &mut jobs {
+            let total = j.rope.len_lines();
+            let end = j.view.end.min(total);
+            if j.done >= end {
+                continue;
+            }
+            // Uzak bir yere atlandıysa önce yaklaşık renk gösterilir, kesin sonuç ardından gelir.
+            if j.view.start > j.done + 2000
+                && !(j.guessed.start <= j.view.start && end <= j.guessed.end)
+            {
+                let first = j.view.start.saturating_sub(40);
+                let mut st = St::new(j.syntax, &h);
+                let lines =
+                    (first..end).map(|l| st.line(&j.rope.line(l).to_string(), &h)).collect();
+                j.guessed = first..end;
+                let _ = out.send(Msg::Highlight { doc, version: j.version, first, lines });
+            }
+            if j.states.is_empty() {
+                j.states.push(St::new(j.syntax, &h));
+                j.done = 0;
+            }
+            let first = j.done;
+            let mut st = j.states[first / STEP].clone();
+            let stop = (first + STEP * 4).min(total);
+            let mut lines = Vec::with_capacity(stop - first);
+            for l in first..stop {
+                if l > first && l % STEP == 0 {
+                    j.states.truncate(l / STEP);
+                    j.states.push(st.clone());
+                }
+                lines.push(st.line(&j.rope.line(l).to_string(), &h));
+            }
+            if stop % STEP == 0 {
+                j.states.truncate(stop / STEP);
+                j.states.push(st);
+            }
+            j.done = stop;
+            // Son dilim yarım kaldıysa sonraki sefere baştan alınır; `done` hep bir durumun üstündedir.
+            if out.send(Msg::Highlight { doc, version: j.version, first, lines }).is_err() {
+                return;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn all(text: &str, syn: &'static str, edits: &[(usize, &str)]) -> Vec<Spans> {
+        let (tx, rx) = crate::test_channel();
+        let h = Highlighter::spawn(tx, ThemeName::CatppuccinMacchiato);
+        let mut rope = Rope::from_str(text);
+        let n = |r: &Rope| 0..r.len_lines();
+        h.send(Req::Update {
+            doc: 1,
+            version: 0,
+            rope: rope.clone(),
+            syntax: syn,
+            from: 0,
+            view: n(&rope),
+        });
+        let mut v = 0;
+        let mut res: Vec<Spans> = Vec::new();
+        let drain = |v: u64, total: usize, res: &mut Vec<Spans>| {
+            res.resize(total, Arc::from([]));
+            loop {
+                let Ok(Msg::Highlight { version, first, lines, .. }) =
+                    rx.recv_timeout(std::time::Duration::from_secs(20))
+                else {
+                    panic!("sonuç yok")
+                };
+                if version != v {
+                    continue;
+                }
+                let end = first + lines.len();
+                res[first..end].clone_from_slice(&lines);
+                if end >= total {
+                    return;
+                }
+            }
+        };
+        drain(0, rope.len_lines(), &mut res);
+        for (line, s) in edits {
+            v += 1;
+            rope.insert(rope.line_to_char(*line), s);
+            h.send(Req::Update {
+                doc: 1,
+                version: v,
+                rope: rope.clone(),
+                syntax: syn,
+                from: *line,
+                view: n(&rope),
+            });
+            drain(v, rope.len_lines(), &mut res);
+        }
+        res
+    }
+
+    #[test]
+    fn artimli_sonuc_sifirdan_hesapla_ayni() {
+        let base: String =
+            (0..400).map(|i| format!("fn f{i}() {{ let s = \"x\"; }} // y\n")).collect();
+        let edits = [(300, "/* aç\n"), (130, "*/ let a = 1;\n"), (305, "kapa */\n")];
+        let got = all(&base, "Rust", &edits);
+        let mut r = Rope::from_str(&base);
+        for (l, s) in edits {
+            r.insert(r.line_to_char(l), s);
+        }
+        let want = highlight_text(
+            &r.to_string(),
+            set().find_syntax_by_name("Rust").unwrap(),
+            ThemeName::CatppuccinMacchiato,
+        );
+        assert_eq!(got[..want.len()], want[..]);
+        assert!(want[0].len() > 3);
+    }
+
+    #[test]
+    fn diller() {
+        for e in [
+            "rs", "ino", "shader", "py", "ts", "tsx", "go", "gd", "dart", "kt", "cs", "md", "toml",
+            "yaml", "fish", "vue", "zig", "lua",
+        ] {
+            assert!(syntax_for(Some(Path::new(&format!("a.{e}"))), "").is_some(), "{e}");
+        }
+        for f in ["Dockerfile", "Makefile", "CMakeLists.txt", ".gitignore"] {
+            assert!(syntax_for(Some(Path::new(f)), "").is_some(), "{f}");
+        }
+        assert_eq!(
+            syntax_for(Some(Path::new("calis")), "#!/usr/bin/env python3\n").unwrap().name,
+            "Python"
+        );
+        assert!(syntax_for(Some(Path::new("a.bilinmeyen")), "").is_none());
+    }
+}

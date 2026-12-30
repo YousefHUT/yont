@@ -1,0 +1,290 @@
+//! Temalar ve 256 renge düşürme.
+
+use ratatui::style::Color;
+
+use two_face::theme::EmbeddedThemeName as Syn;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Theme {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Kod renkleri.
+    pub syntax: Syn,
+    pub dark: bool,
+    pub bg: Color,
+    pub panel: Color,
+    pub deep: Color,
+    pub raised: Color,
+    pub select: Color,
+    pub faint: Color,
+    pub dim: Color,
+    pub sub: Color,
+    pub fg: Color,
+    pub accent: Color,
+    pub blue: Color,
+    pub teal: Color,
+    pub green: Color,
+    pub yellow: Color,
+    pub orange: Color,
+    pub red: Color,
+    pub mauve: Color,
+}
+
+const fn c(v: u32) -> Color {
+    Color::Rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
+}
+
+/// `a` renginden `b` rengine yüzde `k` kadar yaklaşır.
+const fn toward(a: u32, b: u32, k: u32) -> Color {
+    const fn m(a: u32, b: u32, k: u32, s: u32) -> u8 {
+        (((a >> s & 255) * (100 - k) + (b >> s & 255) * k) / 100) as u8
+    }
+    Color::Rgb(m(a, b, k, 16), m(a, b, k, 8), m(a, b, k, 0))
+}
+
+/// Panel ve seçim tonları zemin ile yazı renginden türetilir.
+/// `v`: mavi, turkuaz, yeşil, sarı, turuncu, kırmızı, mor.
+const fn make(
+    id: &'static str,
+    name: &'static str,
+    syntax: Syn,
+    dark: bool,
+    bg: u32,
+    fg: u32,
+    v: [u32; 7],
+) -> Theme {
+    let (panel, deep) = if dark {
+        (toward(bg, 0, 16), toward(bg, 0, 30))
+    } else {
+        (toward(bg, fg, 4), toward(bg, fg, 9))
+    };
+    Theme {
+        id,
+        name,
+        syntax,
+        dark,
+        bg: c(bg),
+        panel,
+        deep,
+        raised: toward(bg, fg, 13),
+        select: toward(bg, fg, 23),
+        faint: toward(bg, fg, 36),
+        dim: toward(bg, fg, 60),
+        sub: toward(bg, fg, 80),
+        fg: c(fg),
+        accent: toward(v[0], fg, 30),
+        blue: c(v[0]),
+        teal: c(v[1]),
+        green: c(v[2]),
+        yellow: c(v[3]),
+        orange: c(v[4]),
+        red: c(v[5]),
+        mauve: c(v[6]),
+    }
+}
+
+pub const DARK: Theme = make(
+    "catppuccin-macchiato",
+    "Catppuccin Macchiato",
+    Syn::CatppuccinMacchiato,
+    true,
+    0x24273a,
+    0xcad3f5,
+    [0x8aadf4, 0x8bd5ca, 0xa6da95, 0xeed49f, 0xf5a97f, 0xed8796, 0xc6a0f6],
+);
+pub const LIGHT: Theme = make(
+    "catppuccin-latte",
+    "Catppuccin Latte",
+    Syn::CatppuccinLatte,
+    false,
+    0xeff1f5,
+    0x4c4f69,
+    [0x1e66f5, 0x179299, 0x40a02b, 0xdf8e1d, 0xfe640b, 0xd20f39, 0x8839ef],
+);
+
+pub const ALL: &[Theme] = &[
+    DARK,
+    make(
+        "catppuccin-mocha",
+        "Catppuccin Mocha",
+        Syn::CatppuccinMocha,
+        true,
+        0x1e1e2e,
+        0xcdd6f4,
+        [0x89b4fa, 0x94e2d5, 0xa6e3a1, 0xf9e2af, 0xfab387, 0xf38ba8, 0xcba6f7],
+    ),
+    make(
+        "catppuccin-frappe",
+        "Catppuccin Frappé",
+        Syn::CatppuccinFrappe,
+        true,
+        0x303446,
+        0xc6d0f5,
+        [0x8caaee, 0x81c8be, 0xa6d189, 0xe5c890, 0xef9f76, 0xe78284, 0xca9ee6],
+    ),
+    make(
+        "dracula",
+        "Dracula",
+        Syn::Dracula,
+        true,
+        0x282a36,
+        0xf8f8f2,
+        [0x8be9fd, 0x8be9fd, 0x50fa7b, 0xf1fa8c, 0xffb86c, 0xff5555, 0xbd93f9],
+    ),
+    make(
+        "nord",
+        "Nord",
+        Syn::Nord,
+        true,
+        0x2e3440,
+        0xd8dee9,
+        [0x81a1c1, 0x8fbcbb, 0xa3be8c, 0xebcb8b, 0xd08770, 0xbf616a, 0xb48ead],
+    ),
+    make(
+        "gruvbox-dark",
+        "Gruvbox Dark",
+        Syn::GruvboxDark,
+        true,
+        0x282828,
+        0xebdbb2,
+        [0x83a598, 0x8ec07c, 0xb8bb26, 0xfabd2f, 0xfe8019, 0xfb4934, 0xd3869b],
+    ),
+    make(
+        "one-dark",
+        "One Dark",
+        Syn::TwoDark,
+        true,
+        0x282c34,
+        0xabb2bf,
+        [0x61afef, 0x56b6c2, 0x98c379, 0xe5c07b, 0xd19a66, 0xe06c75, 0xc678dd],
+    ),
+    make(
+        "monokai",
+        "Monokai",
+        Syn::MonokaiExtended,
+        true,
+        0x272822,
+        0xf8f8f2,
+        [0x66d9ef, 0xa1efe4, 0xa6e22e, 0xe6db74, 0xfd971f, 0xf92672, 0xae81ff],
+    ),
+    make(
+        "solarized-dark",
+        "Solarized Dark",
+        Syn::SolarizedDark,
+        true,
+        0x002b36,
+        0x93a1a1,
+        [0x268bd2, 0x2aa198, 0x859900, 0xb58900, 0xcb4b16, 0xdc322f, 0x6c71c4],
+    ),
+    LIGHT,
+    make(
+        "gruvbox-light",
+        "Gruvbox Light",
+        Syn::GruvboxLight,
+        false,
+        0xfbf1c7,
+        0x3c3836,
+        [0x076678, 0x427b58, 0x79740e, 0xb57614, 0xaf3a03, 0x9d0006, 0x8f3f71],
+    ),
+    make(
+        "one-light",
+        "One Light",
+        Syn::OneHalfLight,
+        false,
+        0xfafafa,
+        0x383a42,
+        [0x0184bc, 0x0997b3, 0x50a14f, 0xc18401, 0xd75f00, 0xe45649, 0xa626a4],
+    ),
+    make(
+        "solarized-light",
+        "Solarized Light",
+        Syn::SolarizedLight,
+        false,
+        0xfdf6e3,
+        0x586e75,
+        [0x268bd2, 0x2aa198, 0x859900, 0xb58900, 0xcb4b16, 0xdc322f, 0x6c71c4],
+    ),
+    make(
+        "github-light",
+        "GitHub Light",
+        Syn::InspiredGithub,
+        false,
+        0xffffff,
+        0x24292e,
+        [0x0366d6, 0x1b7c83, 0x22863a, 0xb08800, 0xe36209, 0xd73a49, 0x6f42c1],
+    ),
+];
+
+pub fn by_name(n: &str) -> Theme {
+    match n {
+        "acik" | "açık" | "light" => LIGHT,
+        n => ALL.iter().find(|t| t.id == n).copied().unwrap_or(DARK),
+    }
+}
+
+pub fn truecolor() -> bool {
+    let v = |k| std::env::var(k).unwrap_or_default().to_lowercase();
+    let term = v("TERM");
+    matches!(v("COLORTERM").as_str(), "truecolor" | "24bit")
+        || std::env::var_os("WT_SESSION").is_some()
+        || ["direct", "kitty", "ghostty", "alacritty", "foot", "wezterm"]
+            .iter()
+            .any(|t| term.contains(t))
+}
+
+/// 24 bit rengi en yakın 256 renk girdisine çevirir.
+pub fn to_256(c: Color) -> Color {
+    let Color::Rgb(r, g, b) = c else { return c };
+    let level = |v: u8| {
+        if v < 48 {
+            0
+        } else if v < 115 {
+            1
+        } else {
+            ((v as i32 - 35) / 40).min(5)
+        }
+    };
+    let val = |l: i32| if l == 0 { 0 } else { 55 + l * 40 };
+    let (lr, lg, lb) = (level(r), level(g), level(b));
+    let gray = ((r as i32 + g as i32 + b as i32) / 3 - 3).clamp(0, 235) / 10;
+    let gv = 8 + gray.min(23) * 10;
+    let d = |x: i32, y: i32, z: i32| {
+        (x - r as i32).pow(2) + (y - g as i32).pow(2) + (z - b as i32).pow(2)
+    };
+    if d(gv, gv, gv) < d(val(lr), val(lg), val(lb)) {
+        Color::Indexed((232 + gray.min(23)) as u8)
+    } else {
+        Color::Indexed((16 + 36 * lr + 6 * lg + lb) as u8)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn temalar_okunur() {
+        let lum = |c| {
+            if let Color::Rgb(r, g, b) = c {
+                0.3 * r as f32 + 0.59 * g as f32 + 0.11 * b as f32
+            } else {
+                0.0
+            }
+        };
+        for t in ALL {
+            assert_eq!(by_name(t.id).name, t.name);
+            assert_eq!(t.dark, lum(t.bg) < 128.0, "{}", t.id);
+            for c in [t.fg, t.sub, t.dim] {
+                assert!((lum(c) - lum(t.raised)).abs() > 25.0, "{}", t.id);
+            }
+        }
+        assert_eq!(by_name("koyu").id, DARK.id);
+        assert_eq!(by_name("acik").id, LIGHT.id);
+    }
+
+    #[test]
+    fn renk_dusurme() {
+        assert_eq!(to_256(Color::Rgb(255, 0, 0)), Color::Indexed(196));
+        assert_eq!(to_256(Color::Rgb(8, 8, 8)), Color::Indexed(232));
+        assert_eq!(to_256(Color::Reset), Color::Reset);
+    }
+}

@@ -1,0 +1,739 @@
+//! Uygulamayı sahte terminalde olaylarla süren testler.
+
+use super::*;
+use crate::app::shell;
+use crate::keymap::Key;
+use crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::backend::TestBackend;
+
+struct T {
+    a: App,
+    rx: crate::TestRx,
+    dir: tempfile::TempDir,
+    term: ratatui::Terminal<TestBackend>,
+}
+
+impl T {
+    fn new(files: &[(&str, &str)], w: u16, h: u16) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        for (p, s) in files {
+            let p = dir.path().join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, s).unwrap();
+        }
+        Self::at(dir, w, h)
+    }
+
+    fn at(dir: tempfile::TempDir, w: u16, h: u16) -> Self {
+        let (tx, rx) = crate::test_channel();
+        let root = dir.path().canonicalize().unwrap();
+        // Kurulu dil sunucuları testlerde çalıştırılmaz.
+        let r = root.clone();
+        State::load().update(|s| {
+            s.trusted.insert(r, false);
+        });
+        let mut t = Self {
+            a: App::new(Some(root), tx),
+            rx,
+            dir,
+            term: ratatui::Terminal::new(TestBackend::new(w, h)).unwrap(),
+        };
+        t.a.size = (w, h);
+        t.settle();
+        t
+    }
+
+    fn path(&self, p: &str) -> PathBuf {
+        self.a.root.join(p)
+    }
+    fn read(&self, p: &str) -> String {
+        std::fs::read_to_string(self.dir.path().join(p)).unwrap()
+    }
+
+    /// Mesaj akışı durulana kadar işler.
+    fn settle(&mut self) {
+        while let Ok(m) = self.rx.recv_timeout(Duration::from_millis(180)) {
+            self.a.handle(m);
+        }
+        self.a.tick();
+        self.draw();
+    }
+    fn until(&mut self, what: &str, f: impl Fn(&mut T) -> bool) {
+        let end = Instant::now() + Duration::from_secs(8);
+        while !f(self) {
+            assert!(Instant::now() < end, "olmadı: {what}\n{}", self.screen());
+            if let Ok(m) = self.rx.recv_timeout(Duration::from_millis(50)) {
+                self.a.handle(m);
+            }
+            self.a.tick();
+            self.draw();
+        }
+    }
+    fn draw(&mut self) {
+        let a = &mut self.a;
+        self.term.draw(|f| a.draw(f)).unwrap();
+    }
+    fn screen(&self) -> String {
+        let b = self.term.backend().buffer();
+        (0..b.area.height)
+            .map(|y| {
+                let mut s = String::new();
+                let mut x = 0;
+                while x < b.area.width {
+                    let c = b[(x, y)].symbol();
+                    s.push_str(c);
+                    x += unicode_width::UnicodeWidthStr::width(c).max(1) as u16;
+                }
+                s.trim_end().to_string() + "\n"
+            })
+            .collect()
+    }
+    fn keys(&mut self, ks: &str) -> &mut Self {
+        for k in ks.split(' ') {
+            let Key(c, m) = Key::parse(k).unwrap_or_else(|| panic!("{k}"));
+            self.a.handle(Msg::Input(Event::Key(KeyEvent::new(c, m))));
+            self.draw();
+        }
+        self
+    }
+    fn text(&mut self, s: &str) -> &mut Self {
+        for c in s.chars() {
+            let k = if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) };
+            self.a.handle(Msg::Input(Event::Key(KeyEvent::new(k, KeyModifiers::NONE))));
+        }
+        self.draw();
+        self
+    }
+    fn mouse(&mut self, kind: MouseEventKind, x: u16, y: u16, m: KeyModifiers) {
+        self.a.handle(Msg::Input(Event::Mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: m,
+        })));
+        self.draw();
+    }
+    fn click(&mut self, x: u16, y: u16) {
+        self.a.click = None;
+        self.mouse(MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
+        self.mouse(MouseEventKind::Up(MouseButton::Left), x, y, KeyModifiers::NONE);
+    }
+    /// Ekranda görünen yazının başlangıç hücresi.
+    fn find(&self, s: &str) -> (u16, u16) {
+        for (y, l) in self.screen().lines().enumerate() {
+            if let Some(i) = l.find(s) {
+                return (unicode_width::UnicodeWidthStr::width(&l[..i]) as u16, y as u16);
+            }
+        }
+        panic!("ekranda yok: {s}\n{}", self.screen());
+    }
+    fn click_on(&mut self, s: &str) {
+        let (x, y) = self.find(s);
+        self.click(x + 1, y);
+    }
+    fn body(&mut self) -> String {
+        self.a.current_doc().unwrap().d.buffer.text()
+    }
+    fn toast(&self) -> String {
+        self.a.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default()
+    }
+    fn git(&self, a: &[&str]) {
+        let o = std::process::Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .args(a)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    }
+}
+
+fn repo(files: &[(&str, &str)], w: u16, h: u16) -> T {
+    let t = T::new(files, w, h);
+    for a in [
+        &["init", "-q", "-b", "ana"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@t"],
+        &["config", "commit.gpgsign", "false"],
+        &["config", "core.hooksPath", "/yok"],
+        &["add", "-A"],
+        &["commit", "-qm", "ilk"],
+    ] {
+        t.git(a);
+    }
+    T::at(t.dir, w, h)
+}
+
+#[test]
+fn fareyle_ac_yaz_kaydet() {
+    let mut t = T::new(&[("src/main.rs", "fn main() {\n}\n"), ("not.md", "# A\n")], 120, 40);
+    t.click_on("src");
+    t.click_on("main.rs");
+    assert_eq!(t.a.focus, Focus::Editor);
+    let (x, y) = t.find("fn main");
+    t.click(x + 11, y);
+    t.keys("enter").text("selam(");
+    assert_eq!(t.body(), "fn main() {\n    selam()\n}\n");
+    assert!(t.screen().contains("●"));
+    t.keys("ctrl+s");
+    assert_eq!(t.read("src/main.rs"), "fn main() {\n    selam()\n}\n");
+    t.keys("ctrl+z ctrl+z");
+    assert_ne!(t.body(), t.read("src/main.rs"));
+}
+
+#[test]
+fn kelime_tuslari_ve_sekme() {
+    let mut t = T::new(&[("a.txt", "bir iki uc dort")], 100, 30);
+    t.a.open(&t.path("a.txt"), None);
+    t.draw();
+    t.keys("ctrl+right ctrl+right ctrl+backspace");
+    assert_eq!(t.body(), "bir  uc dort");
+    t.keys("ctrl+delete delete");
+    assert_eq!(t.body(), "bir dort");
+    t.keys("ctrl+a tab");
+    assert_eq!(t.body(), "    bir dort");
+    t.keys("shift+tab ctrl+h");
+    assert_eq!(t.body(), "");
+}
+
+#[test]
+fn girinti_dosya_bazinda_hatirlanir() {
+    let mut t = T::new(&[("a.rs", "fn a() {\n    b();\n}\n")], 120, 30);
+    t.a.open(&t.path("a.rs"), None);
+    t.draw();
+    t.click_on("Boşluk: 4");
+    t.text("Dönüştür: 2 b").keys("enter");
+    assert_eq!(t.body(), "fn a() {\n  b();\n}\n");
+    assert!(t.screen().contains("Boşluk: 2"));
+    t.keys("ctrl+s ctrl+q");
+    let p = t.path("a.rs");
+    assert_eq!(State::load().indents[&p].width, 2);
+}
+
+#[test]
+fn bes_boyutta_cizilir_ve_durum_korunur() {
+    let long: String = (0..200).map(|i| format!("satır {i}\n")).collect();
+    let mut t = repo(&[("src/a.rs", &long), ("b.md", "# B\n- [ ] iş\n")], 200, 50);
+    t.a.open(&t.path("src/a.rs"), Some((150, 3)));
+    let caret = |t: &mut T| t.a.current_doc().unwrap().d.buffer.primary().head;
+    let c = caret(&mut t);
+    for (w, h) in [(40, 12), (45, 40), (80, 24), (100, 70), (200, 50), (30, 8), (200, 50)] {
+        t.term = ratatui::Terminal::new(TestBackend::new(w, h)).unwrap();
+        t.a.handle(Msg::Input(Event::Resize(w, h)));
+        for p in
+            [Panel::Files, Panel::Search, Panel::Git, Panel::Graph, Panel::Changes, Panel::Problems]
+        {
+            t.a.panel = p;
+            t.draw();
+        }
+        t.a.panel = Panel::Files;
+        t.draw();
+        assert_eq!((caret(&mut t), t.a.focus), (c, Focus::Editor));
+        if w >= 45 {
+            assert!(t.screen().contains("satır 150"), "{w}x{h}\n{}", t.screen());
+        }
+    }
+}
+
+#[test]
+fn mobil_gezinme() {
+    let mut t = T::new(&[("a.rs", "fn a() {}\n"), ("b.rs", "fn b() {}\n")], 44, 26);
+    assert_eq!(t.a.layout.as_ref().unwrap().mode, layout::Mode::Mobile);
+    t.click_on("a.rs");
+    // Kısa ekranda dosya açılınca panel kapanır.
+    assert!(t.screen().contains("fn a()") && !t.screen().contains("b.rs"), "{}", t.screen());
+    t.click_on("Proje");
+    t.click_on("b.rs");
+    t.click_on("b.rs ▾");
+    assert!(t.screen().contains("Açık sekmeler"));
+    t.click_on("a.rs");
+    assert!(t.screen().contains("fn a()"));
+}
+
+#[test]
+fn dis_degisiklik_temiz_belgeyi_yeniler() {
+    let mut t = repo(&[("a.rs", "bir\niki\nüç\n"), ("b.rs", "x\n")], 120, 30);
+    t.a.open(&t.path("a.rs"), Some((2, 1)));
+    t.settle();
+    std::fs::write(t.path("a.rs"), "bir\nARA\niki\nüç\n").unwrap();
+    std::fs::write(t.path("b.rs"), "y\n").unwrap();
+    std::fs::write(t.path("yeni dosya.rs"), "z\n").unwrap();
+    t.until("üç değişiklik", |t| t.a.changes.len() == 3);
+    assert_eq!(t.body(), "bir\nARA\niki\nüç\n");
+    let d = t.a.current_doc().unwrap();
+    assert_eq!(d.d.buffer.line_col(d.d.buffer.primary().head), (3, 1));
+    assert_eq!(d.d.marks, vec![1..2]);
+    assert!(!d.d.is_dirty());
+    assert!(t.screen().contains("◆ 3 dosya değişti"));
+    // Farkı aç, parçayı geri al.
+    t.keys("alt+5");
+    t.click_on("◆ a.rs");
+    t.until("fark", |t| t.screen().contains("Parça 1/1"));
+    t.click_on("Geri al");
+    t.settle();
+    assert_eq!(t.read("a.rs"), "bir\niki\nüç\n");
+    // Açık olmayan dosyada taban son commit'tir.
+    t.click_on("◆ b.rs");
+    t.until("b farkı", |t| t.screen().contains("+ y"));
+    t.keys("g");
+    t.settle();
+    assert_eq!(t.read("b.rs"), "x\n");
+}
+
+#[test]
+fn dis_degisiklik_kirli_belgeyi_ezmez() {
+    let mut t = T::new(&[("a.rs", "bir\n")], 120, 30);
+    t.a.open(&t.path("a.rs"), None);
+    t.draw();
+    t.text("benim ");
+    std::fs::write(t.path("a.rs"), "onun\n").unwrap();
+    t.until("çubuk", |t| t.screen().contains("Dosya dışarıdan değişti"));
+    assert_eq!(t.body(), "benim bir\n");
+    t.keys("ctrl+s");
+    assert_eq!(t.read("a.rs"), "onun\n");
+    t.click_on("Karşılaştır");
+    t.until("fark", |t| t.screen().contains("+ onun"));
+    t.keys("ctrl+q");
+    t.click_on("Benimki");
+    t.keys("ctrl+s");
+    assert_eq!(t.read("a.rs"), "benim bir\n");
+    // Diskteki sürümü seçmek geri alınabilir.
+    t.text("X");
+    std::fs::write(t.path("a.rs"), "yine\n").unwrap();
+    t.until("çubuk 2", |t| t.screen().contains("Dosya dışarıdan değişti"));
+    t.click_on("Diskteki");
+    assert_eq!(t.body(), "yine\n");
+    t.keys("ctrl+z");
+    assert_eq!(t.body(), "benim Xbir\n");
+}
+
+#[test]
+fn hizli_art_arda_yazma() {
+    let mut t = T::new(&[("a.txt", "0\n")], 100, 30);
+    t.a.open(&t.path("a.txt"), None);
+    t.settle();
+    for i in 0..60 {
+        std::fs::write(t.path("a.txt"), format!("{i}\n").repeat(i % 7)).unwrap();
+        while let Ok(m) = t.rx.try_recv() {
+            t.a.handle(m);
+        }
+        t.draw();
+    }
+    std::fs::write(t.path("a.txt"), "son\n").unwrap();
+    t.until("son hal", |t| t.body() == "son\n");
+}
+
+#[test]
+fn bul_degistir_ve_projede_ara() {
+    let mut t = T::new(&[("a.txt", "elma armut elma\nElma\n"), ("d/b ğ.txt", "elma\n")], 120, 30);
+    t.a.open(&t.path("a.txt"), None);
+    t.draw();
+    t.keys("ctrl+f").text("elma");
+    assert!(t.screen().contains("1/3"), "{}", t.screen());
+    t.keys("enter");
+    assert!(t.screen().contains("2/3"));
+    // Metne tıklayınca klavye metne döner, arama açık kalır.
+    t.click_on("armut");
+    t.text("Z").keys("ctrl+z");
+    assert_eq!(
+        (t.body().as_str(), t.a.find.as_ref().unwrap().query.text().as_str()),
+        ("elma armut elma\nElma\n", "elma")
+    );
+    t.keys("ctrl+r").keys("tab").text("muz");
+    t.keys("alt+a");
+    assert_eq!(t.body(), "muz armut muz\nmuz\n");
+    t.keys("esc ctrl+s alt+f").text("elma");
+    t.until("sonuç", |t| t.screen().contains("1 dosyada 1 sonuç"));
+    t.keys("tab").text("kiraz").keys("enter");
+    assert!(t.screen().contains("değiştirilsin mi"));
+    t.keys("right enter");
+    t.settle();
+    assert_eq!(t.read("d/b ğ.txt"), "kiraz\n");
+}
+
+#[test]
+fn palet_dosya_satir() {
+    let mut t = T::new(&[("src/bir.rs", "a\nb\nc\n"), ("src/iki.rs", "x\n")], 100, 30);
+    t.keys("ctrl+p").text("bir").keys("enter");
+    assert_eq!(t.a.current_path().unwrap(), t.path("src/bir.rs"));
+    t.keys("ctrl+p").text(":3").keys("enter");
+    assert_eq!(t.a.current_doc().unwrap().d.buffer.primary().head, 4);
+    t.keys("alt+v");
+    assert_eq!(t.a.panes.len(), 2);
+    t.keys("alt+v f1");
+    assert!(t.screen().contains("yont kısayolları"));
+}
+
+#[test]
+fn kapatma_ve_cikis_sorar() {
+    let mut t = T::new(&[("a.txt", "a")], 100, 30);
+    t.a.open(&t.path("a.txt"), None);
+    t.draw();
+    t.text("x").keys("ctrl+q");
+    assert!(t.screen().contains("kaydedilmedi"));
+    t.keys("esc f10");
+    assert!(!t.a.quit && t.screen().contains("Kaydedilmemiş 1 dosya"));
+    t.keys("enter");
+    assert!(t.a.quit);
+    assert_eq!(t.read("a.txt"), "xa");
+}
+
+#[test]
+fn kurtarma() {
+    let mut t = T::new(&[("a.txt", "eski")], 100, 30);
+    t.a.open(&t.path("a.txt"), None);
+    t.draw();
+    t.text("yeni ");
+    let root = t.a.root.clone();
+    t.a.docs[0].d.write_recovery(&root).unwrap();
+    #[cfg(unix)]
+    for e in std::fs::read_dir(crate::config::state_dir().join("kurtarma")).unwrap() {
+        assert_eq!(
+            std::os::unix::fs::PermissionsExt::mode(&e.unwrap().metadata().unwrap().permissions())
+                & 0o777,
+            0o600
+        );
+    }
+    // Çöken sürecin yerine: kayıt başka bir süreç numarasıyla yazılmış gibi okunur.
+    let mut t = T::at(t.dir, 100, 30);
+    assert!(t.screen().contains("kaydedilmemiş metin kaldı"), "{}", t.screen());
+    t.keys("enter");
+    assert_eq!(t.body(), "yeni eski");
+    assert!(t.a.docs[0].d.is_dirty());
+    assert_eq!(t.read("a.txt"), "eski");
+    t.keys("ctrl+s");
+    assert_eq!(t.read("a.txt"), "yeni eski");
+    assert!(Recovery::list(&t.a.root).is_empty());
+}
+
+#[test]
+fn markdown_isleri() {
+    let mut t = T::new(
+        &[
+            ("a.md", "# Baş\n\n- [ ] iş\n\nbak [[Hedef Not#Alt]]\n"),
+            ("n/Hedef Not.md", "# X\n\n## Alt\n"),
+        ],
+        120,
+        30,
+    );
+    t.a.open(&t.path("a.md"), None);
+    t.draw();
+    t.click_on("[ ]");
+    assert!(t.body().contains("- [x] iş"));
+    t.keys("f5");
+    assert!(t.screen().contains("• [x] iş"), "{}", t.screen());
+    t.click_on("• [x]");
+    let (x, y) = t.find("• [x]");
+    t.click(x + 3, y);
+    assert!(t.body_of("a.md").contains("- [ ] iş"), "{}", t.body_of("a.md"));
+    let (x, y) = t.find("[[Hedef");
+    t.mouse(MouseEventKind::Down(MouseButton::Left), x + 4, y, KeyModifiers::CONTROL);
+    assert_eq!(t.a.current_path().unwrap(), t.path("n/Hedef Not.md"));
+    let d = t.a.current_doc().unwrap();
+    assert_eq!(d.d.buffer.line_col(d.d.buffer.primary().head).0, 2);
+    t.keys("alt+o ctrl+end").text("[[");
+    assert!(t.screen().contains("n/Hedef Not.md"));
+    t.text("hed").keys("enter").text("]]\n- a\nb");
+    assert!(t.body().ends_with("[[Hedef Not]]\n- a\n- b"), "{:?}", t.body());
+}
+
+#[test]
+fn git_paneli() {
+    let mut t = repo(&[("a b.rs", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")], 140, 40);
+    std::fs::write(t.path("a b.rs"), "BİR\n2\n3\n4\n5\n6\n7\n8\nDOKUZ\n").unwrap();
+    t.keys("alt+3");
+    t.until("değişen", |t| t.screen().contains("Değişen (1)"));
+    t.click_on("a b.rs");
+    t.until("fark", |t| t.screen().contains("Parça 2/2"));
+    t.keys("end h");
+    t.until("hazır", |t| t.screen().contains("Hazır (1)"));
+    t.keys("alt+3 up up up up up").text("ilk commit denemesi").keys("enter");
+    t.until("commit", |t| t.toast().starts_with("Commit:"));
+    assert_eq!(git::head_text(&t.a.root, "a b.rs").unwrap(), "1\n2\n3\n4\n5\n6\n7\n8\nDOKUZ\n");
+    assert_eq!(t.read("a b.rs"), "BİR\n2\n3\n4\n5\n6\n7\n8\nDOKUZ\n");
+    t.keys("ctrl+e").text("dal değ").keys("enter");
+    t.until("dallar", |t| t.screen().contains("Dal seç"));
+    t.text("deneme").keys("enter");
+    t.until("dal", |t| t.screen().contains("⎇ deneme"));
+}
+
+#[test]
+fn graf_ve_baglam() {
+    let mut t = T::new(
+        &[
+            ("src/main.rs", "mod yardim;\nfn main() { hesapla(); }\n"),
+            ("src/yardim.rs", "pub fn hesapla() {}\n"),
+            (".env", "GIZLI=1\n"),
+        ],
+        140,
+        40,
+    );
+    t.until("graf", |t| !t.a.graph.edges.is_empty());
+    t.a.open(&t.path("src/main.rs"), None);
+    t.keys("alt+b");
+    let c = t.a.clip.get();
+    assert!(
+        c.contains("### src/yardim.rs") && c.contains("pub fn hesapla()") && !c.contains("GIZLI"),
+        "{c}"
+    );
+    t.keys("alt+4");
+    t.click_on(" Aç ");
+    assert!(t.screen().contains("Bunun kullandıkları (1)"), "{}", t.screen());
+    t.a.sidebar = false;
+    t.draw();
+    t.click_on("src/yardim.rs");
+    assert_eq!(t.a.graph_center.as_deref(), Some("src/yardim.rs"));
+    // Sunucu yokken tanım graftan bulunur.
+    t.a.open(&t.path("src/main.rs"), Some((1, 14)));
+    t.keys("f12");
+    assert_eq!(t.a.current_path().unwrap(), t.path("src/yardim.rs"));
+}
+
+#[cfg(unix)]
+#[test]
+fn terminal_paneli() {
+    let mut t = T::new(&[("a.txt", "bir\n")], 120, 40);
+    t.a.cfg.kabuk = Some("/bin/sh".into());
+    t.a.open(&t.path("a.txt"), None);
+    t.keys("alt+t");
+    assert_eq!(t.a.focus, Focus::Terminal);
+    t.text("printf 'bir\\niki\\n' > a.txt; echo tamam$((1+1))\n");
+    t.until("çıktı", |t| t.screen().contains("tamam2"));
+    t.until("yenileme", |t| t.body_of("a.txt") == "bir\niki\n");
+    assert_eq!(t.a.docs[0].d.marks, vec![1..2]);
+    t.keys("f6");
+    assert_eq!(t.a.focus, Focus::Editor);
+    t.keys("alt+t").text("exit\n");
+    t.until("kapanış", |t| t.a.terms.is_empty());
+    assert!(!t.a.term_open);
+}
+
+impl T {
+    fn body_of(&self, p: &str) -> String {
+        self.a
+            .docs
+            .iter()
+            .find(|d| d.d.path.as_deref() == Some(&self.a.root.join(p)))
+            .unwrap()
+            .d
+            .buffer
+            .text()
+    }
+}
+
+#[test]
+fn tek_satir_menu() {
+    let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 40);
+    t.a.open(&t.path("a.rs"), None);
+    t.draw();
+    // Menü, düğme ve sekmeler aynı satırdadır.
+    let top = t.screen().lines().next().unwrap().to_string();
+    for s in ["«", "Dosya", "Düzen", "Görünüm", "a.rs"] {
+        assert!(top.contains(s), "{s}: {top}");
+    }
+    t.click_on("Düzen");
+    assert!(t.screen().contains("Geri al") && t.screen().contains("Ctrl+Z"), "{}", t.screen());
+    // Fare komşu menüye geçince o açılır; tekrar basınca kapanır.
+    let (x, y) = t.find("Görünüm");
+    t.mouse(MouseEventKind::Moved, x + 2, y, KeyModifiers::NONE);
+    assert!(t.screen().contains("Tema…") && !t.screen().contains("Geri al"), "{}", t.screen());
+    t.click_on("Görünüm");
+    assert!(t.a.overlay.is_none());
+    // Klavye: menü, sağa geç, ayraçlar atlanır.
+    t.keys("alt+m right");
+    assert!(t.screen().contains("Geri al"));
+    // İki aşağı: Yinele, ayracı atla, Kes. Satır kesilir.
+    t.keys("down down enter");
+    assert_eq!(t.body(), "");
+    t.keys("ctrl+z");
+    // Panel düğmesi açıp kapatır, sekmeler sola kayar.
+    let before = t.find("a.rs  ×").0;
+    t.click_on("«");
+    assert!(!t.a.sidebar && t.find("a.rs  ×").0 < before);
+    t.click_on("»");
+    assert!(t.a.sidebar);
+}
+
+#[test]
+fn tema_denenir_ve_vazgecilir() {
+    let mut t = T::new(&[], 120, 40);
+    let first = t.a.theme.id;
+    t.keys("ctrl+e").text("tema").keys("enter");
+    t.keys("down down");
+    assert_ne!(t.a.theme.id, first);
+    t.keys("esc");
+    assert_eq!(t.a.theme.id, first);
+    t.keys("ctrl+e").text("tema").keys("enter").text("gruvbox light").keys("enter");
+    assert_eq!(
+        (t.a.theme.id, State::load().theme.as_deref()),
+        ("gruvbox-light", Some("gruvbox-light"))
+    );
+}
+
+#[test]
+fn fare_parlamasi() {
+    let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 40);
+    t.a.open(&t.path("a.rs"), None);
+    t.draw();
+    let bg = |t: &T, p: (u16, u16)| t.term.backend().buffer()[p].bg;
+    let (x, y) = t.find("Dosya");
+    let plain = bg(&t, (x, y));
+    t.mouse(MouseEventKind::Moved, x, y, KeyModifiers::NONE);
+    assert_ne!(bg(&t, (x, y)), plain);
+    // Aynı düğmenin üstünde gezinmek yeniden çizim istemez.
+    t.a.redraw = true;
+    t.mouse(MouseEventKind::Moved, x + 1, y, KeyModifiers::NONE);
+    assert!(!t.a.redraw);
+    let (ex, ey) = t.find("fn a()");
+    t.mouse(MouseEventKind::Moved, ex, ey, KeyModifiers::NONE);
+    assert_eq!((bg(&t, (x, y)), t.a.glow), (plain, None));
+}
+
+#[test]
+fn minimap_tiklama() {
+    let long: String = (0..1000).map(|i| format!("fn f{i}() {{}}\n")).collect();
+    let mut t = T::new(&[("a.rs", &long)], 140, 40);
+    t.a.open(&t.path("a.rs"), None);
+    t.settle();
+    let (r, _) = t.a.panes[0].mini;
+    assert!(r.width >= 8, "{r:?}");
+    t.click(r.x + 2, r.bottom() - 1);
+    assert!(t.screen().contains("fn f150()"), "{}", t.screen());
+    t.keys("ctrl+e").text("minimap").keys("enter");
+    assert!(!t.a.minimap);
+    t.draw();
+    assert_eq!(State::load().minimap, Some(false));
+}
+
+#[test]
+fn html_ve_gorsel_onizleme() {
+    let mut t = T::new(
+        &[
+            ("a.html", "<h1>Baş</h1>\n<p>bir <a href='b.html'>bağ</a></p>\n"),
+            ("b.html", "<p>iki</p>"),
+            ("t.csv", "ad;yaş\nAli;3\n"),
+        ],
+        140,
+        40,
+    );
+    t.a.open(&t.path("a.html"), None);
+    t.keys("f5");
+    assert!(
+        t.screen().contains("Tarayıcıda aç") && t.screen().contains("bir bağ"),
+        "{}",
+        t.screen()
+    );
+    let (x, y) = t.find("bir bağ");
+    t.click(x + 5, y);
+    assert_eq!(t.a.current_path().unwrap(), t.path("b.html"));
+    t.a.open(&t.path("t.csv"), None);
+    let img = t.path("r.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 10, 10, 255])).save(&img).unwrap();
+    t.a.open(&img, None);
+    t.until("görsel", |t| t.screen().contains("8 × 8"));
+    assert!(t.screen().contains("▀▀▀▀"));
+    t.keys("ctrl+q");
+    assert!(!t.screen().contains("▣ r.png"));
+}
+
+struct S {
+    sh: shell::Shell,
+    rx: std::sync::mpsc::Receiver<(u64, Msg)>,
+}
+
+impl S {
+    fn pump(&mut self) {
+        while let Ok((i, m)) = self.rx.recv_timeout(Duration::from_millis(200)) {
+            self.sh.handle(i, m);
+        }
+        self.sh.tick();
+    }
+    fn act(&mut self, a: Act) {
+        self.sh.app().act(a);
+        self.sh.handle(self.sh.apps[self.sh.active].0, Msg::Done(Box::new(|_| {})));
+    }
+    fn screen(&mut self) -> String {
+        let mut t = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
+        t.draw(|f| self.sh.draw(f)).unwrap();
+        let b = t.backend().buffer().clone();
+        (0..30).map(|y| (0..120).map(|x| b[(x, y)].symbol()).collect::<String>() + "\n").collect()
+    }
+}
+
+#[test]
+fn calisma_alanlari() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (ra, rb) = (a.path().canonicalize().unwrap(), b.path().canonicalize().unwrap());
+    std::fs::write(ra.join("bir.txt"), "1\n").unwrap();
+    std::fs::write(rb.join("iki.txt"), "2\n").unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    s.sh.add(Some(ra.clone()), (120, 30));
+    s.sh.app().open(&ra.join("bir.txt"), None);
+    s.pump();
+    s.act(Act::AddSpace(rb.clone()));
+    s.pump();
+    assert_eq!((s.sh.apps.len(), s.sh.app().root.clone()), (2, rb.clone()));
+    let scr = s.screen();
+    assert!(
+        scr.contains("iki.txt")
+            && scr.contains(&format!("▸ {}", shell::name(&ra)))
+            && !scr.contains("bir.txt"),
+        "{scr}"
+    );
+    // Arka plandaki alan dış değişikliği görmeyi sürdürür.
+    std::fs::write(ra.join("bir.txt"), "yeni\n").unwrap();
+    s.pump();
+    assert_eq!(s.sh.apps[0].1.docs[0].d.buffer.text(), "yeni\n");
+    // Aynı klasör ikinci kez eklenmez, ona geçilir.
+    s.act(Act::AddSpace(ra.clone()));
+    assert_eq!((s.sh.apps.len(), s.sh.active), (2, 0));
+    // Kaydedilmemiş dosya diğer alandan çıkarken de sorulur.
+    s.sh.app().docs[0].d.buffer.insert("kirli ");
+    s.act(Act::Cmd(Command::NextWorkspace));
+    assert_eq!(s.sh.active, 1);
+    s.act(Act::Cmd(Command::Quit));
+    assert!(!s.sh.quit && s.screen().contains("bir.txt"));
+    s.sh.app().overlay = None;
+    // Kapatma önce sorar, kaydeder, sonra kaldırır.
+    let id = s.sh.apps[0].0;
+    s.act(Act::CloseSpace(id));
+    assert!(s.screen().contains("Kaydedilmemiş: bir.txt"), "{}", s.screen());
+    s.act(Act::CloseSpaceNow(true));
+    assert_eq!(
+        (s.sh.apps.len(), std::fs::read_to_string(ra.join("bir.txt")).unwrap()),
+        (1, "kirli yeni\n".into())
+    );
+    // Son alan kapanınca başlangıç ekranı kalır, oradan yenisi açılır.
+    let id = s.sh.apps[0].0;
+    s.act(Act::CloseSpace(id));
+    assert!(s.sh.app().empty);
+    s.sh.app().overlay = None;
+    let scr = s.screen();
+    assert!(scr.contains("Açık klasör yok") && scr.contains("Klasör aç"), "{scr}");
+    s.act(Act::AddSpace(ra.clone()));
+    s.pump();
+    assert_eq!((s.sh.apps.len(), s.sh.app().empty), (1, false));
+    assert!(s.screen().contains("bir.txt"));
+    s.act(Act::Cmd(Command::Quit));
+    assert!(s.sh.quit);
+}
+
+#[test]
+fn klasor_secici() {
+    let mut t = T::new(&[("alt/x", ""), ("diger/y", "")], 120, 40);
+    let root = t.a.root.clone();
+    t.a.browse(&root, false);
+    t.draw();
+    assert!(t.screen().contains("✓ Bu klasörü aç") && t.screen().contains("diger"));
+    t.text("dig").keys("enter");
+    assert!(t.screen().contains("diger"));
+    t.keys("enter");
+    assert_eq!(t.a.request, Some(SpaceReq::Add(root.join("diger"))));
+    t.a.browse(&root, false);
+    t.text(&format!("{}/al", root.display()));
+    t.keys("enter enter");
+    assert_eq!(t.a.request, Some(SpaceReq::Add(root.join("alt"))));
+}
