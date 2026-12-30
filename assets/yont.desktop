@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=yont
+GenericName=Text Editor
+GenericName[tr]=Metin Düzenleyici
+Comment=Terminal code editor with Git, previews and a context graph
+Comment[tr]=Git, önizleme ve bağlam grafı içeren terminal kod editörü
+Exec=yont %F
+Icon=yont
+Terminal=true
+Categories=Development;TextEditor;ConsoleOnly;
+MimeType=text/plain;text/markdown;application/json;
+Keywords=code;editor;terminal;git;markdown;

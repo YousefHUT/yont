@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable && rustup component add clippy rustfmt
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: linux-${{ hashFiles('Cargo.lock') }}
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable && rustup component add clippy
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --lib --locked
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item target/release/yont.exe, README.md, LICENSE package
+      - name: Check that a clean Windows can start the program
+        run: |
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$PWD/package/yont.exe"))
+          if ($text -match '(?i)vcruntime\d+\.dll|msvcp\d+\.dll|api-ms-win-crt') { throw "yont.exe ek dosya istiyor: $($Matches[0])" }
+          ./package/yont.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'yont.exe açılmadı' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yont-windows-x86_64
+          path: package
+
+  macos:
+    # Apple işlemcili makineler dolu olabildiği için Intel makine kullanılır; paket iki işlemci için de üretilir.
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable && rustup component add clippy && rustup target add aarch64-apple-darwin
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: macos-${{ hashFiles('Cargo.lock') }}
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: cargo build --release --locked --target aarch64-apple-darwin
+      - run: ./target/release/yont --version
+      - run: |
+          mkdir package
+          tar czf package/yont-macos-x86_64.tar.gz README.md LICENSE -C target/release yont
+          tar czf package/yont-macos-arm64.tar.gz README.md LICENSE -C target/aarch64-apple-darwin/release yont
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yont-macos
+          path: package
+
+  android:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable && rustup component add clippy
+      - run: rustup target add aarch64-linux-android
+      - run: cargo install cargo-ndk --locked
+      - run: cargo ndk -t arm64-v8a -P 24 clippy --locked -- -D warnings
+      - run: cargo ndk -t arm64-v8a -P 24 build --release --locked
+      - run: tar czf yont-android-aarch64.tar.gz README.md LICENSE -C target/aarch64-linux-android/release yont
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yont-android-aarch64
+          path: yont-android-aarch64.tar.gz
+
+  build:
+    needs: [linux, windows, macos, android]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-26.04, arch: x86_64 }
+          - { runner: ubuntu-26.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable
+      # musl ile derlenen program sistem kitaplığı istemez; bütün dağıtımlarda aynı dosya çalışır.
+      - run: rustup target add ${{ matrix.arch }}-unknown-linux-musl
+      - run: cargo build --release --locked --target ${{ matrix.arch }}-unknown-linux-musl
+      - run: ./target/${{ matrix.arch }}-unknown-linux-musl/release/yont --version
+      - run: |
+          mkdir package
+          cp target/${{ matrix.arch }}-unknown-linux-musl/release/yont README.md LICENSE assets/yont.desktop assets/yont.svg package/
+          tar czf yont-linux-${{ matrix.arch }}.tar.gz -C package .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yont-linux-${{ matrix.arch }}
+          path: yont-linux-${{ matrix.arch }}.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+      - name: Collect packages
+        run: |
+          mkdir dist
+          cp yont-linux-*/*.tar.gz yont-macos/*.tar.gz yont-android-aarch64/*.tar.gz dist/
+          (cd yont-windows-x86_64 && zip -qr ../dist/yont-windows-x86_64.zip .)
+          cd dist && sha256sum * > SHA256SUMS.txt
+      # Elle başlatılan çalışmalarda paketler yalnızca denenir, sürüm yayımlanmaz.
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Yont $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

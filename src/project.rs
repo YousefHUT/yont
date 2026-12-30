@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn dizin_arama_izleme() {
         let t = project();
-        let root = t.path().canonicalize().unwrap();
+        let root = crate::app::strip_unc(t.path().canonicalize().unwrap());
         let (tx, rx) = crate::test_channel();
         let _cmd = spawn(root.clone(), tx.clone());
         let Ok(Msg::Files(f)) = rx.recv_timeout(Duration::from_secs(5)) else { panic!() };

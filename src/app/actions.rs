@@ -1299,8 +1299,10 @@ impl App {
         f: impl FnOnce(&Path, &Status) -> Result<String, String> + Send + 'static,
     ) {
         let Some(g) = self.git.clone() else {
-            return self
-                .say(Level::Bad, s!("Burası bir Git deposu değil", "This is not a Git repository"));
+            return self.say(
+                Level::Bad,
+                s!("Burası bir Git deposu değil", "This is not a Git repository"),
+            );
         };
         if self.git_busy.is_some() {
             return self.say(
@@ -1330,8 +1332,10 @@ impl App {
 
     fn remote(&mut self, op: &'static str) {
         let Some(g) = self.git.clone() else {
-            return self
-                .say(Level::Bad, s!("Burası bir Git deposu değil", "This is not a Git repository"));
+            return self.say(
+                Level::Bad,
+                s!("Burası bir Git deposu değil", "This is not a Git repository"),
+            );
         };
         if self.git_busy.is_some() {
             return;
@@ -1395,8 +1399,10 @@ impl App {
 
     fn branch_menu(&mut self) {
         let Some(g) = self.git.clone() else {
-            return self
-                .say(Level::Bad, s!("Burası bir Git deposu değil", "This is not a Git repository"));
+            return self.say(
+                Level::Bad,
+                s!("Burası bir Git deposu değil", "This is not a Git repository"),
+            );
         };
         self.job(
             move || (git::branches(&g.top), g.branch),

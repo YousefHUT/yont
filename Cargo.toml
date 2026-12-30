@@ -4,6 +4,12 @@ version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Terminalde çalışan, fare destekli, Git ve bağlam grafı içeren kod editörü"
+license = "MIT"
+repository = "https://github.com/YousefHUT/yont"
+readme = "README.md"
+keywords = ["editor", "terminal", "tui", "ide", "ratatui"]
+categories = ["text-editors", "command-line-utilities"]
+publish = false
 
 [dependencies]
 ratatui = "0.30"

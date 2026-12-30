@@ -422,8 +422,10 @@ pub fn encode_key(k: &KeyEvent, app: bool) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::time::Instant;
 
+    #[cfg(unix)]
     fn until(t: &mut Terminal, rx: &crate::TestRx, f: impl Fn(&Terminal) -> bool) -> bool {
         let end = Instant::now() + Duration::from_secs(8);
         while Instant::now() < end {

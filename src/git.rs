@@ -363,12 +363,13 @@ mod tests {
 
     fn repo() -> (tempfile::TempDir, PathBuf) {
         let t = tempfile::tempdir().unwrap();
-        let p = t.path().canonicalize().unwrap();
+        let p = crate::app::strip_unc(t.path().canonicalize().unwrap());
         for a in [
             &["init", "-q", "-b", "ana"][..],
             &["config", "user.name", "t"],
             &["config", "user.email", "t@t"],
             &["config", "commit.gpgsign", "false"],
+            &["config", "core.autocrlf", "false"],
             &["config", "core.hooksPath", "/yok"],
         ] {
             run(&p, a).unwrap();
@@ -379,7 +380,12 @@ mod tests {
     #[test]
     fn durum_hazirlama_commit_dal() {
         let (_t, p) = repo();
-        let f = "src/Işık \"kaynağı\" [1].rs";
+        // Windows dosya adında tırnağa izin vermez.
+        let f = if cfg!(windows) {
+            "src/Işık kaynağı [1].rs"
+        } else {
+            "src/Işık \"kaynağı\" [1].rs"
+        };
         std::fs::create_dir(p.join("src")).unwrap();
         std::fs::write(p.join(f), "a\nb\nc\nd\n").unwrap();
         let s = status(&p).unwrap();
@@ -410,7 +416,6 @@ mod tests {
         assert_eq!(head_text(&p, f).unwrap(), "a\nb\nc\nd\n");
         // CRLF dosyada parça hazırlamak diğer satırların sonunu değiştirmez.
         std::fs::write(p.join("w.txt"), "1\r\n2\r\n").unwrap();
-        run(&p, &["config", "core.autocrlf", "false"]).unwrap();
         stage(&p, &["w.txt"]).unwrap();
         stage_text(&p, "w.txt", "1\n2\n3\n").unwrap();
         assert_eq!(index_text(&p, "w.txt").unwrap(), "1\r\n2\r\n3\r\n");

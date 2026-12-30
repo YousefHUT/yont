@@ -1,0 +1,31 @@
+# Maintainer: YousefHUT <73889780+YousefHUT@users.noreply.github.com>
+pkgname=yont-bin
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Terminal code editor with mouse support, Git, previews, an embedded terminal and a context graph'
+arch=('x86_64' 'aarch64')
+url='https://github.com/YousefHUT/yont'
+license=('MIT')
+optdepends=('git: Git panel and change tracking'
+            'rust-analyzer: completion and errors for Rust'
+            'clang: completion and errors for C and C++'
+            'pyright: completion and errors for Python'
+            'typescript-language-server: completion and errors for JavaScript and TypeScript'
+            'gopls: completion and errors for Go'
+            'lua-language-server: completion and errors for Lua'
+            'xdg-utils: open links and HTML pages in the browser')
+provides=('yont')
+conflicts=('yont')
+options=('!strip' '!debug')
+source_x86_64=("yont-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/yont-linux-x86_64.tar.gz")
+source_aarch64=("yont-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/yont-linux-aarch64.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  install -Dm755 yont "$pkgdir/usr/bin/yont"
+  install -Dm644 yont.desktop "$pkgdir/usr/share/applications/yont.desktop"
+  install -Dm644 yont.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/yont.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

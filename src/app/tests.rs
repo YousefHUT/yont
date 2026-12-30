@@ -28,7 +28,7 @@ impl T {
 
     fn at(dir: tempfile::TempDir, w: u16, h: u16) -> Self {
         let (tx, rx) = crate::test_channel();
-        let root = dir.path().canonicalize().unwrap();
+        let root = strip_unc(dir.path().canonicalize().unwrap());
         // Kurulu dil sunucuları testlerde çalıştırılmaz.
         let r = root.clone();
         State::load().update(|s| {
@@ -157,6 +157,7 @@ fn repo(files: &[(&str, &str)], w: u16, h: u16) -> T {
         &["config", "user.name", "t"],
         &["config", "user.email", "t@t"],
         &["config", "commit.gpgsign", "false"],
+        &["config", "core.autocrlf", "false"],
         &["config", "core.hooksPath", "/yok"],
         &["add", "-A"],
         &["commit", "-qm", "ilk"],
@@ -665,7 +666,8 @@ impl S {
 #[test]
 fn calisma_alanlari() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let (ra, rb) = (a.path().canonicalize().unwrap(), b.path().canonicalize().unwrap());
+    let (ra, rb) =
+        (strip_unc(a.path().canonicalize().unwrap()), strip_unc(b.path().canonicalize().unwrap()));
     std::fs::write(ra.join("bir.txt"), "1\n").unwrap();
     std::fs::write(rb.join("iki.txt"), "2\n").unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
@@ -685,7 +687,10 @@ fn calisma_alanlari() {
     );
     // Arka plandaki alan dış değişikliği görmeyi sürdürür.
     std::fs::write(ra.join("bir.txt"), "yeni\n").unwrap();
-    s.pump();
+    let end = Instant::now() + Duration::from_secs(8);
+    while s.sh.apps[0].1.docs[0].d.buffer.text() != "yeni\n" && Instant::now() < end {
+        s.pump();
+    }
     assert_eq!(s.sh.apps[0].1.docs[0].d.buffer.text(), "yeni\n");
     // Aynı klasör ikinci kez eklenmez, ona geçilir.
     s.act(Act::AddSpace(ra.clone()));

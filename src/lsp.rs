@@ -627,6 +627,7 @@ pub fn kind_name(k: u8) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::time::Duration;
 
     #[test]
