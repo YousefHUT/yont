@@ -1,29 +1,25 @@
-<p align="center"><img src="assets/yont.svg" alt="Yont logosu" width="120"></p>
+<p align="center"><img src="assets/yont.svg" alt="Yont" width="120"></p>
 
 # Yont
 
-Terminalde çalışan, fareyle de kullanılan kod editörü. Kodu yapay zekayla yazanlar için tasarlandı: AI aracın alt
-panelde çalışır, değiştirdiği satırlar anında işaretlenir, beğenmediğin parçayı tek tek geri alırsın.
+**English** · [Türkçe](docs/readme/README.tr.md) · [Deutsch](docs/readme/README.de.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Русский](docs/readme/README.ru.md) · [简体中文](docs/readme/README.zh-CN.md) · [日本語](docs/readme/README.ja.md)
 
-*Yontmak: taşı, ağacı keserek biçim vermek.*
+A code editor that runs in your terminal and works with the mouse as well as the keyboard. It brings tabs, Git, previews, language servers and an embedded terminal together in a single file with no dependencies.
 
-> **English:** Yont is a terminal code editor written in Rust with full mouse support, micro-style shortcuts, Git, an
-> embedded terminal, Markdown/HTML/CSV/JSON/image previews, language servers and a graph of how your files relate. Files
-> changed by AI tools are marked line by line and can be reverted hunk by hunk. The interface is available in English
-> (View → Language). A single file with no dependencies.
+*Yontmak* is Turkish for carving stone or wood into shape.
 
-![Yont: dosya ağacı, minimap ve yerleşik terminal](assets/ekran.png)
+![Yont: file tree, minimap and embedded terminal](assets/screenshot.png)
 
-## Kurulum
+## Installation
 
-| Sistem | İndir | Adımlar |
+| System | Download | Steps |
 |---|---|---|
-| **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Arşivi aç, `install -Dm755 yont ~/.local/bin/yont` çalıştır |
-| **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Klasöre çıkar, Windows Terminal'de `.\yont.exe` çalıştır |
-| **macOS** (deneysel) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Arşivi aç, `xattr -d com.apple.quarantine yont` çalıştır, `yont`'u PATH'teki bir klasöre koy |
-| **Android / Termux** (deneysel) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Termux'ta arşivi aç, `install -m755 yont $PREFIX/bin/yont` çalıştır |
+| **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Extract, then run `install -Dm755 yont ~/.local/bin/yont` |
+| **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Extract to a folder, run `.\yont.exe` in Windows Terminal |
+| **macOS** (experimental) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Extract, run `xattr -d com.apple.quarantine yont`, move `yont` to a folder in your PATH |
+| **Android / Termux** (experimental) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | In Termux, extract and run `install -m755 yont $PREFIX/bin/yont` |
 
-**Arch Linux:** Paket tarifi depodadır; pacman ile kurulur ve kaldırılır.
+**Arch Linux:** The package recipe is in this repository, so pacman installs and removes it.
 
 ```bash
 git clone --depth 1 https://github.com/YousefHUT/yont
@@ -31,80 +27,71 @@ cd yont/packaging/aur
 makepkg -si
 ```
 
-Güncellemek için klasörde `git pull` ve `makepkg -si`, kaldırmak için `sudo pacman -R yont-bin` yeterlidir.
+To update, run `git pull` and `makepkg -si` in that folder. To remove it, run `sudo pacman -R yont-bin`.
 
-**Kaynaktan:** Rust 1.92 veya üstüyle `cargo install --git https://github.com/YousefHUT/yont`.
+**From source:** with Rust 1.92 or newer, run `cargo install --git https://github.com/YousefHUT/yont`.
 
-**Windows ve macOS:** Paketler imzalı değildir, sistem uyarabilir. İndirdiğin dosyanın özetini
-[SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) ile karşılaştır. Bu iki
-sistemde ve Android'de sürüm yalnızca otomatik testlerle denendi.
+**Windows and macOS:** the packages are not signed, so the system may warn you. Compare the checksum of your download with [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). On these two systems and on Android, releases are checked only by automated builds and tests.
 
-## Kullanım
+## Usage
 
 ```bash
-yont                    # bulunduğun klasörü aç
-yont proje1 proje2      # klasörleri çalışma alanı olarak aç
-yont src/main.rs:42     # dosyayı 42. satırda aç
+yont                    # open the current folder
+yont project1 project2  # open folders as workspaces
+yont src/main.rs:42     # open a file at line 42
 ```
 
-| Tuş | İş |
+| Key | Action |
 |---|---|
-| `Alt+M` | Menü |
-| `Ctrl+E` | Bütün komutlar |
-| `Ctrl+P` | Dosya bul |
-| `Alt+F` | Projede ara |
+| `Alt+M` | Menu |
+| `Ctrl+E` | All commands |
+| `Ctrl+P` | Find file |
+| `Alt+F` | Search project |
 | `Alt+T` | Terminal |
-| `F5` | Önizleme |
-| `F6` | Bölümler arasında geç |
-| `Ctrl+B` | Kenar panelini aç / kapat |
-| `F1` | Bütün kısayollar |
+| `F5` | Preview |
+| `F6` | Move between areas |
+| `Ctrl+B` | Show / hide the side panel |
+| `F1` | All shortcuts |
 
-Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar dosyasını aç**).
+Shortcuts follow the micro editor and can be changed in the settings file (**File → Open settings file**).
 
-## Özellikler
+## Features
 
-- **Editör:** 221 sözdizimi, çoklu imleç, otomatik girinti ve parantez, bul/değiştir, projede arama, dosya bazında
-  girinti ayarı, minimap. Kaydedilmemiş metin çökme sonrası geri yüklenir.
-- **AI takibi:** `claude`, `opencode` gibi araçlar yerleşik terminalde çalışır. Dışarıdan değişen satırlar işaretlenir,
-  **Değişim** panelinden parça parça geri alınır. Kaydetmediğin metnin üzerine yazılmaz.
-- **Bağlam grafı:** dosyaların birbirine neden bağlı olduğunu gösterir. `Alt+B` seçili dosyanın özetini AI'a verilecek
-  biçimde kopyalar. Varsa [graphify](https://github.com/Graphify-Labs/graphify) çıktısını da okur.
-- **Git:** durum, fark, parça hazırlama, commit, dal, pull ve push.
-- **Markdown:** yazarken biçim, tıklanan görev kutuları, `[[bağlantılar]]`, tablo hizalama.
-- **Önizleme:** Markdown, HTML, CSV, JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
-- **Dil sunucuları:** kuruluysa rust-analyzer, clangd, pyright, typescript-language-server, gopls ve
-  lua-language-server ile tamamlama ve hata gösterme.
-- **Görünüm:** 14 tema, Türkçe ve İngilizce arayüz. Pencere daraldığında veya dikey olduğunda düzen telefon uygulaması
-  gibi alt çubuklu hale gelir.
+- **Editor:** 221 syntaxes, multiple cursors, automatic indentation and brackets, find and replace, project search, per-file indentation, a minimap. Unsaved text is restored after a crash.
+- **Git:** status, diff, staging single hunks, commit, branches, pull and push.
+- **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images.
+- **Markdown:** formatting while you type, clickable task boxes, `[[links]]`, table alignment.
+- **Language servers:** completion and errors through rust-analyzer, clangd, pyright, typescript-language-server, gopls and lua-language-server when they are installed.
+- **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
+- **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
+- **Look:** 14 themes and 9 interface languages (**View → Language**). In narrow or tall windows the layout switches to a phone-like one with a bottom bar.
 
-## Güvenlik ve gizlilik
+## Security and privacy
 
-- Yont ağa bağlanmaz, telemetri yoktur. Git ve terminaldeki programlar kendi bağlantılarını kurar.
-- Dil sunucuları projedeki derleme betiklerini çalıştırabilir; bu yüzden her klasör için bir kez izin istenir.
-- `.env` ve anahtar dosyaları AI bağlamına hiçbir zaman eklenmez.
-- Kaydedilmemiş metnin kurtarma kopyası yalnızca senin okuyabileceğin izinle, bu bilgisayarda tutulur.
+- Yont does not connect to the network and has no telemetry. Git and the programs in the terminal make their own connections.
+- Language servers can run build scripts from a project, so Yont asks once per folder.
+- `.env` and key files are never added to the copied context.
+- Recovery copies of unsaved text stay on this computer, readable only by you.
 
-## Sınırlar
+## Limits
 
-- HTML önizlemesi sadedir: temel renkler ve düzen gösterilir, JavaScript ve gelişmiş CSS çalışmaz. Tam görünüm için
-  **Tarayıcıda aç** düğmesi vardır.
-- Graftaki kesikli çizgiler ad benzerliğine dayanan tahminlerdir.
-- Hata ayıklayıcı ve eklenti sistemi yoktur.
-- Backspace kelime siliyorsa terminalin eski tuş kodu gönderiyordur; ayara `eski_backspace = true` yaz.
+- The HTML preview is simple: basic colors and layout, no JavaScript or advanced CSS. Use **Open in browser** for the full page.
+- Dashed lines in the graph are guesses based on matching names.
+- There is no debugger and no plugin system.
+- If Backspace deletes whole words, your terminal sends an old key code. Set `legacy_backspace = true` in the settings.
+- Turkish and English are maintained by the author. The other translations have not been reviewed by native speakers; corrections to [`src/translations.tsv`](src/translations.tsv) are welcome.
 
-## Geliştirme
+## Development
 
 ```bash
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-`tests/e2e.rs` derlenen programı gerçek bir terminalde açar, tuş ve fare olayı gönderir, diskteki sonucu denetler.
-Metin motoru `src/text`, arayüz `src/app` altındadır; Git, terminal, graf ve dil sunucusu birbirinden bağımsız modüllerdir.
+`tests/e2e.rs` starts the real program in a terminal, sends keys and mouse events, and checks the result on disk. The text engine is in `src/text` and the interface in `src/app`; Git, terminal, graph and language servers are independent modules.
 
-Arayüz metinleri iki diliyle yan yana yazılır: `s!("Kaydet", "Save")`.
+To add an interface language, add a column to `src/translations.tsv` and a line to `ALL` in `src/lang.rs`. A test reports missing texts.
 
-## Lisans
+## License
 
-[MIT](LICENSE). Kod renkleri [two-face](https://codeberg.org/CosmicHarper/two-face) üzerinden bat projesinin
-sözdizimi ve tema dosyalarını kullanır.
+[MIT](LICENSE). Syntax colors come from the bat project's syntax and theme files through [two-face](https://codeberg.org/CosmicHarper/two-face).

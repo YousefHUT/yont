@@ -1,0 +1,97 @@
+<p align="center"><img src="../../assets/yont.svg" alt="Yont" width="120"></p>
+
+# Yont
+
+[English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Français** · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
+Un éditeur de code pour le terminal, utilisable à la souris comme au clavier. Il réunit onglets, Git, aperçus, serveurs de langage et terminal intégré dans un seul fichier sans dépendance.
+
+*Yontmak* signifie en turc tailler la pierre ou le bois.
+
+![Yont : arborescence, minicarte et terminal intégré](../../assets/screenshot.png)
+
+## Installation
+
+| Système | Téléchargement | Étapes |
+|---|---|---|
+| **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Extraire puis lancer `install -Dm755 yont ~/.local/bin/yont` |
+| **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Extraire dans un dossier et lancer `.\yont.exe` dans Windows Terminal |
+| **macOS** (expérimental) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Extraire, lancer `xattr -d com.apple.quarantine yont`, placer `yont` dans un dossier du PATH |
+| **Android / Termux** (expérimental) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Dans Termux, extraire puis lancer `install -m755 yont $PREFIX/bin/yont` |
+
+**Arch Linux:** La recette du paquet est dans ce dépôt ; pacman l'installe et le retire.
+
+```bash
+git clone --depth 1 https://github.com/YousefHUT/yont
+cd yont/packaging/aur
+makepkg -si
+```
+
+Pour mettre à jour, lancez `git pull` et `makepkg -si` dans ce dossier ; pour le retirer, `sudo pacman -R yont-bin`.
+
+**Depuis les sources :** avec Rust 1.92 ou plus récent, `cargo install --git https://github.com/YousefHUT/yont`.
+
+**Windows et macOS :** les paquets ne sont pas signés, le système peut vous avertir. Comparez la somme de contrôle avec [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). Sur ces systèmes et sur Android, les versions ne sont vérifiées que par des compilations et tests automatiques.
+
+## Utilisation
+
+```bash
+yont                    # ouvre le dossier courant
+yont project1 project2  # ouvre des dossiers comme espaces de travail
+yont src/main.rs:42     # ouvre un fichier à la ligne 42
+```
+
+| Touche | Action |
+|---|---|
+| `Alt+M` | Menu |
+| `Ctrl+E` | Toutes les commandes |
+| `Ctrl+P` | Chercher un fichier |
+| `Alt+F` | Rechercher dans le projet |
+| `Alt+T` | Terminal |
+| `F5` | Aperçu |
+| `F6` | Changer de zone |
+| `Ctrl+B` | Afficher / masquer le panneau latéral |
+| `F1` | Tous les raccourcis |
+
+Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier de réglages (**Fichier → Ouvrir le fichier de réglages**).
+
+## Fonctionnalités
+
+- **Éditeur :** 221 syntaxes, curseurs multiples, indentation et parenthèses automatiques, rechercher et remplacer, recherche dans le projet, indentation par fichier, minicarte. Le texte non enregistré est restauré après un plantage.
+- **Git :** état, diff, indexation bloc par bloc, commit, branches, pull et push.
+- **Aperçus :** Markdown, HTML, CSV et JSON ; images PNG, JPEG, GIF, WebP et BMP.
+- **Markdown :** mise en forme pendant la frappe, cases à cocher cliquables, `[[liens]]`, alignement des tableaux.
+- **Serveurs de langage :** complétion et erreurs avec rust-analyzer, clangd, pyright, typescript-language-server, gopls et lua-language-server s'ils sont installés.
+- **Compatibilité IA :** les outils en ligne de commande comme `claude` et `opencode` fonctionnent dans le terminal intégré. Les lignes modifiées par un autre programme sont signalées et peuvent être annulées bloc par bloc. Votre texte non enregistré n'est jamais écrasé.
+- **Graphe de contexte :** montre pourquoi les fichiers sont liés. `Alt+B` copie un résumé du fichier courant et de ses voisins. La sortie de [graphify](https://github.com/Graphify-Labs/graphify) est lue si elle existe.
+- **Apparence :** 14 thèmes et 9 langues (**Affichage → Langue**). Dans une fenêtre étroite ou verticale, l'interface passe à une disposition de téléphone avec barre inférieure.
+
+## Sécurité et vie privée
+
+- Yont ne se connecte pas au réseau et n'a pas de télémétrie. Git et les programmes du terminal établissent leurs propres connexions.
+- Les serveurs de langage peuvent exécuter les scripts de build d'un projet ; Yont demande donc une fois par dossier.
+- Les fichiers `.env` et de clés ne sont jamais ajoutés au contexte copié.
+- Les copies de récupération restent sur cet ordinateur et ne sont lisibles que par vous.
+
+## Limites
+
+- L'aperçu HTML est simple : couleurs et mise en page de base, sans JavaScript ni CSS avancé. Pour la page complète, utilisez **Ouvrir dans le navigateur**.
+- Les lignes pointillées du graphe sont des suppositions fondées sur des noms identiques.
+- Il n'y a ni débogueur ni système d'extensions.
+- Si Retour arrière efface des mots entiers, votre terminal envoie un ancien code. Mettez `legacy_backspace = true` dans les réglages.
+- Cette traduction n'a pas été relue par des locuteurs natifs ; les corrections de [`src/translations.tsv`](../../src/translations.tsv) sont bienvenues.
+
+## Développement
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+`tests/e2e.rs` lance le vrai programme dans un terminal, envoie des touches et des événements souris, puis vérifie le résultat sur le disque. Le moteur de texte est dans `src/text`, l'interface dans `src/app`.
+
+Pour ajouter une langue, ajoutez une colonne à `src/translations.tsv` et une ligne à `ALL` dans `src/lang.rs`. Un test signale les textes manquants.
+
+## Licence
+
+[MIT](../../LICENSE). Les couleurs de syntaxe viennent du projet bat via [two-face](https://codeberg.org/CosmicHarper/two-face).

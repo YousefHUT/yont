@@ -24,7 +24,7 @@ pub struct RowItem {
 fn ago(t: Instant) -> String {
     match t.elapsed().as_secs() {
         0..=9 => s!("şimdi", "now").into(),
-        s @ 10..=59 => f!("{s} sn", "{s} s"),
+        s @ 10..=59 => f!("{s} sn", "{s} s"; s),
         s @ 60..=3599 => f!("{} dk", "{} min", s / 60),
         s => f!("{} sa", "{} h", s / 3600),
     }
@@ -199,7 +199,7 @@ impl App {
         } else if s.hits.is_empty() {
             s!("Sonuç yok", "No results").into()
         } else {
-            f!("{n} dosyada {} sonuç{limit}", "{} results in {n} files{limit}", s.hits.len())
+            f!("{n} dosyada {} sonuç{limit}", "{} results in {n} files{limit}", s.hits.len(); n, limit)
         };
         v.insert(0, self.note(head));
         v
@@ -407,7 +407,7 @@ impl App {
             ];
         }
         let mut v = vec![self.head(
-            f!("{} dosya değişti", "{} files changed", self.changes.len()),
+            f!("{} dosya değişti", "Changed files: {}", self.changes.len()),
             vec![self.button(s!("Hepsi görüldü", "Mark all seen"), Act::SeenAll)],
         )];
         v.extend(self.changes.iter().map(|c| {

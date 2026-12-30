@@ -1,0 +1,97 @@
+<p align="center"><img src="../../assets/yont.svg" alt="Yont" width="120"></p>
+
+# Yont
+
+[English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · **简体中文** · [日本語](README.ja.md)
+
+一款在终端中运行的代码编辑器,鼠标和键盘都能使用。它把标签页、Git、预览、语言服务器和内置终端集成在一个没有依赖的文件中。
+
+*Yontmak* 是土耳其语,意为雕琢石头或木材。
+
+![Yont:文件树、小地图和内置终端](../../assets/screenshot.png)
+
+## 安装
+
+| 系统 | 下载 | 步骤 |
+|---|---|---|
+| **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | 解压后运行 `install -Dm755 yont ~/.local/bin/yont` |
+| **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | 解压到文件夹,在 Windows Terminal 中运行 `.\yont.exe` |
+| **macOS** (实验性) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | 解压后运行 `xattr -d com.apple.quarantine yont`,再将 `yont` 移到 PATH 中的文件夹 |
+| **Android / Termux** (实验性) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | 在 Termux 中解压并运行 `install -m755 yont $PREFIX/bin/yont` |
+
+**Arch Linux:** 软件包配方在本仓库中,可用 pacman 安装和卸载。
+
+```bash
+git clone --depth 1 https://github.com/YousefHUT/yont
+cd yont/packaging/aur
+makepkg -si
+```
+
+更新时在该文件夹中运行 `git pull` 和 `makepkg -si`;卸载运行 `sudo pacman -R yont-bin`。
+
+**从源码安装:** 使用 Rust 1.92 或更高版本运行 `cargo install --git https://github.com/YousefHUT/yont`。
+
+**Windows 和 macOS:** 软件包未签名,系统可能会发出警告。请用 [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) 核对下载文件的校验和。在这两个系统和 Android 上,发布版本仅通过自动构建和测试验证。
+
+## 使用
+
+```bash
+yont                    # 打开当前文件夹
+yont project1 project2  # 将多个文件夹作为工作区打开
+yont src/main.rs:42     # 打开文件并跳到第 42 行
+```
+
+| 按键 | 操作 |
+|---|---|
+| `Alt+M` | 菜单 |
+| `Ctrl+E` | 全部命令 |
+| `Ctrl+P` | 查找文件 |
+| `Alt+F` | 搜索项目 |
+| `Alt+T` | 终端 |
+| `F5` | 预览 |
+| `F6` | 在区域间切换 |
+| `Ctrl+B` | 显示 / 隐藏侧边栏 |
+| `F1` | 全部快捷键 |
+
+快捷键沿用 micro 编辑器,可在设置文件中更改(**文件 → 打开设置文件**)。
+
+## 功能
+
+- **编辑器:** 221 种语法、多光标、自动缩进和括号、查找替换、项目搜索、按文件设置缩进、小地图。崩溃后可恢复未保存的文本。
+- **Git:** 状态、差异、按块暂存、提交、分支、pull 和 push。
+- **预览:** Markdown、HTML、CSV 和 JSON;PNG、JPEG、GIF、WebP 和 BMP 图片。
+- **Markdown:** 边写边显示格式、可点击的任务框、`[[链接]]`、表格对齐。
+- **语言服务器:** 安装 rust-analyzer、clangd、pyright、typescript-language-server、gopls 或 lua-language-server 后,提供补全和错误提示。
+- **AI 兼容性:** `claude`、`opencode` 等命令行工具可在内置终端中运行。其他程序修改的行会被标记,并可逐块还原。未保存的文本不会被覆盖。
+- **上下文关系图:** 显示文件之间为何相关。`Alt+B` 复制当前文件及其相邻文件的摘要。如有 [graphify](https://github.com/Graphify-Labs/graphify) 输出,也会读取。
+- **外观:** 14 种主题和 9 种界面语言(**视图 → 语言**)。窗口较窄或较高时,会切换为带底部栏的手机式布局。
+
+## 安全与隐私
+
+- Yont 不联网,也没有遥测。Git 和终端中的程序自行建立连接。
+- 语言服务器可能运行项目中的构建脚本,因此每个文件夹会询问一次。
+- `.env` 和密钥文件不会加入复制的上下文。
+- 未保存文本的恢复副本保存在本机,只有你能读取。
+
+## 限制
+
+- HTML 预览较简单:仅支持基本颜色和布局,不支持 JavaScript 和高级 CSS。查看完整页面请使用**在浏览器中打开**。
+- 关系图中的虚线是根据名称匹配作出的推测。
+- 没有调试器和插件系统。
+- 如果 Backspace 会删除整个单词,说明终端发送的是旧按键码。请在设置中写入 `legacy_backspace = true`。
+- 此翻译未经母语者审校,欢迎修正 [`src/translations.tsv`](../../src/translations.tsv)。
+
+## 开发
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+`tests/e2e.rs` 会在终端中启动真实程序,发送按键和鼠标事件,并检查磁盘上的结果。文本引擎位于 `src/text`,界面位于 `src/app`。
+
+要添加语言,请在 `src/translations.tsv` 中加一列,并在 `src/lang.rs` 的 `ALL` 中加一行。测试会报告缺失的文本。
+
+## 许可证
+
+[MIT](../../LICENSE)。语法颜色通过 [two-face](https://codeberg.org/CosmicHarper/two-face) 使用 bat 项目的语法和主题文件。

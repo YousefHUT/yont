@@ -16,35 +16,32 @@ use yont::app::{shell::Shell, strip_unc};
 use yont::config::{Config, State};
 use yont::{Msg, f, s, theme};
 
-fn help() -> &'static str {
-    s!(
-        "\
-yont: terminal kod editörü
-
-Kullanım:
-  yont                       Bulunduğun klasörü açar
-  yont KLASÖR…               Klasörleri çalışma alanı olarak açar
-  yont DOSYA[:SATIR[:SÜTUN]] Dosyayı açar
-
-Seçenekler:
-  -h, --help                 Bu yardımı gösterir
-  -V, --version              Sürümü gösterir
-
-Programın içinde F1 bütün kısayolları listeler.",
-        "\
-yont: terminal code editor
-
-Usage:
-  yont                       Open the current folder
-  yont FOLDER…               Open folders as workspaces
-  yont FILE[:LINE[:COLUMN]]  Open a file
-
-Options:
-  -h, --help                 Show this help
-  -V, --version              Show the version
-
-Inside the program, F1 lists every shortcut."
-    )
+fn help() -> String {
+    let (folder, file) =
+        (s!("KLASÖR", "FOLDER"), s!("DOSYA[:SATIR[:SÜTUN]]", "FILE[:LINE[:COLUMN]]"));
+    let mut t = format!(
+        "{}\n\n{}\n",
+        s!("yont: terminal kod editörü", "yont: terminal code editor"),
+        s!("Kullanım:", "Usage:")
+    );
+    let rows = [
+        ("yont".to_string(), s!("Bulunduğun klasörü açar", "Open the current folder")),
+        (
+            format!("yont {folder}…"),
+            s!("Klasörleri çalışma alanı olarak açar", "Open folders as workspaces"),
+        ),
+        (format!("yont {file}"), s!("Dosyayı açar", "Open a file")),
+        ("-h, --help".into(), s!("Bu yardımı gösterir", "Show this help")),
+        ("-V, --version".into(), s!("Sürümü gösterir", "Show the version")),
+    ];
+    for (k, d) in rows {
+        t += &format!("  {k}\n      {d}\n");
+    }
+    t + "\n"
+        + s!(
+            "Programın içinde F1 bütün kısayolları listeler.",
+            "Inside the program, F1 lists every shortcut."
+        )
 }
 
 fn restore() {
@@ -107,7 +104,7 @@ fn main() -> std::process::ExitCode {
     if let Some(a) = args.iter().find(|a| a.starts_with('-') && !Path::new(a).exists()) {
         eprintln!(
             "{}",
-            f!("yont: bilinmeyen seçenek: {a}\n\n{help}", "yont: unknown option: {a}\n\n{help}")
+            f!("yont: bilinmeyen seçenek: {a}\n\n{help}", "yont: unknown option: {a}\n\n{help}"; a, help)
         );
         return 2.into();
     }

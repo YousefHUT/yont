@@ -1,0 +1,97 @@
+<p align="center"><img src="../../assets/yont.svg" alt="Yont" width="120"></p>
+
+# Yont
+
+[English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · **日本語**
+
+ターミナルで動くコードエディターです。キーボードだけでなくマウスでも操作できます。タブ、Git、プレビュー、言語サーバー、内蔵ターミナルを、依存関係のない 1 つのファイルにまとめました。
+
+*Yontmak* はトルコ語で「石や木を削って形づくる」という意味です。
+
+![Yont: ファイルツリー、ミニマップ、内蔵ターミナル](../../assets/screenshot.png)
+
+## インストール
+
+| システム | ダウンロード | 手順 |
+|---|---|---|
+| **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | 展開して `install -Dm755 yont ~/.local/bin/yont` を実行 |
+| **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | フォルダーに展開し、Windows Terminal で `.\yont.exe` を実行 |
+| **macOS** (試験的) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | 展開して `xattr -d com.apple.quarantine yont` を実行し、`yont` を PATH のフォルダーへ移動 |
+| **Android / Termux** (試験的) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Termux で展開し、`install -m755 yont $PREFIX/bin/yont` を実行 |
+
+**Arch Linux:** パッケージのレシピはこのリポジトリにあり、pacman でインストールと削除ができます。
+
+```bash
+git clone --depth 1 https://github.com/YousefHUT/yont
+cd yont/packaging/aur
+makepkg -si
+```
+
+更新はそのフォルダーで `git pull` と `makepkg -si`、削除は `sudo pacman -R yont-bin` です。
+
+**ソースから:** Rust 1.92 以降で `cargo install --git https://github.com/YousefHUT/yont` を実行します。
+
+**Windows と macOS:** パッケージは署名されていないため、警告が出ることがあります。ダウンロードしたファイルを [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) と照合してください。この 2 つと Android では、リリースは自動ビルドとテストでのみ確認しています。
+
+## 使い方
+
+```bash
+yont                    # 現在のフォルダーを開く
+yont project1 project2  # フォルダーをワークスペースとして開く
+yont src/main.rs:42     # ファイルの 42 行目を開く
+```
+
+| キー | 操作 |
+|---|---|
+| `Alt+M` | メニュー |
+| `Ctrl+E` | すべてのコマンド |
+| `Ctrl+P` | ファイルを検索 |
+| `Alt+F` | プロジェクトを検索 |
+| `Alt+T` | ターミナル |
+| `F5` | プレビュー |
+| `F6` | 領域を切り替え |
+| `Ctrl+B` | サイドパネルを表示 / 非表示 |
+| `F1` | すべてのショートカット |
+
+ショートカットは micro エディターに準じ、設定ファイルで変更できます(**ファイル → 設定ファイルを開く**)。
+
+## 機能
+
+- **エディター:** 221 種の構文、マルチカーソル、自動インデントと括弧、検索と置換、プロジェクト検索、ファイルごとのインデント、ミニマップ。クラッシュ後も未保存の文章を復元します。
+- **Git:** 状態、差分、ハンク単位のステージ、コミット、ブランチ、pull、push。
+- **プレビュー:** Markdown、HTML、CSV、JSON と、PNG、JPEG、GIF、WebP、BMP 画像。
+- **Markdown:** 入力中の書式表示、クリックできるタスク、`[[リンク]]`、表の整列。
+- **言語サーバー:** rust-analyzer、clangd、pyright、typescript-language-server、gopls、lua-language-server があれば、補完とエラー表示を行います。
+- **AI との互換性:** `claude` や `opencode` などのコマンドラインツールを内蔵ターミナルで使えます。他のプログラムが変更した行には印が付き、部分ごとに元へ戻せます。未保存の文章は上書きされません。
+- **コンテキストグラフ:** ファイル同士が関係する理由を表示します。`Alt+B` で現在のファイルと隣接ファイルの要約をコピーします。[graphify](https://github.com/Graphify-Labs/graphify) の出力があれば読み込みます。
+- **外観:** 14 種のテーマと 9 つの表示言語(**表示 → 言語**)。狭い画面や縦長の画面では、下部バーのあるスマートフォン風の配置になります。
+
+## 安全性とプライバシー
+
+- Yont はネットワークに接続せず、テレメトリーもありません。Git とターミナル内のプログラムはそれぞれ接続します。
+- 言語サーバーはプロジェクトのビルドスクリプトを実行することがあるため、フォルダーごとに一度確認します。
+- `.env` と鍵ファイルは、コピーするコンテキストに含まれません。
+- 未保存の文章の復元用コピーはこのコンピューターに保存され、本人だけが読めます。
+
+## 制限
+
+- HTML プレビューは簡易的です。基本的な色と配置のみで、JavaScript や高度な CSS には対応しません。完全な表示には**ブラウザーで開く**を使ってください。
+- グラフの破線は、名前の一致に基づく推測です。
+- デバッガーとプラグイン機能はありません。
+- Backspace で単語ごと消える場合、ターミナルが古いキーコードを送っています。設定に `legacy_backspace = true` を追加してください。
+- この翻訳は母語話者の確認を受けていません。[`src/translations.tsv`](../../src/translations.tsv) の修正を歓迎します。
+
+## 開発
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+`tests/e2e.rs` は実際のプログラムをターミナルで起動し、キーとマウスの操作を送り、ディスク上の結果を確認します。テキスト処理は `src/text`、画面は `src/app` にあります。
+
+言語を追加するには、`src/translations.tsv` に列を、`src/lang.rs` の `ALL` に行を追加します。不足している文字列はテストが知らせます。
+
+## ライセンス
+
+[MIT](../../LICENSE)。構文の色は [two-face](https://codeberg.org/CosmicHarper/two-face) を通じて bat プロジェクトのファイルを使用しています。

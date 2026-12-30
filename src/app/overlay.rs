@@ -142,7 +142,7 @@ impl Picker {
                 if !name.is_empty() && !self.items.iter().any(|i| i.label == name) {
                     v.push((
                         Item::new(
-                            f!("+ Yeni dal: {name}", "+ New branch: {name}"),
+                            f!("+ Yeni dal: {name}", "+ New branch: {name}"; name),
                             "",
                             Act::Branch(name, true),
                         ),

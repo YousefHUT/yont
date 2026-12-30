@@ -13,8 +13,7 @@ macro_rules! commands {
             pub fn name(self) -> &'static str { match self { $(Command::$id => $name),* } }
             /// Gruplama için kullanılan sabit Türkçe başlık.
             pub fn title(self) -> &'static str { match self { $(Command::$id => $title),* } }
-            /// Seçili dildeki başlık.
-            pub fn text(self) -> &'static str { match self { $(Command::$id => $crate::s!($title, $en)),* } }
+            fn english(self) -> &'static str { match self { $(Command::$id => $en),* } }
             fn ident(self) -> &'static str { match self { $(Command::$id => stringify!($id)),* } }
             fn keys(self) -> &'static [&'static str] { match self { $(Command::$id => &[$($key),*]),* } }
         }
@@ -135,6 +134,25 @@ commands! {
 }
 
 impl Command {
+    /// İngilizce başlık: (grup, iş).
+    pub fn title_en(self) -> (&'static str, &'static str) {
+        self.english().split_once(": ").unwrap_or(("yont", self.english()))
+    }
+
+    /// Seçili dildeki başlık: (grup, iş).
+    pub fn parts(self) -> (&'static str, &'static str) {
+        if !crate::lang::en() {
+            return self.title().split_once(": ").unwrap_or(("yont", self.title()));
+        }
+        let (g, t) = self.title_en();
+        (crate::lang::find(g), crate::lang::find(t))
+    }
+
+    pub fn text(self) -> String {
+        let (g, t) = self.parts();
+        format!("{g}: {t}")
+    }
+
     /// Ayar dosyasındaki İngilizce ad: `DeleteWordLeft` → `delete-word-left`.
     pub fn name_en(self) -> String {
         let mut s = String::new();
@@ -275,7 +293,7 @@ impl Keymap {
         let mut warn = Vec::new();
         for (k, v) in user {
             let Some(key) = Key::parse(k) else {
-                warn.push(f!("tanınmayan tuş: {k}", "unknown key: {k}"));
+                warn.push(f!("tanınmayan tuş: {k}", "unknown key: {k}"; k));
                 continue;
             };
             if v.is_empty() || v == "yok" || v == "none" {
@@ -285,7 +303,7 @@ impl Keymap {
             {
                 map.insert(key, c);
             } else {
-                warn.push(f!("tanınmayan komut: {v}", "unknown command: {v}"));
+                warn.push(f!("tanınmayan komut: {v}", "unknown command: {v}"; v));
             }
         }
         let mut labels = HashMap::new();

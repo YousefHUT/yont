@@ -462,7 +462,7 @@ impl App {
             item(
                 self,
                 c,
-                &f!(" ◆ {} dosya değişti ", " ◆ {} files changed ", self.changes.len()),
+                &f!(" ◆ {} dosya değişti ", " ◆ changed files: {} ", self.changes.len()),
                 base.fg(t.mauve),
                 Some(Act::Cmd(Command::ShowChanges)),
             );
@@ -486,9 +486,9 @@ impl App {
             let sel: usize = b.carets().iter().map(|c| c.range().len()).sum();
             let mut s = format!(" {}:{} ", l + 1, k + 1);
             if n > 1 {
-                s = f!(" {n} imleç{s}", " {n} cursors{s}");
+                s = f!(" {n} imleç{s}", " {n} cursors{s}"; n, s);
             } else if sel > 0 {
-                s = f!(" {sel} seçili{s}", " {sel} selected{s}");
+                s = f!(" {sel} seçili{s}", " {sel} selected{s}"; sel, s);
             }
             let i = b.indent;
             right.push((s, base.fg(t.fg), Some(Act::Cmd(Command::GotoLine))));
@@ -1027,7 +1027,7 @@ impl App {
         let text = match pic {
             None => s!("Görsel açılıyor…", "Loading image…").to_string(),
             Some(p) => match &p.img {
-                Err(e) => f!("Görsel açılamadı: {e}", "Could not open the image: {e}"),
+                Err(e) => f!("Görsel açılamadı: {e}", "Could not open the image: {e}"; e),
                 Ok(_) => format!("{} × {} · {} KB", p.size.0, p.size.1, p.bytes.div_ceil(1024)),
             },
         };

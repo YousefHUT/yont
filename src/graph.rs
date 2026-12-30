@@ -816,7 +816,7 @@ impl Graph {
     /// AI'a verilecek Markdown bağlamı. `budget` yaklaşık token sayısıdır (4 karakter ≈ 1 token).
     pub fn context(&self, file: &str, budget: usize) -> String {
         let max = budget * 4;
-        let mut s = f!("# Bağlam: {file}\n", "# Context: {file}\n");
+        let mut s = f!("# Bağlam: {file}\n", "# Context: {file}\n"; file);
         let mut left = 0;
         let mut size = s.chars().count();
         let tail = 60;
@@ -888,8 +888,7 @@ impl Graph {
         if left > 0 {
             s.push_str(&f!(
                 "\n_{left} komşu boyut sınırına sığmadı._\n",
-                "\n_{left} neighbors did not fit the size limit._\n"
-            ));
+                "\n_{left} neighbors did not fit the size limit._\n"; left));
         }
         s
     }

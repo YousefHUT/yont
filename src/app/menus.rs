@@ -7,6 +7,7 @@ use crate::keymap::Command as C;
 use crate::text::Buffer;
 use crate::{config, f, s, theme};
 use std::path::{Path, PathBuf};
+use unicode_width::UnicodeWidthStr;
 
 pub const SEPARATOR: &str = "─";
 
@@ -16,7 +17,7 @@ pub fn titles() -> [&'static str; 3] {
 
 /// Paneli açıp kapatan düğme ile menü adlarının toplam genişliği.
 pub fn width() -> u16 {
-    3 + titles().iter().map(|t| t.chars().count() as u16 + 2).sum::<u16>()
+    3 + titles().iter().map(|t| t.width() as u16 + 2).sum::<u16>()
 }
 
 /// Ev klasörünü `~` ile kısaltır.
@@ -77,8 +78,8 @@ fn open_item(p: &Path) -> Item {
 
 impl App {
     fn entry(&self, c: C) -> Item {
-        let t = c.text();
-        let t = if c == C::Terminal { "Terminal" } else { t.split_once(": ").map_or(t, |x| x.1) };
+        let (g, t) = c.parts();
+        let t = if c == C::Terminal { g } else { t };
         Item::new(format!("  {t}"), self.keys.label(c), Act::Cmd(c))
     }
 
@@ -171,7 +172,7 @@ impl App {
         let x = if mobile {
             self.size.0
         } else {
-            3 + titles().iter().take(i).map(|t| t.chars().count() as u16 + 2).sum::<u16>()
+            3 + titles().iter().take(i).map(|t| t.width() as u16 + 2).sum::<u16>()
         };
         let items = self.menu_items(i);
         self.menu((x, 1), items);
@@ -211,10 +212,10 @@ impl App {
 
     pub fn language_menu(&mut self) {
         let cur = self.state.lang.clone().unwrap_or_else(|| self.cfg.dil.clone());
-        let items =
-            [("tr", "Türkçe"), ("en", "English"), ("oto", s!("Sistem dili", "System language"))];
-        let items = items
-            .into_iter()
+        let items = crate::lang::ALL
+            .iter()
+            .copied()
+            .chain([("oto", s!("Sistem dili", "System language"))])
             .map(|(k, n)| {
                 Item::new(n, if k == cur { s!("şu anki", "current") } else { "" }, Act::Lang(k))
             })
@@ -312,7 +313,7 @@ impl App {
             return;
         }
         let n = name(&self.root);
-        let mut t = f!("{n} çalışma alanı kapatılsın mı?", "Close the workspace {n}?");
+        let mut t = f!("{n} çalışma alanı kapatılsın mı?", "Close the workspace {n}?"; n);
         if !self.terms.is_empty() {
             t += &f!(
                 "\n{} terminal ve içinde çalışanlar da kapanır.",

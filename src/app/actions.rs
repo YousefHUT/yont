@@ -155,7 +155,7 @@ impl App {
                     .map(|d| d.d.id)
                     .collect();
                 let n = ids.iter().filter(|i| self.save(**i, false)).count();
-                self.say(Level::Good, f!("{n} dosya kaydedildi", "{n} files saved"));
+                self.say(Level::Good, f!("{n} dosya kaydedildi", "{n} files saved"; n));
             }
             C::Open => self.prompt(
                 s!("Dosya aç", "Open file"),
@@ -691,7 +691,7 @@ impl App {
             if s.trim_end().contains('\n') && !t.accepts_multiline() {
                 let n = s.lines().count();
                 self.confirm(
-                    f!("Terminaldeki program toplu yapıştırmayı desteklemiyor.\n{n} satır tek tek çalıştırılacak.", "The program in the terminal does not support bracketed paste.\n{n} lines will run one by one."),
+                    f!("Terminaldeki program toplu yapıştırmayı desteklemiyor.\n{n} satır tek tek çalıştırılacak.", "The program in the terminal does not support bracketed paste.\n{n} lines will run one by one."; n),
                     vec![(s!("Vazgeç", "Cancel"), Act::None), (s!("Yapıştır", "Paste"), Act::PasteTerm(s.into()))],
                 );
             } else {
@@ -762,7 +762,7 @@ impl App {
                     if p == crate::config::config_path() {
                         self.reload_config();
                     } else {
-                        self.say(Level::Good, f!("{name} kaydedildi", "{name} saved"));
+                        self.say(Level::Good, f!("{name} kaydedildi", "{name} saved"; name));
                     }
                 }
                 self.after_edit();
@@ -770,13 +770,13 @@ impl App {
                 return true;
             }
             Err(SaveError::NoPath) => self.ask_save_as(id, false),
-            Err(SaveError::Conflict) => self.say(Level::Bad, f!("{name} bu sırada dışarıdan değişti. Üstteki çubuktan seç.", "{name} changed on disk meanwhile. Choose from the bar above.")),
+            Err(SaveError::Conflict) => self.say(Level::Bad, f!("{name} bu sırada dışarıdan değişti. Üstteki çubuktan seç.", "{name} changed on disk meanwhile. Choose from the bar above."; name)),
             Err(SaveError::Unmappable(e)) => self.confirm(
-                f!("{name} içinde {e} ile yazılamayan karakter var.\nDosya UTF-8 olarak kaydedilsin mi?", "{name} has characters that {e} cannot store.\nSave the file as UTF-8?"),
+                f!("{name} içinde {e} ile yazılamayan karakter var.\nDosya UTF-8 olarak kaydedilsin mi?", "{name} has characters that {e} cannot store.\nSave the file as UTF-8?"; name, e),
                 vec![(s!("UTF-8 kaydet", "Save as UTF-8"), Act::SaveUtf8(id)), (s!("Vazgeç", "Cancel"), Act::None)],
             ),
-            Err(SaveError::ReadOnly) => self.say(Level::Bad, f!("{name}: kodlama tam çözülemediği için kaydedilmedi. \"Farklı kaydet\" kullanılabilir.", "{name}: not saved because its encoding could not be read exactly. Use \"Save as\" instead.")),
-            Err(SaveError::Io(e)) => self.say(Level::Bad, f!("{name} kaydedilemedi: {}", "Could not save {name}: {}", io_text(&e))),
+            Err(SaveError::ReadOnly) => self.say(Level::Bad, f!("{name}: kodlama tam çözülemediği için kaydedilmedi. \"Farklı kaydet\" kullanılabilir.", "{name}: not saved because its encoding could not be read exactly. Use \"Save as\" instead."; name)),
+            Err(SaveError::Io(e)) => self.say(Level::Bad, f!("{name} kaydedilemedi: {}", "Could not save {name}: {}", io_text(&e); name)),
         }
         false
     }
@@ -808,7 +808,7 @@ impl App {
                 if d.d.is_dirty() {
                     let name = d.d.name();
                     self.confirm(
-                        f!("{name} kaydedilmedi.", "{name} is not saved."),
+                        f!("{name} kaydedilmedi.", "{name} is not saved."; name),
                         vec![
                             (s!("Kaydet", "Save"), Act::SaveThenClose(id)),
                             (
@@ -965,11 +965,11 @@ impl App {
             {
                 let i = Indent { tabs, width: w };
                 let n = if tabs {
-                    f!("Sekme, {w} genişlik", "Tabs, width {w}")
+                    f!("Sekme, {w} genişlik", "Tabs, width {w}"; w)
                 } else {
-                    f!("{w} boşluk", "{w} spaces")
+                    f!("{w} boşluk", "{w} spaces"; w)
                 };
-                let label = if conv { f!("Dönüştür: {n}", "Convert: {n}") } else { n };
+                let label = if conv { f!("Dönüştür: {n}", "Convert: {n}"; n) } else { n };
                 items.push(Item::new(
                     label,
                     if i == cur && !conv { s!("şu anki", "current") } else { "" },
@@ -1150,7 +1150,7 @@ impl App {
             .collect();
         d.d.buffer.replace_many(edits);
         self.edited();
-        self.say(Level::Good, f!("{n} yer değiştirildi", "{n} replaced"));
+        self.say(Level::Good, f!("{n} yer değiştirildi", "{n} replaced"; n));
     }
 
     // ---- projede arama ----
@@ -1236,7 +1236,7 @@ impl App {
         self.start_search();
         self.refresh_git();
         if failed.is_empty() {
-            self.say(Level::Good, f!("{n} yer değiştirildi", "{n} replaced"));
+            self.say(Level::Good, f!("{n} yer değiştirildi", "{n} replaced"; n));
         } else {
             self.say(
                 Level::Bad,
@@ -1244,8 +1244,7 @@ impl App {
                     "{n} yer değiştirildi, {} dosya yazılamadı: {}",
                     "{n} replaced, {} files could not be written: {}",
                     failed.len(),
-                    failed.join(", ")
-                ),
+                    failed.join(", "); n),
             );
         }
     }
@@ -1284,8 +1283,7 @@ impl App {
                 Level::Bad,
                 f!(
                     "Terminal açılamadı ({shell}): {e}",
-                    "Could not open the terminal ({shell}): {e}"
-                ),
+                    "Could not open the terminal ({shell}): {e}"; shell, e),
             ),
         }
     }
@@ -1348,9 +1346,9 @@ impl App {
                 a.git_busy = None;
                 a.mark_quiet();
                 match r {
-                    Ok(_) => a.say(Level::Good, f!("{op} tamamlandı", "{op} finished")),
+                    Ok(_) => a.say(Level::Good, f!("{op} tamamlandı", "{op} finished"; op)),
                     Err(e) if git::needs_auth(&e) => a.confirm(
-                        f!("git {op} kimlik bilgisi istiyor.\nKomut terminalde çalıştırılsın mı? Parolayı orada sen yazarsın.", "git {op} asks for credentials.\nRun it in the terminal? You type the password there."),
+                        f!("git {op} kimlik bilgisi istiyor.\nKomut terminalde çalıştırılsın mı? Parolayı orada sen yazarsın.", "git {op} asks for credentials.\nRun it in the terminal? You type the password there."; op),
                         vec![(s!("Terminalde çalıştır", "Run in terminal"), Act::RunInTerminal(format!("git {op}"))), (s!("Vazgeç", "Cancel"), Act::None)],
                     ),
                     Err(e) => a.say(Level::Bad, format!("git {op}: {e}")),
@@ -1390,7 +1388,7 @@ impl App {
                         a.say(Level::Good, format!("Commit: {s}"));
                     }
                     // Mesaj kutuda kalır; kanca hatasından sonra yeniden yazılmaz.
-                    Err(e) => a.say(Level::Bad, f!("Commit olmadı: {e}", "Commit failed: {e}")),
+                    Err(e) => a.say(Level::Bad, f!("Commit olmadı: {e}", "Commit failed: {e}"; e)),
                 }
                 a.refresh_git();
             },
@@ -1461,10 +1459,10 @@ impl App {
             .map(|d| d.d.buffer.text());
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let title = match source {
-            Source::Staged => f!("{name} (hazır)", "{name} (staged)"),
-            Source::Change => f!("{name} (değişim)", "{name} (changes)"),
+            Source::Staged => f!("{name} (hazır)", "{name} (staged)"; name),
+            Source::Change => f!("{name} (değişim)", "{name} (changes)"; name),
             Source::Disk => format!("{name} (disk)"),
-            _ => f!("{name} (fark)", "{name} (diff)"),
+            _ => f!("{name} (fark)", "{name} (diff)"; name),
         };
         let (t, src, p) = (self.theme, source.clone(), path.clone());
         self.job(
@@ -1650,19 +1648,18 @@ impl App {
                 Level::Good,
                 f!(
                     "Bağlam kopyalandı: {file}, yaklaşık {n} token",
-                    "Context copied: {file}, about {n} tokens"
-                ),
+                    "Context copied: {file}, about {n} tokens"; file, n),
             );
         }
         if self.terms.is_empty() {
             self.copy(&s);
             self.open_terminal();
-            return self.say(Level::Info, f!("Terminal açıldı. AI aracını başlat, sonra yeniden gönder. Bağlam panoda (~{n} token).", "Terminal opened. Start your AI tool, then send again. Context is on the clipboard (~{n} tokens)."));
+            return self.say(Level::Info, f!("Terminal açıldı. AI aracını başlat, sonra yeniden gönder. Bağlam panoda (~{n} token).", "Terminal opened. Start your AI tool, then send again. Context is on the clipboard (~{n} tokens)."; n));
         }
         let t = &mut self.terms[self.term];
         if !t.accepts_multiline() {
             self.copy(&s);
-            return self.say(Level::Info, f!("Terminaldeki program toplu yapıştırmayı desteklemiyor. Bağlam panoda (~{n} token).", "The terminal program does not support bracketed paste. Context is on the clipboard (~{n} tokens)."));
+            return self.say(Level::Info, f!("Terminaldeki program toplu yapıştırmayı desteklemiyor. Bağlam panoda (~{n} token).", "The terminal program does not support bracketed paste. Context is on the clipboard (~{n} tokens)."; n));
         }
         t.paste(&s);
         self.term_open = true;
@@ -1671,8 +1668,7 @@ impl App {
             Level::Good,
             f!(
                 "Bağlam yapıştırıldı: {file}, yaklaşık {n} token",
-                "Context pasted: {file}, about {n} tokens"
-            ),
+                "Context pasted: {file}, about {n} tokens"; file, n),
         );
     }
 
@@ -1727,7 +1723,7 @@ impl App {
         match v.as_slice() {
             [] => self.say(
                 Level::Info,
-                f!("\"{w}\" için tanım bulunamadı", "No definition found for \"{w}\""),
+                f!("\"{w}\" için tanım bulunamadı", "No definition found for \"{w}\""; w),
             ),
             [(f, l, _)] => {
                 self.remember();
@@ -1746,7 +1742,7 @@ impl App {
                     })
                     .collect();
                 self.overlay = Some(Overlay::Pick(Picker::list(
-                    &f!("{w} tanımları", "Definitions of {w}"),
+                    &f!("{w} tanımları", "Definitions of {w}"; w),
                     items,
                 )));
             }
@@ -1784,7 +1780,7 @@ impl App {
                         }
                         None => self.say(
                             Level::Info,
-                            f!("\"{h}\" başlığı bulunamadı", "Heading \"{h}\" not found"),
+                            f!("\"{h}\" başlığı bulunamadı", "Heading \"{h}\" not found"; h),
                         ),
                     }
                 }
@@ -1799,7 +1795,7 @@ impl App {
                 let dir =
                     self.root.join(&from).parent().map_or(self.root.clone(), Path::to_path_buf);
                 self.confirm(
-                    f!("{name} yok. Oluşturulsun mu?", "{name} does not exist. Create it?"),
+                    f!("{name} yok. Oluşturulsun mu?", "{name} does not exist. Create it?"; name),
                     vec![
                         (s!("Oluştur", "Create"), Act::Open(dir.join(name), None)),
                         (s!("Vazgeç", "Cancel"), Act::None),
@@ -1813,7 +1809,7 @@ impl App {
         if !u.starts_with("http://") && !u.starts_with("https://") && !u.starts_with("mailto:") {
             return self.say(
                 Level::Info,
-                f!("Bu adres türü açılmıyor: {u}", "This kind of address cannot be opened: {u}"),
+                f!("Bu adres türü açılmıyor: {u}", "This kind of address cannot be opened: {u}"; u),
             );
         }
         let r = launch(std::ffi::OsStr::new(u));
@@ -1821,7 +1817,7 @@ impl App {
             Ok(()) => {
                 self.say(
                     Level::Info,
-                    f!("Tarayıcıda açılıyor: {u}", "Opening in the browser: {u}"),
+                    f!("Tarayıcıda açılıyor: {u}", "Opening in the browser: {u}"; u),
                 );
             }
             Err(_) => {
@@ -1830,8 +1826,7 @@ impl App {
                     Level::Info,
                     f!(
                         "Tarayıcı açılamadı, adres kopyalandı: {u}",
-                        "Could not open a browser, address copied: {u}"
-                    ),
+                        "Could not open a browser, address copied: {u}"; u),
                 );
             }
         }
@@ -1894,7 +1889,7 @@ impl App {
                     self.lsp_fails.insert(key, 3);
                     return self.say(
                         Level::Bad,
-                        f!("{} başlatılamadı: {e}", "Could not start {}: {e}", cmd[0]),
+                        f!("{} başlatılamadı: {e}", "Could not start {}: {e}", cmd[0]; e),
                     );
                 }
             }
@@ -2050,7 +2045,8 @@ impl App {
                         )
                     })
                     .collect();
-                self.overlay = Some(Overlay::Pick(Picker::list(s!("Kullanımlar", "Uses"), items)));
+                self.overlay =
+                    Some(Overlay::Pick(Picker::list(s!("Kullanımlar", "Usages"), items)));
             }
             Event::Edits(a, files) => {
                 let (mut n, mut failed) = (0, 0);
@@ -2065,7 +2061,7 @@ impl App {
                 match a {
                     _ if failed > 0 => self.say(
                         Level::Bad,
-                        f!("{failed} dosya değiştirilemedi", "{failed} files could not be changed"),
+                        f!("{failed} dosya değiştirilemedi", "{failed} files could not be changed"; failed),
                     ),
                     Req2::Format => self.say(
                         Level::Good,
@@ -2077,7 +2073,7 @@ impl App {
                     ),
                     _ => self.say(
                         Level::Good,
-                        f!("{k} dosyada {n} yer değişti", "{n} changes in {k} files"),
+                        f!("{k} dosyada {n} yer değişti", "{n} changes in {k} files"; n, k),
                     ),
                 }
             }
@@ -2389,7 +2385,7 @@ impl App {
                     self.act(Act::AskDelete(full));
                 } else {
                     self.confirm(
-                        f!("{p} içindeki hazırlanmamış değişiklikler atılsın mı?\nBu işlem geri alınamaz.", "Discard unstaged changes in {p}?\nThis cannot be undone."),
+                        f!("{p} içindeki hazırlanmamış değişiklikler atılsın mı?\nBu işlem geri alınamaz.", "Discard unstaged changes in {p}?\nThis cannot be undone."; p),
                         vec![(s!("Vazgeç", "Cancel"), Act::None), (s!("Değişiklikleri at", "Discard changes"), Act::Discard(p))],
                     );
                 }
@@ -2424,7 +2420,7 @@ impl App {
                 let n = b.clone();
                 self.git_op(
                     "dal",
-                    move |_| f!("Dal: {n}", "Branch: {n}"),
+                    move |_| f!("Dal: {n}", "Branch: {n}"; n),
                     move |t, _| git::switch(t, &b, new).map(|()| String::new()),
                 );
             }
@@ -2526,8 +2522,7 @@ impl App {
                     "In {} files, replace {} matches with \"{}\"?{limit}",
                     f.len(),
                     h.len(),
-                    self.search.replace.text()
-                );
+                    self.search.replace.text(); limit);
                 self.confirm(
                     t,
                     vec![
@@ -2676,7 +2671,7 @@ impl App {
                     .collect();
                 ids.into_iter().for_each(|i| self.remove_doc(i));
             }
-            Err(e) => self.say(Level::Bad, f!("Silinemedi: {e}", "Could not delete: {e}")),
+            Err(e) => self.say(Level::Bad, f!("Silinemedi: {e}", "Could not delete: {e}"; e)),
         }
         self.tree.refresh();
         let _ = self.project.send(ProjectCmd::Rescan);
@@ -2892,25 +2887,55 @@ impl App {
     }
 
     fn help(&mut self) {
-        let mut s = String::from(s!(
-            "yont kısayolları\n\nTuşlar ayar dosyasından değişir (Ctrl+E → Ayar dosyasını aç). Sağdaki ad, ayarda yazılan komut adıdır.\n",
-            "yont shortcuts\n\nKeys can be changed in the settings file (Ctrl+E → Open settings file). The name on the right is the command name used there.\n"
-        ));
+        use unicode_width::UnicodeWidthStr;
+        // Çince ve Japonca harfler iki hücre kaplar; hiza karakter sayısıyla değil genişlikle yapılır.
+        let pad =
+            |s: &str, w: usize| format!("{s}{}", " ".repeat(w.saturating_sub(s.width()).max(1)));
+        let mut s = format!(
+            "{}\n\n{}\n{}\n",
+            s!("yont kısayolları", "yont shortcuts"),
+            s!(
+                "Tuşlar ayar dosyasından değişir (Dosya → Ayar dosyasını aç).",
+                "Keys can be changed in the settings file (File → Open settings file)."
+            ),
+            s!(
+                "Sağdaki ad, ayarda yazılan komut adıdır.",
+                "The name on the right is the command name used there."
+            )
+        );
         let mut group = "";
         for c in Command::ALL {
-            let (g, t) = c.text().split_once(": ").unwrap_or(("", c.text()));
+            let (g, t) = c.parts();
             if g != group {
                 group = g;
                 s.push_str(&format!("\n{g}\n"));
             }
-            s.push_str(&format!(
-                "  {:<18}{:<42}{}\n",
-                self.keys.label(*c),
-                t,
-                if crate::lang::en() { c.name_en() } else { c.name().into() }
-            ));
+            let name = if crate::lang::en() { c.name_en() } else { c.name().into() };
+            s.push_str(&format!("  {}{}{name}\n", pad(self.keys.label(*c), 18), pad(t, 44)));
         }
-        s.push_str(s!("\nFare\n  Tıkla              İmleci taşı, çift tık kelime, üç tık satır seçer\n  Alt+tık            Yeni imleç ekler\n  Ctrl+tık           Tanıma veya bağlantıya gider\n  Sağ tık            Menü açar\n  Orta tık           Sekmeyi kapatır\n  Shift+sürükle      Terminalde metin seçer ve kopyalar\n", "\nMouse\n  Click              Move the cursor, double click selects a word, triple a line\n  Alt+click          Add a cursor\n  Ctrl+click         Go to definition or link\n  Right click        Open a menu\n  Middle click       Close the tab\n  Shift+drag         Select and copy text in the terminal\n"));
+        s.push_str(&format!("\n{}\n", s!("Fare", "Mouse")));
+        for (k, t) in [
+            (
+                s!("Tıkla", "Click"),
+                s!(
+                    "İmleci taşı, çift tık kelime, üç tık satır seçer",
+                    "Move the cursor; double click selects a word, triple click a line"
+                ),
+            ),
+            (s!("Alt+tık", "Alt+click"), s!("Yeni imleç ekler", "Add a cursor")),
+            (
+                s!("Ctrl+tık", "Ctrl+click"),
+                s!("Tanıma veya bağlantıya gider", "Go to definition or link"),
+            ),
+            (s!("Sağ tık", "Right click"), s!("Menü açar", "Open a menu")),
+            (s!("Orta tık", "Middle click"), s!("Sekmeyi kapatır", "Close the tab")),
+            (
+                s!("Shift+sürükle", "Shift+drag"),
+                s!("Terminalde metin seçer ve kopyalar", "Select and copy text in the terminal"),
+            ),
+        ] {
+            s.push_str(&format!("  {}{t}\n", pad(k, 18)));
+        }
         let v = Viewer::text(s!("Yardım", "Help").into(), &s, &self.theme);
         self.show_viewer(v);
         self.focus = Focus::Editor;

@@ -94,8 +94,7 @@ fn json(text: &str, t: &Theme) -> Vec<PLine> {
                         "JSON hatası, satır {}, sütun {}:\n{e}",
                         "JSON error, line {}, column {}:\n{e}",
                         e.line(),
-                        e.column()
-                    ),
+                        e.column(); e),
                     t.red,
                 );
             }

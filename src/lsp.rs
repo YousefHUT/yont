@@ -321,8 +321,7 @@ impl Client {
             "{} açılamadı{}{e}",
             "{} could not start{}{e}",
             self.name,
-            if e.is_empty() { "" } else { ": " }
-        )
+            if e.is_empty() { "" } else { ": " }; e)
     }
 
     pub fn supports(&self, a: Ask) -> bool {

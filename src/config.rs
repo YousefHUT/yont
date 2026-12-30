@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub struct Config {
     #[serde(alias = "theme")]
     pub tema: String,
-    /// `oto`, `tr` veya `en`.
+    /// `oto` ya da `lang::ALL` içindeki bir kod.
     #[serde(alias = "language")]
     pub dil: String,
     #[serde(alias = "line_numbers")]
@@ -71,7 +71,7 @@ impl Default for Config {
 pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başındaki # işaretini kaldır; kaydedince uygulanır.
 
 # tema = "catppuccin-macchiato"  # Bütün temalar: Görünüm > Tema
-# dil = "oto"                    # "oto", "tr" veya "en"
+# dil = "oto"                    # "oto", "tr", "en", "de", "es", "fr", "pt", "ru", "zh", "ja"
 # satir_no = true
 # minimap = true
 # girinti_cizgileri = true
@@ -99,7 +99,7 @@ pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başı
 pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable a line; changes apply when you save.
 
 # theme = "catppuccin-macchiato" # All themes: View > Theme
-# language = "oto"               # "oto" (system), "tr" or "en"
+# language = "oto"               # "oto" (system), "en", "tr", "de", "es", "fr", "pt", "ru", "zh", "ja"
 # line_numbers = true
 # minimap = true
 # indent_guides = true

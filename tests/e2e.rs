@@ -210,3 +210,50 @@ fn ingilizce_arayuz() {
     }
     y.wait("yont shortcuts");
 }
+
+#[test]
+fn butun_diller() {
+    // Her dilde menü adı görünmeli, menüler ve paneller geniş ve dar ekranda çizilebilmeli.
+    let langs = [
+        ("de", "Bearbeiten"),
+        ("es", "Archivo"),
+        ("fr", "Affichage"),
+        ("pt", "Exibir"),
+        ("ru", "Правка"),
+        ("zh", "视图"),
+        ("ja", "ファイル"),
+    ];
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("a.md"), "# x\n").unwrap();
+    let all: Vec<_> = langs
+        .iter()
+        .map(|(code, word)| {
+            let home = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(home.path().join("state")).unwrap();
+            std::fs::write(
+                home.path().join("state/durum.json"),
+                format!("{{\"lang\":\"{code}\"}}"),
+            )
+            .unwrap();
+            (word, start_in(home, t.path(), &["a.md"], 130, 40))
+        })
+        .collect();
+    for (word, mut y) in all {
+        y.wait(word);
+        for k in [
+            "\x1b2", "\x1b3", "\x1b4", "\x1b5", "\x1b6", "\x1b1", "\x1bm", "\x1b[C", "\x1b[C",
+            "\x1b", "\x1bOP",
+        ] {
+            y.send(k);
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        y.wait("Ctrl+E");
+        for (w, h) in [(44, 40), (66, 20)] {
+            let nz = |v| NonZeroU16::new(v).unwrap();
+            y.screen.lock().unwrap().set_size(nz(h), nz(w));
+            y.master.resize(PtySize { rows: h, cols: w, pixel_width: 0, pixel_height: 0 }).unwrap();
+            std::thread::sleep(Duration::from_millis(80));
+        }
+        assert!(y.child.try_wait().unwrap().is_none(), "{word}: kapandı\n{}", y.text());
+    }
+}

@@ -1,0 +1,97 @@
+<p align="center"><img src="../../assets/yont.svg" alt="Yont" width="120"></p>
+
+# Yont
+
+[English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · **Português (Brasil)** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
+Um editor de código para o terminal que funciona com mouse e teclado. Reúne abas, Git, visualizações, servidores de linguagem e um terminal embutido em um único arquivo sem dependências.
+
+*Yontmak* significa, em turco, esculpir pedra ou madeira.
+
+![Yont: árvore de arquivos, minimapa e terminal embutido](../../assets/screenshot.png)
+
+## Instalação
+
+| Sistema | Download | Passos |
+|---|---|---|
+| **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Extraia e execute `install -Dm755 yont ~/.local/bin/yont` |
+| **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Extraia em uma pasta e execute `.\yont.exe` no Windows Terminal |
+| **macOS** (experimental) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Extraia, execute `xattr -d com.apple.quarantine yont` e mova `yont` para uma pasta do PATH |
+| **Android / Termux** (experimental) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | No Termux, extraia e execute `install -m755 yont $PREFIX/bin/yont` |
+
+**Arch Linux:** A receita do pacote está neste repositório; o pacman instala e remove.
+
+```bash
+git clone --depth 1 https://github.com/YousefHUT/yont
+cd yont/packaging/aur
+makepkg -si
+```
+
+Para atualizar, execute `git pull` e `makepkg -si` nessa pasta; para remover, `sudo pacman -R yont-bin`.
+
+**Do código-fonte:** com Rust 1.92 ou mais novo, `cargo install --git https://github.com/YousefHUT/yont`.
+
+**Windows e macOS:** os pacotes não são assinados e o sistema pode avisar. Compare a soma do download com [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). Nesses sistemas e no Android, as versões são verificadas apenas por compilações e testes automáticos.
+
+## Uso
+
+```bash
+yont                    # abre a pasta atual
+yont project1 project2  # abre pastas como espaços de trabalho
+yont src/main.rs:42     # abre um arquivo na linha 42
+```
+
+| Tecla | Ação |
+|---|---|
+| `Alt+M` | Menu |
+| `Ctrl+E` | Todos os comandos |
+| `Ctrl+P` | Buscar arquivo |
+| `Alt+F` | Buscar no projeto |
+| `Alt+T` | Terminal |
+| `F5` | Visualização |
+| `F6` | Alternar entre áreas |
+| `Ctrl+B` | Mostrar / ocultar o painel lateral |
+| `F1` | Todos os atalhos |
+
+Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Arquivo → Abrir configurações**).
+
+## Recursos
+
+- **Editor:** 221 sintaxes, vários cursores, recuo e parênteses automáticos, localizar e substituir, busca no projeto, recuo por arquivo e minimapa. Texto não salvo é restaurado após uma falha.
+- **Git:** status, diff, preparar trechos separados, commit, branches, pull e push.
+- **Visualização:** Markdown, HTML, CSV e JSON; imagens PNG, JPEG, GIF, WebP e BMP.
+- **Markdown:** formatação enquanto você digita, caixas de tarefa clicáveis, `[[links]]`, alinhamento de tabelas.
+- **Servidores de linguagem:** autocompletar e erros com rust-analyzer, clangd, pyright, typescript-language-server, gopls e lua-language-server, se instalados.
+- **Compatibilidade com IA:** ferramentas de linha de comando como `claude` e `opencode` rodam no terminal embutido. Linhas alteradas por outro programa são marcadas e podem ser revertidas por partes. Seu texto não salvo nunca é sobrescrito.
+- **Grafo de contexto:** mostra por que os arquivos se relacionam. `Alt+B` copia um resumo do arquivo atual e de seus vizinhos. A saída do [graphify](https://github.com/Graphify-Labs/graphify) é lida quando existe.
+- **Aparência:** 14 temas e 9 idiomas (**Exibir → Idioma**). Em janelas estreitas ou verticais, o layout muda para um formato de celular com barra inferior.
+
+## Segurança e privacidade
+
+- O Yont não se conecta à rede e não tem telemetria. O Git e os programas do terminal fazem suas próprias conexões.
+- Servidores de linguagem podem executar scripts de build do projeto; por isso o Yont pergunta uma vez por pasta.
+- Arquivos `.env` e de chaves nunca entram no contexto copiado.
+- As cópias de recuperação ficam neste computador e só você pode lê-las.
+
+## Limites
+
+- A visualização de HTML é simples: cores e layout básicos, sem JavaScript nem CSS avançado. Para a página completa, use **Abrir no navegador**.
+- As linhas tracejadas do grafo são suposições por nomes iguais.
+- Não há depurador nem sistema de extensões.
+- Se Backspace apaga palavras inteiras, seu terminal envia um código antigo. Defina `legacy_backspace = true` nas configurações.
+- Esta tradução não foi revisada por falantes nativos; correções em [`src/translations.tsv`](../../src/translations.tsv) são bem-vindas.
+
+## Desenvolvimento
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+`tests/e2e.rs` abre o programa real em um terminal, envia teclas e eventos de mouse e verifica o resultado no disco. O motor de texto fica em `src/text` e a interface em `src/app`.
+
+Para adicionar um idioma, inclua uma coluna em `src/translations.tsv` e uma linha em `ALL` em `src/lang.rs`. Um teste informa os textos que faltam.
+
+## Licença
+
+[MIT](../../LICENSE). As cores de sintaxe vêm do projeto bat por meio do [two-face](https://codeberg.org/CosmicHarper/two-face).
