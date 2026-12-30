@@ -5,7 +5,7 @@ use crate::keymap::Command;
 use crate::project::fuzzy;
 use crate::text::Buffer;
 use crate::{f, s};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
@@ -122,7 +122,7 @@ impl Picker {
                     .collect()
             }
             Kind::List | Kind::Themes(_) => pick(&self.items, &q),
-            Kind::Folders if q.starts_with(['/', '~']) => {
+            Kind::Folders if q.starts_with(['/', '~']) || Path::new(&q).is_absolute() => {
                 super::menus::typed_folders(&q).into_iter().map(|i| (i, Vec::new())).collect()
             }
             // Süzerken "bu klasörü aç" ve ".." araya girmez.

@@ -55,9 +55,10 @@ pub fn typed_folders(q: &str) -> Vec<Item> {
         Some(r) => format!("{}{r}", config::home().display()),
         None => q.to_string(),
     };
-    let (dir, rest) = full.rsplit_once('/').unwrap_or((&full, ""));
-    let dir = if dir.is_empty() { Path::new("/") } else { Path::new(dir) };
-    let mut v: Vec<Item> = folder_items(dir)
+    // Ayraç klasörde kalır: `/` ve `C:\` onsuz başka bir yeri gösterir.
+    let (dir, rest) =
+        full.rfind(std::path::is_separator).map_or((&*full, ""), |i| full.split_at(i + 1));
+    let mut v: Vec<Item> = folder_items(Path::new(dir))
         .into_iter()
         .filter(|i| i.label.to_lowercase().contains(&rest.to_lowercase()))
         .collect();

@@ -737,8 +737,14 @@ fn klasor_secici() {
     assert!(t.screen().contains("diger"));
     t.keys("enter");
     assert_eq!(t.a.request, Some(SpaceReq::Add(root.join("diger"))));
-    t.a.browse(&root, false);
-    t.text(&format!("{}/al", root.display()));
-    t.keys("enter enter");
-    assert_eq!(t.a.request, Some(SpaceReq::Add(root.join("alt"))));
+    for sep in ['/', std::path::MAIN_SEPARATOR] {
+        t.a.request = None;
+        t.a.browse(&root, false);
+        t.text(&format!("{}{sep}al", root.display()));
+        t.keys("enter enter");
+        assert_eq!(t.a.request, Some(SpaceReq::Add(root.join("alt"))));
+    }
+    // Kök klasörün içi listelenir.
+    let top = root.ancestors().last().unwrap().display().to_string();
+    assert!(super::menus::typed_folders(&top).len() > 1);
 }
