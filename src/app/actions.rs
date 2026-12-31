@@ -434,6 +434,7 @@ impl App {
             C::ShowChanges => self.show_panel(Panel::Changes),
             C::ShowOutline => self.show_panel(Panel::Outline),
             C::ShowProblems => self.show_panel(Panel::Problems),
+            C::PythonEnv => self.python_menu(),
             C::Terminal => {
                 if self.term_open && (self.focus == Focus::Terminal || self.terms.is_empty()) {
                     self.term_open = false;
@@ -1428,7 +1429,7 @@ impl App {
             .filter(|_| self.empty)
             .and_then(|p| p.parent().map(Path::to_path_buf))
             .unwrap_or_else(|| self.root.clone());
-        match Terminal::spawn(id, &shell, &[], &dir, size, self.tx.clone()) {
+        match Terminal::spawn(id, &shell, &[], &dir, &self.python_vars(), size, self.tx.clone()) {
             Ok(mut t) => {
                 t.set_colors(self.theme.fg, self.theme.deep);
                 if let Some(c) = cmd {
@@ -2080,7 +2081,7 @@ impl App {
     // ---- dil sunucusu ----
 
     /// Dosyanın sunucusu: (anahtar, dil, komut, proje kökü).
-    fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
+    pub fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
         let (lang, cmd) = lsp::server_for(&crate::document::ext_of(p), &self.cfg.servers)?;
         /// Proje kökünü tanıtan dosyalar.
         const MARK: &[&str] = &[
@@ -2131,7 +2132,9 @@ impl App {
                 return;
             }
             let cid = self.id();
-            match lsp::Client::start(cid, &cmd, &dir, self.tx.clone()) {
+            // Buraya yalnızca güvenilen klasörde gelinir.
+            let py = self.python_path().filter(|_| lang == "python");
+            match lsp::Client::start(cid, &cmd, &dir, py.as_deref(), self.tx.clone()) {
                 Ok(c) => {
                     self.lsp.insert(key.clone(), c);
                 }
@@ -2685,6 +2688,10 @@ impl App {
             Act::HexReload => self.hex_reload(),
             Act::HexClose(save) => self.hex_close(save),
             Act::RunChoice(i) => self.run_choice(i),
+            Act::PythonSet(p) => self.python_set(p),
+            Act::PythonNew => self.python_new(),
+            Act::PythonName(p) => self.python_ask_name(p),
+            Act::PythonAsk => self.python_ask_path(),
             Act::RunCustom(c) => self.run_custom(c),
             Act::RunProgram(i) => self.run_ask_program(i),
             Act::RunGo(save) => self.run_go(save),
@@ -3004,6 +3011,11 @@ impl App {
                 self.open(&p, None);
             }
             Ask::PackName => self.new_pack(t),
+            Ask::PythonEnv(base) => self.python_create(base, t),
+            Ask::PythonPath => {
+                let p = full(self, &self.root.clone());
+                self.python_set(Some(p));
+            }
             Ask::HexFind => self.hex_search(t),
             Ask::HexGoto => self.hex_goto(t),
             Ask::Program(i) => {

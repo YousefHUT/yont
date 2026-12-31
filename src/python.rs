@@ -1,0 +1,319 @@
+//! Python sürümleri ve sanal ortamlar: bulma, sürüm okuma, oluşturma.
+//!
+//! Projedeki bir ortamın Python'u yalnızca kullanıcı isteyince çalışır; sürümü `pyvenv.cfg`'den okunur.
+
+use crate::run::Env;
+use crate::{f, s};
+use std::collections::HashSet;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+/// Bir Python yorumlayıcısı.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Python {
+    /// Çalıştırılabilir dosya.
+    pub path: PathBuf,
+    /// `3.12.4` gibi; okunamadıysa boş.
+    pub version: String,
+    /// Sanal ortamsa klasörünün adı.
+    pub env: Option<String>,
+}
+
+impl Python {
+    /// Durum satırında ve listede görünen ad.
+    pub fn label(&self) -> String {
+        let v = format!("Python {}", self.version);
+        match &self.env {
+            Some(e) => format!("{} ({e})", v.trim_end()),
+            None => v.trim_end().into(),
+        }
+    }
+}
+
+/// Ortam klasöründeki yorumlayıcının yolu.
+pub fn exe(env: &Path) -> PathBuf {
+    env.join(if cfg!(windows) { "Scripts/python.exe" } else { "bin/python" })
+}
+
+/// Yorumlayıcının ait olduğu sanal ortam.
+pub fn env_of(exe: &Path) -> Option<PathBuf> {
+    let up = exe.parent()?;
+    // Conda, Windows'ta programı ortamın köküne koyar.
+    [up.parent(), Some(up)]
+        .into_iter()
+        .flatten()
+        .find(|d| d.join("pyvenv.cfg").is_file() || d.join("conda-meta").is_dir())
+        .map(Path::to_path_buf)
+}
+
+/// `pyvenv.cfg`'de yazan sürüm. Araçlar `version` ya da `version_info` kullanır.
+fn cfg_version(env: &Path) -> Option<String> {
+    let t = std::fs::read_to_string(env.join("pyvenv.cfg")).ok()?;
+    let v = t.lines().filter_map(|l| l.split_once('=')).find_map(|(k, v)| {
+        matches!(k.trim(), "version" | "version_info").then(|| v.trim().to_string())
+    })?;
+    // virtualenv `3.12.4.final.0` yazar.
+    let n: Vec<&str> =
+        v.split('.').take_while(|p| p.starts_with(|c: char| c.is_ascii_digit())).take(3).collect();
+    Some(n.join("."))
+}
+
+/// Ortamdaki yorumlayıcıyı çalıştırmadan tanır.
+fn known(exe: &Path) -> Option<Python> {
+    let env = env_of(exe)?;
+    // Conda ortamında bu dosya yoktur; sürümü sorularak öğrenilir.
+    if !env.join("pyvenv.cfg").is_file() {
+        return None;
+    }
+    let name = env.file_name()?.to_string_lossy().into_owned();
+    let version = cfg_version(&env).unwrap_or_default();
+    Some(Python { path: exe.into(), version, env: Some(name) })
+}
+
+/// Yorumlayıcıyı tanır; sanal ortam değilse sürümünü çalıştırarak sorar.
+pub fn inspect(exe: &Path) -> Option<Python> {
+    if let Some(p) = known(exe) {
+        return Some(p);
+    }
+    let o = Command::new(exe).arg("--version").stdin(Stdio::null()).output().ok()?;
+    // Python 2 sürümünü hata çıktısına yazar.
+    let t = [o.stdout, o.stderr].concat();
+    let t = String::from_utf8_lossy(&t);
+    let version = t.trim().strip_prefix("Python ")?.lines().next()?.trim().to_string();
+    let env = env_of(exe).and_then(|e| Some(e.file_name()?.to_string_lossy().into_owned()));
+    Some(Python { path: exe.into(), version, env })
+}
+
+/// Klasörün içindeki sanal ortamlar; `.venv` ve `venv` başta.
+pub fn envs(dir: &Path) -> Vec<Python> {
+    let mut v: Vec<Python> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("pyvenv.cfg").is_file())
+        .map(|e| exe(&e.path()))
+        .filter(|p| p.is_file())
+        .filter_map(|p| known(&p))
+        .collect();
+    v.sort_by_key(|p| match p.env.as_deref() {
+        Some(".venv") => (0, String::new()),
+        Some("venv") => (1, String::new()),
+        n => (2, n.unwrap_or("").to_string()),
+    });
+    v
+}
+
+/// Dosyadan köke doğru ilk sanal ortam.
+pub fn nearest(from: &Path, root: &Path) -> Option<Python> {
+    from.ancestors().take_while(|d| d.starts_with(root)).find_map(|d| envs(d).into_iter().next())
+}
+
+/// Bilgisayarda yorumlayıcı olabilecek dosyalar.
+fn candidates(env: &Env, home: &Path) -> Vec<PathBuf> {
+    let named = |n: &str| {
+        let n = n.strip_suffix(".exe").unwrap_or(n);
+        n.strip_prefix("python").is_some_and(|r| r.chars().all(|c| c.is_ascii_digit() || c == '.'))
+    };
+    let list = |d: &Path| -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> =
+            std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect();
+        v.sort();
+        v
+    };
+    let mut out: Vec<PathBuf> = env
+        .path
+        .iter()
+        .filter_map(|d| {
+            // Windows'taki mağaza kısayolu Python değildir, mağazayı açar.
+            (!d.ends_with("WindowsApps")).then(|| list(d))
+        })
+        .flatten()
+        .filter(|p| named(&p.file_name().unwrap_or_default().to_string_lossy().to_lowercase()))
+        .collect();
+    // Her klasörün altındaki `*/bin/python`: uv, pyenv, conda ve ortam yöneticileri.
+    let app = std::env::var_os("APPDATA").map(PathBuf::from).filter(|_| cfg!(windows));
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).filter(|_| cfg!(windows));
+    let mut groups = vec![
+        home.join(".local/share/uv/python"),
+        home.join(".pyenv/versions"),
+        home.join(".virtualenvs"),
+        home.join(".cache/pypoetry/virtualenvs"),
+    ];
+    groups.extend(app.map(|a| a.join("uv/python")));
+    groups.extend(local.map(|a| a.join("Programs/Python")));
+    if cfg!(target_os = "macos") {
+        groups.push("/Library/Frameworks/Python.framework/Versions".into());
+        out.extend(
+            list(Path::new("/opt/homebrew/bin"))
+                .into_iter()
+                .filter(|p| named(&p.file_name().unwrap_or_default().to_string_lossy())),
+        );
+    }
+    for c in ["miniconda3", "anaconda3", "miniforge3", "mambaforge"].map(|c| home.join(c)) {
+        groups.push(c.join("envs"));
+        out.extend([c.join("bin/python"), c.join("python.exe")]);
+    }
+    for d in groups.iter().flat_map(|g| list(g)) {
+        out.extend(
+            ["bin/python3", "bin/python", "Scripts/python.exe", "python.exe"].map(|p| d.join(p)),
+        );
+    }
+    out
+}
+
+/// Bilgisayardaki yorumlayıcılar, yeni sürüm başta. Aynı programın ikinci adı atlanır.
+pub fn installed(env: &Env, home: &Path) -> Vec<Python> {
+    let mut seen = HashSet::new();
+    let mut v: Vec<Python> = candidates(env, home)
+        .into_iter()
+        .filter(|p| p.is_file())
+        // Araçlar kurulu değilken Apple'ın yer tutucusu kurulum penceresi açar.
+        .filter(|p| {
+            !cfg!(target_os = "macos")
+                || p.parent() != Some(Path::new("/usr/bin"))
+                || Path::new("/Library/Developer/CommandLineTools").is_dir()
+                || Path::new("/Applications/Xcode.app").is_dir()
+        })
+        .filter(|p| {
+            // Ortamın Python'u sistemdekine bağdır; ayrı sayılmalı.
+            let real = p.canonicalize().unwrap_or_else(|_| p.clone());
+            seen.insert(env_of(p).unwrap_or(real))
+        })
+        .filter_map(|p| inspect(&p))
+        .collect();
+    let num =
+        |p: &Python| -> Vec<u32> { p.version.split('.').map(|n| n.parse().unwrap_or(0)).collect() };
+    v.sort_by_key(|p| (p.env.is_some(), std::cmp::Reverse(num(p))));
+    v
+}
+
+/// `dir` içinde sanal ortam oluşturur ve yorumlayıcısını döndürür.
+pub fn create(base: &Path, dir: &Path, name: &str) -> Result<PathBuf, String> {
+    let plain = Path::new(name).components().count() == 1
+        && !name.contains(['/', '\\'])
+        && !matches!(name, "." | "..");
+    let to = dir.join(name);
+    if !plain {
+        return Err(
+            s!("Ad tek bir klasör adı olmalı", "The name must be a single folder name").into()
+        );
+    }
+    if to.exists() {
+        return Err(f!("{name} zaten var", "{name} already exists"; name));
+    }
+    let o = Command::new(base)
+        .args(["-m", "venv", name])
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| crate::document::io_text(&e))?;
+    if !o.status.success() {
+        let t = String::from_utf8_lossy(&[o.stderr, o.stdout].concat()).trim().to_string();
+        // Yarım kalan klasör yont'un oluşturduğudur; bir sonraki denemeyi engellemesin.
+        let _ = std::fs::remove_dir_all(&to);
+        return Err(t.lines().take(3).collect::<Vec<_>>().join(" "));
+    }
+    // Eski sürümler bu dosyayı yazmaz; ortam Git'e girmesin.
+    let ignore = to.join(".gitignore");
+    if !ignore.exists() {
+        let _ = std::fs::write(ignore, "*\n");
+    }
+    Ok(exe(&to))
+}
+
+/// Terminalin ve dil sunucusunun bu Python'u bulması için ortam değişkenleri.
+pub fn vars(exe: &Path, path: Option<OsString>) -> Vec<(String, OsString)> {
+    let mut v = Vec::new();
+    if let Some(e) = env_of(exe) {
+        let conda = e.join("conda-meta").is_dir();
+        v.push((if conda { "CONDA_PREFIX" } else { "VIRTUAL_ENV" }.to_string(), e.into()));
+    }
+    let Some(bin) = exe.parent() else { return v };
+    let rest: Vec<PathBuf> = path.map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    // Sistem klasörünü öne almak diğer programların sırasını bozar.
+    if v.is_empty() && rest.iter().any(|p| p == bin) {
+        return v;
+    }
+    let all = std::iter::once(bin.to_path_buf()).chain(rest.into_iter().filter(|p| p != bin));
+    if let Ok(p) = std::env::join_paths(all) {
+        v.push(("PATH".into(), p));
+    }
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sahte bir sanal ortam kurar; Python'u çalıştırılırsa iz bırakır.
+    fn fake(dir: &Path, name: &str, cfg: &str) -> PathBuf {
+        let p = exe(&dir.join(name));
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, format!("#!/bin/sh\ntouch '{}'\n", dir.join("CALISTI").display()))
+            .unwrap();
+        #[cfg(unix)]
+        std::fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        std::fs::write(dir.join(name).join("pyvenv.cfg"), cfg).unwrap();
+        p
+    }
+
+    /// Projedeki ortamlar çalıştırılmadan bulunur, `.venv` başa gelir.
+    #[test]
+    fn finds_project_envs_without_running() {
+        let d = tempfile::tempdir().unwrap();
+        fake(d.path(), "eski", "home = /usr/bin\nversion = 3.9.1\n");
+        let p = fake(d.path(), ".venv", "version_info = 3.12.4.final.0\n");
+        let v = envs(d.path());
+        assert_eq!(
+            v.iter().map(Python::label).collect::<Vec<_>>(),
+            ["Python 3.12.4 (.venv)", "Python 3.9.1 (eski)"]
+        );
+        assert_eq!(inspect(&p).unwrap(), v[0]);
+        std::fs::create_dir_all(d.path().join("a/b")).unwrap();
+        assert_eq!(nearest(&d.path().join("a/b"), d.path()), Some(v[0].clone()));
+        assert_eq!(nearest(&d.path().join("a/b"), &d.path().join("a")), None);
+        // Sürümü yazmayan ortam da çalıştırılmaz.
+        let q = fake(d.path(), "surumsuz", "home = /usr/bin\n");
+        assert_eq!(inspect(&q).unwrap().label(), "Python (surumsuz)");
+        assert!(!d.path().join("CALISTI").exists());
+    }
+
+    /// Ortam değişkenleri ortamı öne alır; sistem Python'u sırayı bozmaz.
+    #[test]
+    fn environment_variables() {
+        let d = tempfile::tempdir().unwrap();
+        let p = fake(d.path(), ".venv", "version = 3.12.4\n");
+        let old = std::env::join_paths(["/usr/bin", "/bin"]).unwrap();
+        let v = vars(&p, Some(old.clone()));
+        assert_eq!(v[0], ("VIRTUAL_ENV".into(), d.path().join(".venv").into()));
+        let dirs: Vec<PathBuf> = std::env::split_paths(&v[1].1).collect();
+        assert_eq!(dirs, [p.parent().unwrap(), Path::new("/usr/bin"), Path::new("/bin")]);
+        assert!(vars(Path::new("/usr/bin/python3"), Some(old)).is_empty());
+    }
+
+    /// Kurulu Python bulunur ve onunla gerçek bir ortam oluşturulur.
+    #[test]
+    fn creates_real_env() {
+        let list = installed(&Env::system(), &crate::config::home());
+        // Python kurulu olmayan bilgisayarda sınanacak bir şey yoktur.
+        let Some(base) = list.iter().find(|p| p.env.is_none() && p.version.starts_with("3."))
+        else {
+            return;
+        };
+        let d = tempfile::tempdir().unwrap();
+        assert!(create(&base.path, d.path(), "a/b").is_err());
+        let p = match create(&base.path, d.path(), ".venv") {
+            Ok(p) => p,
+            // Debian ve Ubuntu'da `venv` ayrı pakettir.
+            Err(e) => return assert!(e.contains("venv"), "{e}"),
+        };
+        let v = envs(d.path());
+        assert_eq!(
+            (v.len(), v[0].path.clone(), v[0].version.clone()),
+            (1, p, base.version.clone())
+        );
+        assert!(d.path().join(".venv/.gitignore").is_file());
+        assert!(create(&base.path, d.path(), ".venv").is_err());
+    }
+}

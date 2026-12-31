@@ -8,6 +8,7 @@ pub mod layout;
 pub mod menus;
 pub mod overlay;
 pub mod panels;
+mod python;
 pub mod run;
 pub mod shell;
 #[cfg(test)]
@@ -143,6 +144,14 @@ pub enum Act {
     HexReload,
     /// Kapatmadan önce kaydet mi.
     HexClose(bool),
+    /// Python'u seçer; `None` seçimi kaldırır.
+    PythonSet(Option<PathBuf>),
+    /// Yeni sanal ortamın sürümünü sorar.
+    PythonNew,
+    /// Verilen sürümle kurulacak ortamın adını sorar.
+    PythonName(PathBuf),
+    /// Python'un yolunu sorar.
+    PythonAsk,
     /// Listedeki seçeneği çalıştırır.
     RunChoice(usize),
     /// Elle yazılmış komutu çalıştırır.
@@ -707,6 +716,10 @@ pub struct App {
     next_id: u64,
     /// Kullanıcının dil paketleri.
     pub packs: Arc<Vec<crate::packs::Pack>>,
+    /// Durum satırında gösterilen Python.
+    python: Option<python::Seen>,
+    /// Son bulunan Python sürümleri.
+    pub pythons: Vec<crate::python::Python>,
     /// Çalıştır'ın başlattığı süreç.
     pub running: Option<run::Running>,
     /// Açık çalıştırma listesinin projesi.
@@ -791,6 +804,8 @@ impl App {
             drawer: true,
             panel: Panel::Files,
             space_sel: None,
+            python: None,
+            pythons: Vec::new(),
             lists: HashMap::new(),
             files: Arc::default(),
             git: None,

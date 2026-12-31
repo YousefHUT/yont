@@ -49,7 +49,12 @@ impl App {
             return self.run_stop();
         }
         let Some(t) = self.run_find() else { return };
-        if let Some(s) = self.state.runs.get(&t.key).cloned() {
+        if let Some(mut s) = self.state.runs.get(&t.key).cloned() {
+            // Python sonradan seçildiyse ya da eskisi silindiyse hatırlanan komut yenisini kullanır.
+            if s.tool == "python" {
+                let old = s.program.filter(|p| p.is_file());
+                s.program = self.python_chosen().or(old).or_else(|| self.python_path());
+            }
             return self.run_ask(s);
         }
         // HTML dosyası çalışmaz, tarayıcıda açılır.
@@ -73,7 +78,7 @@ impl App {
     fn run_find(&mut self) -> Option<Target> {
         let file = self.current_path();
         let root = (!self.empty).then(|| self.root.clone());
-        let env = run::Env::system();
+        let env = run::Env { python: self.python_path(), ..run::Env::system() };
         let t = run::find(file.as_deref(), root.as_deref(), &self.packs, &env);
         let Some(mut t) = t.or_else(|| {
             let dir = root.or_else(|| file.as_deref()?.parent().map(Path::to_path_buf))?;
@@ -270,16 +275,17 @@ impl App {
             (10, 80)
         };
         let _ = std::fs::create_dir_all(config::cache_dir());
+        let env = self.python_vars();
         let r = if cfg!(windows) {
             // cmd'nin tırnak kuralları iç içe komutta bozulur; betik dosyası bundan etkilenmez.
             let bat = config::cache_dir().join("run.bat");
             let text = format!("@echo off\r\nchcp 65001 >nul\r\n{}\r\n", cmd.replace('%', "%%"));
             std::fs::write(&bat, text).map_err(|e| e.to_string()).and_then(|()| {
                 let b = bat.to_string_lossy().into_owned();
-                Terminal::spawn(id, "cmd.exe", &["/C", &b], dir, size, self.tx.clone())
+                Terminal::spawn(id, "cmd.exe", &["/C", &b], dir, &env, size, self.tx.clone())
             })
         } else {
-            Terminal::spawn(id, &shell, &["-c", cmd], dir, size, self.tx.clone())
+            Terminal::spawn(id, &shell, &["-c", cmd], dir, &env, size, self.tx.clone())
         };
         match r {
             Ok(mut t) => {

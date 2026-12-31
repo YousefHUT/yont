@@ -341,6 +341,8 @@ pub struct State {
     pub full_menu: Option<bool>,
     /// Çalıştır düğmesinin proje başına hatırladığı komut.
     pub runs: BTreeMap<PathBuf, crate::app::run::Saved>,
+    /// Çalışma alanı başına seçilmiş Python.
+    pub pythons: BTreeMap<PathBuf, PathBuf>,
     /// Araçların elle girilmiş yolları.
     pub programs: BTreeMap<String, PathBuf>,
     /// Masaüstü kurulumunun yapıldığı sürüm; 0 ise hiç yapılmadı.

@@ -87,6 +87,10 @@ pub enum Ask {
     SessionName,
     /// Aracın yolu; seçenek sırasıyla.
     Program(usize),
+    /// Verilen Python ile kurulacak ortamın adı.
+    PythonEnv(PathBuf),
+    /// Python'un yolu.
+    PythonPath,
     /// Yeni dil paketinin adı.
     PackName,
     /// Hex'te aranacak metin ya da baytlar.

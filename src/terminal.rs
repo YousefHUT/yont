@@ -160,12 +160,14 @@ pub fn default_shell() -> String {
 }
 
 impl Terminal {
-    /// Programı yeni bir terminalde başlatır.
+    /// Programı yeni bir terminalde başlatır; `env` ek ortam değişkenleridir.
+    #[allow(clippy::too_many_arguments)]
     pub fn spawn(
         id: u64,
         program: &str,
         args: &[&str],
         cwd: &Path,
+        env: &[(String, std::ffi::OsString)],
         (rows, cols): (u16, u16),
         out: Tx,
     ) -> Result<Self, String> {
@@ -178,6 +180,7 @@ impl Terminal {
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
         cmd.env("TERM_PROGRAM", "yont");
+        env.iter().for_each(|(k, v)| cmd.env(k, v));
         let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
         drop(pair.slave);
         let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
@@ -519,7 +522,8 @@ mod tests {
         let (tx, rx) = crate::test_channel();
         let script = r#"printf 'merhaba ğ'; stty raw -echo; printf '\033[6n\033[c'; a=$(dd bs=1 count=16 2>/dev/null | tr '\033' E); stty sane; echo; echo "yanit:$a"; read x; echo "girdi:$x""#;
         let mut t =
-            Terminal::spawn(1, "/bin/sh", &["-c", script], Path::new("/"), (10, 60), tx).unwrap();
+            Terminal::spawn(1, "/bin/sh", &["-c", script], Path::new("/"), &[], (10, 60), tx)
+                .unwrap();
         assert!(until(&mut t, &rx, |t| t.screen().contents().contains("yanit:E[1;10RE[?62;22c")));
         t.paste("şey\n");
         assert!(until(&mut t, &rx, |t| t.screen().contents().contains("girdi:şey") && t.exited));

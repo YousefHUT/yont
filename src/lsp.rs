@@ -242,6 +242,8 @@ pub struct Client {
     queue: Vec<Value>,
     /// Sunucuda açık belgeler ve sürümleri.
     versions: HashMap<PathBuf, i64>,
+    /// Python sunucusuna bildirilen yorumlayıcı.
+    python: Option<PathBuf>,
     /// Sunucunun hata çıktısının sonu.
     errors: Arc<Mutex<String>>,
 }
@@ -273,11 +275,22 @@ fn read_msg(r: &mut impl BufRead) -> Option<Value> {
 }
 
 impl Client {
-    /// Sunucuyu başlatır ve tanışma isteğini gönderir.
-    pub fn start(id: u64, cmd: &[String], root: &Path, out: Tx) -> Result<Self, String> {
+    /// Sunucuyu başlatır ve tanışma isteğini gönderir. `python` projenin yorumlayıcısıdır.
+    pub fn start(
+        id: u64,
+        cmd: &[String],
+        root: &Path,
+        python: Option<&Path>,
+        out: Tx,
+    ) -> Result<Self, String> {
         let mut child = Command::new(&cmd[0])
             .args(&cmd[1..])
             .current_dir(root)
+            .envs(
+                python
+                    .map(|p| crate::python::vars(p, std::env::var_os("PATH")))
+                    .unwrap_or_default(),
+            )
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -324,6 +337,7 @@ impl Client {
             next: 1,
             asked: HashMap::new(),
             queue: Vec::new(),
+            python: python.map(Path::to_path_buf),
             versions: HashMap::new(),
             errors,
         };
@@ -488,10 +502,12 @@ impl Client {
                 // Sunucunun sorularına boş ama geçerli yanıt verilir.
                 let r = match method {
                     "workspace/configuration" => {
-                        Value::Array(vec![
-                            Value::Null;
-                            v["params"]["items"].as_array().map_or(0, Vec::len)
-                        ])
+                        let items = v["params"]["items"].as_array();
+                        let one = |i: &Value| match (&self.python, i["section"].as_str()) {
+                            (Some(p), Some("python")) => json!({"pythonPath": p}),
+                            _ => Value::Null,
+                        };
+                        Value::Array(items.into_iter().flatten().map(one).collect())
                     }
                     "workspace/applyEdit" => json!({"applied": false}),
                     _ => Value::Null,
@@ -758,8 +774,9 @@ mod tests {
         );
         std::fs::write(&s, body).unwrap();
         let (tx, rx) = crate::test_channel();
-        let mut c = Client::start(7, &["/bin/sh".into(), s.to_string_lossy().into()], t.path(), tx)
-            .unwrap();
+        let mut c =
+            Client::start(7, &["/bin/sh".into(), s.to_string_lossy().into()], t.path(), None, tx)
+                .unwrap();
         let mut ev = Vec::new();
         while let Ok(Msg::Lsp { msg: Some(v), .. }) = rx.recv_timeout(Duration::from_secs(5)) {
             ev.extend(c.handle(v));

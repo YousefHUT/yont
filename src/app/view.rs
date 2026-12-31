@@ -532,11 +532,16 @@ impl App {
             if !enc.is_empty() {
                 right.push((format!(" {} ", enc.trim()), base, None));
             }
-            right.push((
-                format!(" {} ", d.syntax.unwrap_or(s!("Düz metin", "Plain text"))),
-                base.fg(t.blue),
-                None,
-            ));
+            let py = matches!(d.d.ext().as_str(), "py" | "pyi" | "pyw");
+            let name = d.syntax.unwrap_or(s!("Düz metin", "Plain text"));
+            // Python dosyasında dilin yerine sürüm ve sanal ortam yazar.
+            let (name, act) = if py {
+                let v = self.python_seen().map_or_else(|| name.to_string(), |p| p.label());
+                (v, Some(Act::Cmd(Command::PythonEnv)))
+            } else {
+                (name.to_string(), None)
+            };
+            right.push((format!(" {name} "), base.fg(t.blue), act));
         }
         let hint = match self.focus {
             Focus::Terminal => {

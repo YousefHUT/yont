@@ -1,0 +1,278 @@
+//! Python sürümü seçimi ve sanal ortamların arayüzü.
+
+use super::overlay::{Ask, Item, Overlay, Picker};
+use super::{Act, App, Level};
+use crate::python::{self, Python};
+use crate::run::{Env, quote};
+use crate::{f, s};
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// Durum satırının bildiği Python; her çizimde diske bakılmaz.
+pub struct Seen {
+    /// Hangi klasör için arandığı.
+    dir: PathBuf,
+    /// Ne zaman arandığı.
+    at: Instant,
+    /// Bulunan yorumlayıcı.
+    pub python: Option<Python>,
+}
+
+impl App {
+    /// Python seçiminin hatırlandığı klasör.
+    fn python_root(&self) -> PathBuf {
+        let file = || self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
+        if self.empty { file().unwrap_or_else(|| self.root.clone()) } else { self.root.clone() }
+    }
+
+    /// Kullanıcının bu çalışma alanı için seçtiği yorumlayıcı.
+    pub fn python_chosen(&self) -> Option<PathBuf> {
+        self.state.pythons.get(&self.python_root()).filter(|p| p.is_file()).cloned()
+    }
+
+    /// Kullanılacak yorumlayıcı: seçilen, yoksa projedeki sanal ortam.
+    pub fn python_path(&self) -> Option<PathBuf> {
+        self.python_chosen().or_else(|| {
+            let root = self.python_root();
+            let from = self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
+            let from = from.filter(|d| d.starts_with(&root)).unwrap_or_else(|| root.clone());
+            python::nearest(&from, &root).map(|p| p.path)
+        })
+    }
+
+    /// Terminallere verilecek ortam değişkenleri.
+    ///
+    /// Kendiliğinden bulunan ortam yalnızca güvenilen klasörde öne alınır: yabancı bir projenin
+    /// `.venv/bin` klasörü, terminale yazılan sıradan komutların yerine geçebilir.
+    pub fn python_vars(&self) -> Vec<(String, OsString)> {
+        let trusted = self.state.trusted.get(&self.root) == Some(&true);
+        let p = self.python_chosen().or_else(|| self.python_path().filter(|_| trusted));
+        p.map(|p| python::vars(&p, std::env::var_os("PATH"))).unwrap_or_default()
+    }
+
+    /// Durum satırında gösterilecek yorumlayıcı; bilinmiyorsa arka planda sorulur.
+    pub fn python_seen(&mut self) -> Option<Python> {
+        let dir = self.current_path()?.parent()?.to_path_buf();
+        let old = self.python.as_ref().filter(|s| s.dir == dir);
+        if let Some(s) = old.filter(|s| s.at.elapsed() < Duration::from_secs(5)) {
+            return s.python.clone();
+        }
+        let shown = old.and_then(|s| s.python.clone());
+        self.python = Some(Seen { dir: dir.clone(), at: Instant::now(), python: shown.clone() });
+        let path = self.python_path();
+        let done = move |a: &mut App, p: Option<Python>| {
+            if let Some(s) = a.python.as_mut().filter(|s| s.dir == dir) {
+                s.python = p;
+            }
+        };
+        self.job(
+            move || {
+                let env = Env::system();
+                let p = path.or_else(|| env.which("python3")).or_else(|| env.which("python"))?;
+                python::inspect(&p)
+            },
+            done,
+        );
+        shown
+    }
+
+    /// Kurulu sürümleri arka planda bulup listeyi açar.
+    pub fn python_menu(&mut self) {
+        let (root, own) = (self.python_root(), self.python_path());
+        let dir = self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
+        self.say(Level::Info, s!("Python sürümleri aranıyor…", "Looking for Python versions…"));
+        self.job(
+            move || {
+                let mut v = Vec::new();
+                let from = dir.filter(|d| d.starts_with(&root)).unwrap_or_else(|| root.clone());
+                for d in from.ancestors().take_while(|d| d.starts_with(&root)) {
+                    v.extend(python::envs(d));
+                }
+                let all = python::installed(&Env::system(), &crate::config::home());
+                for p in all.into_iter().chain(own.as_deref().and_then(python::inspect)) {
+                    if !v.iter().any(|x: &Python| x.path == p.path) {
+                        v.push(p);
+                    }
+                }
+                v
+            },
+            |a, v| {
+                a.toast = None;
+                a.pythons = v;
+                // Kullanıcı bu sırada başka bir kutu açtıysa üstüne gelinmez.
+                if a.overlay.is_none() {
+                    a.python_list();
+                }
+            },
+        );
+    }
+
+    /// Bulunan sürümlerin listesi.
+    fn python_list(&mut self) {
+        let cur = self.python_path();
+        let mut items: Vec<Item> = self
+            .pythons
+            .iter()
+            .map(|p| {
+                let mark = if Some(&p.path) == cur.as_ref() { "✓" } else { " " };
+                Item::new(
+                    format!("{mark} {}", p.label()),
+                    super::menus::short(&p.path),
+                    Act::PythonSet(Some(p.path.clone())),
+                )
+            })
+            .collect();
+        if self.pythons.iter().any(|p| p.env.is_none()) {
+            items.push(Item::new(
+                s!("+ Sanal ortam oluştur…", "+ Create a virtual environment…"),
+                "",
+                Act::PythonNew,
+            ));
+        }
+        items.push(Item::new(
+            f!("Program yolunu gir: {}…", "Set the program path: {}…", "python"),
+            "",
+            Act::PythonAsk,
+        ));
+        if self.python_chosen().is_some() {
+            items.push(Item::new(
+                s!("Seçimi kaldır (kendiliğinden bul)", "Clear the choice (find automatically)"),
+                "",
+                Act::PythonSet(None),
+            ));
+        }
+        self.overlay = Some(Overlay::Pick(Picker::list("Python", items)));
+    }
+
+    /// Yeni ortamın hangi sürümle kurulacağını sorar.
+    pub fn python_new(&mut self) {
+        let v: Vec<&Python> = self.pythons.iter().filter(|p| p.env.is_none()).collect();
+        if let [p] = v.as_slice() {
+            let p = p.path.clone();
+            return self.python_ask_name(p);
+        }
+        let items = v
+            .into_iter()
+            .map(|p| {
+                Item::new(p.label(), super::menus::short(&p.path), Act::PythonName(p.path.clone()))
+            })
+            .collect();
+        let title = s!("Sanal ortamın sürümü", "Version for the environment");
+        self.overlay = Some(Overlay::Pick(Picker::list(title, items)));
+    }
+
+    /// Yeni ortamın adını sorar.
+    pub fn python_ask_name(&mut self, base: PathBuf) {
+        let root = self.python_root();
+        let name = [".venv", ".venv2", ".venv3"].into_iter().find(|n| !root.join(n).exists());
+        self.prompt(
+            s!("Sanal ortamın adı", "Name of the environment"),
+            name.unwrap_or(""),
+            Ask::PythonEnv(base),
+            &f!("{} içinde oluşturulur.", "Created in {}.", super::menus::short(&root)),
+        );
+    }
+
+    /// Yorumlayıcının yolunu sorar.
+    pub fn python_ask_path(&mut self) {
+        let old = self.python_path().map(|p| p.display().to_string()).unwrap_or_default();
+        self.prompt(
+            &f!("{} programının yolu", "Path to {}", "python"),
+            &old,
+            Ask::PythonPath,
+            s!(
+                "Çalıştırılacak dosyanın tam yolu. Bu proje için hatırlanır.",
+                "Full path of the executable. Remembered for this project."
+            ),
+        );
+    }
+
+    /// Ortamı arka planda oluşturur ve seçer.
+    pub fn python_create(&mut self, base: PathBuf, name: &str) {
+        let (root, name) = (self.python_root(), name.to_string());
+        self.say(Level::Info, f!("{name} oluşturuluyor…", "Creating {name}…"; name));
+        let dir = root.clone();
+        self.job(
+            move || python::create(&base, &dir, &name),
+            move |a, r| match r {
+                Ok(p) => {
+                    a.python_set(Some(p.clone()));
+                    a.python_offer_packages(&root, &p);
+                }
+                Err(e) => a.say(
+                    Level::Bad,
+                    f!("Ortam oluşturulamadı: {e}", "Could not create the environment: {e}"; e),
+                ),
+            },
+        );
+    }
+
+    /// `requirements.txt` varsa yeni ortama kurmayı önerir.
+    fn python_offer_packages(&mut self, root: &Path, exe: &Path) {
+        let list = root.join("requirements.txt");
+        if !list.is_file() || self.overlay.is_some() {
+            return;
+        }
+        // PowerShell tırnaklı yolu ancak `&` ile çalıştırır.
+        let call = if cfg!(windows) { "& " } else { "" };
+        let cmd = format!(
+            "{call}{} -m pip install -r {}",
+            quote(&exe.to_string_lossy()),
+            quote(&list.to_string_lossy())
+        );
+        self.confirm(
+            s!(
+                "requirements.txt içindeki paketler yeni ortama kurulsun mu?",
+                "Install the packages in requirements.txt into the new environment?"
+            ),
+            vec![(s!("Kur", "Install"), Act::RunInTerminal(cmd)), (s!("Hayır", "No"), Act::None)],
+        );
+    }
+
+    /// Yorumlayıcıyı seçer; dil sunucusu ve sonraki terminaller onu kullanır.
+    pub fn python_set(&mut self, path: Option<PathBuf>) {
+        if let Some(p) = path.as_ref().filter(|p| !p.is_file()) {
+            let p = super::menus::short(p);
+            return self.say(Level::Bad, f!("Dosya bulunamadı: {}", "File not found: {}", p));
+        }
+        let root = self.python_root();
+        self.state.update(|s| match path {
+            Some(p) => {
+                s.pythons.insert(root, p);
+            }
+            None => {
+                s.pythons.remove(&root);
+            }
+        });
+        self.python = None;
+        self.python_restart_server();
+        self.say(
+            Level::Good,
+            s!(
+                "Python seçildi. Açık terminaller eskisini kullanır, yenileri bunu.",
+                "Python selected. Open terminals keep the old one, new ones use this."
+            ),
+        );
+    }
+
+    /// Python dil sunucusunu yeni yorumlayıcıyla yeniden başlatır.
+    fn python_restart_server(&mut self) {
+        let docs: Vec<(u64, PathBuf)> = self
+            .docs
+            .iter()
+            .filter(|d| matches!(d.d.ext().as_str(), "py" | "pyi"))
+            .filter_map(|d| Some((d.d.id, d.d.path.clone()?)))
+            .collect();
+        for (_, p) in &docs {
+            if let Some((key, ..)) = self.lsp_key(p) {
+                self.lsp.remove(&key);
+                self.lsp_fails.remove(&key);
+            }
+            self.problems.remove(p);
+        }
+        for (id, _) in docs {
+            self.lsp_open(id);
+        }
+    }
+}

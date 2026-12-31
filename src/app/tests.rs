@@ -1687,3 +1687,55 @@ fn sidebar_by_keyboard() {
     t.keys("esc esc");
     assert_eq!(t.a.focus, Focus::Editor);
 }
+
+/// Python sürümü durum satırında görünür, ortam oluşturulur, seçilir ve çalıştırmada kullanılır.
+#[test]
+fn python_environments() {
+    let have = crate::python::installed(&crate::run::Env::system(), &crate::config::home());
+    if !have.iter().any(|p| p.env.is_none() && p.version.starts_with("3.")) {
+        return;
+    }
+    let files = [
+        ("a.py", "import sys\nprint('ortam', sys.prefix != sys.base_prefix)\n"),
+        ("requirements.txt", ""),
+    ];
+    let mut t = T::new(&files, 140, 30);
+    t.a.open(&t.path("a.py"), None);
+    t.draw();
+    t.until("sürüm", |t| {
+        t.draw();
+        last_line(t).contains("Python 3.")
+    });
+    t.a.run(Command::PythonEnv);
+    t.until("liste", |t| t.a.overlay.is_some());
+    t.draw();
+    t.text("Sanal ortam ol").keys("enter");
+    // Birden çok sürüm kuruluysa önce hangisi olduğu sorulur.
+    if matches!(t.a.overlay, Some(Overlay::Pick(_))) {
+        t.keys("enter");
+    }
+    assert!(t.screen().contains(".venv"), "{}", t.screen());
+    t.keys("enter");
+    t.until("oluştu", |t| t.a.python_chosen().is_some() || t.toast().contains("oluşturulamadı"));
+    if t.a.python_chosen().is_none() {
+        // Debian ve Ubuntu'da `venv` ayrı pakettir.
+        return assert!(t.toast().contains("venv"), "{}", t.toast());
+    }
+    t.draw();
+    assert!(t.screen().contains("requirements.txt içindeki"), "{}", t.screen());
+    t.keys("esc");
+    t.until("etiket", |t| {
+        t.draw();
+        last_line(t).contains("(.venv)")
+    });
+    let vars = t.a.python_vars();
+    assert!(vars.iter().any(|v| v.0 == "VIRTUAL_ENV") && vars.iter().any(|v| v.0 == "PATH"));
+    t.keys("f5 enter");
+    t.until("çalıştı", |t| {
+        let s = t.a.terms.first().map(|x| x.screen().contents()).unwrap_or_default();
+        s.contains("ortam True")
+    });
+    // Seçim kaldırılınca bulunan ortam, güvenilmeyen klasörde terminale karışmaz.
+    t.a.act(Act::PythonSet(None));
+    assert!(t.a.python_path().is_some() && t.a.python_vars().is_empty());
+}

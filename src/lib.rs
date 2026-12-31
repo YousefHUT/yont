@@ -15,6 +15,7 @@ pub mod outline;
 pub mod packs;
 pub mod preview;
 pub mod project;
+pub mod python;
 pub mod run;
 pub mod sessions;
 pub mod setup;

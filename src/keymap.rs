@@ -124,6 +124,7 @@ commands! {
     ShowProblems, "sorunlar", "Panel: Sorunlar", "Panel: Problems", ["alt+7"];
     Run, "calistir", "Çalıştır: Projeyi çalıştır / durdur", "Run: Start / stop the project", ["f5"];
     RunPick, "calistir-sec", "Çalıştır: Komut seç…", "Run: Choose a command…", ["shift+f5"];
+    PythonEnv, "", "Python: Sürüm ve sanal ortam…", "Python: Version and environment…", [];
     AddLanguage, "dil-ekle", "Dosya: Dil veya araç ekle…", "File: Add a language or tool…", [];
     Terminal, "terminal", "Terminal: Aç / kapat", "Terminal: Show / hide", ["alt+t"];
     NewTerminal, "yeni-terminal", "Terminal: Yeni sekme", "Terminal: New tab", [];

@@ -38,6 +38,8 @@ pub struct Env {
     pub path: Vec<PathBuf>,
     /// Uygulama menüsü kayıtlarının bulunduğu klasörler.
     pub apps: Vec<PathBuf>,
+    /// Seçilmiş ya da projede bulunmuş Python.
+    pub python: Option<PathBuf>,
 }
 
 impl Env {
@@ -56,7 +58,7 @@ impl Env {
         } else {
             Vec::new()
         };
-        Self { path, apps }
+        Self { path, apps, python: None }
     }
 
     /// Programı `PATH`'te arar; yol verilmişse dosyanın varlığına bakar.
@@ -311,17 +313,15 @@ impl Find<'_> {
 
     /// Projenin sanal ortamındaki Python, yoksa sistemdeki.
     fn python(&mut self) -> (String, Option<PathBuf>) {
-        let venv = [".venv", "venv"].iter().find_map(|v| {
-            let p = self.dir.join(v).join(if cfg!(windows) {
-                "Scripts/python.exe"
-            } else {
-                "bin/python"
-            });
-            p.is_file().then_some(p)
-        });
+        let venv = crate::python::envs(&self.dir).into_iter().next().map(|p| p.path);
         (
             "python".into(),
-            venv.or_else(|| self.env.which("python3")).or_else(|| self.env.which("python")),
+            self.env
+                .python
+                .clone()
+                .or(venv)
+                .or_else(|| self.env.which("python3"))
+                .or_else(|| self.env.which("python")),
         )
     }
 
@@ -607,7 +607,7 @@ mod tests {
             )
             .unwrap();
         }
-        let env = Env { path: vec![bin], apps: vec![t.path().join("apps")] };
+        let env = Env { path: vec![bin], apps: vec![t.path().join("apps")], python: None };
         D(t, env)
     }
 
