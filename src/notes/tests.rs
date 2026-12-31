@@ -83,9 +83,14 @@ fn versions() {
     write("project.godot", "config/features=PackedStringArray(\"4.3\", \"Mobile\")\n");
     write("CMakeLists.txt", "set(CMAKE_CXX_STANDARD 20)\nset(CMAKE_C_STANDARD 11)\n");
     write("A.csproj", "<Project><TargetFrameworks>net8.0;net48</TargetFrameworks></Project>");
+    write("composer.json", "{\"require\": {\"php\": \"^8.2\"}}");
+    write("Gemfile", "source 'x'\nruby '~> 3.3.0'\n");
+    write("build.zig.zon", ".{ .minimum_zig_version = \"0.16.0\" }");
     let v = |l: &str| project_version(l, &t.path().join("a.x")).unwrap_or_default();
-    let all = ["rust", "go", "godot", "c++", "c", "c#"].map(v);
-    assert_eq!(all, ["1.75", "1.22.1", "4.3", "C++20", "C11", "12"]);
+    let all = ["rust", "go", "godot", "c++", "c", "c#", "php", "ruby", "zig"].map(v);
+    assert_eq!(all, ["1.75", "1.22.1", "4.3", "C++20", "C11", "12", "8.2", "3.3", "0.16"]);
+    write(".ruby-version", "ruby-3.4.1\n");
+    assert_eq!(v("ruby"), "3.4");
 }
 
 /// Dile ve içe aktarılan kütüphaneye göre seçilir; imleçteki sözcüğün satırı bulunur.
@@ -218,8 +223,14 @@ fn script_notes_parse() {
     use std::process::Command;
     let env = crate::run::Env::system();
     let list = |id: &str| {
-        let v: Vec<String> =
-            snippets(id).into_iter().filter(|s| s.0 != "TypeScript").map(|s| s.1).collect();
+        // Satırlara yayılan örnek tek parça denenir.
+        let (block, mut v): (Vec<_>, Vec<_>) = snippets(id)
+            .into_iter()
+            .filter(|s| s.0 != "TypeScript")
+            .partition(|s| s.0 == "Pattern matching" && id == "ruby");
+        let block: Vec<String> = block.into_iter().map(|s| s.1).collect();
+        v.push((String::new(), block.join("\n")));
+        let v: Vec<String> = v.into_iter().map(|s| s.1).filter(|s| !s.is_empty()).collect();
         serde_json::to_string(&v).unwrap()
     };
     let check = |tool: &str, args: &[&str], id: &str| {
@@ -238,11 +249,37 @@ fn script_notes_parse() {
     check("python3", &["-c", py], "numpy");
     let js = "for (const c of JSON.parse(process.argv[1])) { if (c === '===') continue; try { new Function(`return async function(a, b, v, s, f, x, e) { ${c} }`) } catch { console.log(c) } }";
     check("node", &["-e", js], "javascript");
+    // Çalıştırılmaz: yazım denetimi kodun önüne konan çıkışla yapılır.
+    let php = "foreach (json_decode($argv[1]) as $c) { if (str_starts_with($c, '__') || str_starts_with($c, 'declare')) continue; $ok = false; foreach ([$c, \"$c;\", \"class Z { $c }\"] as $w) { try { token_get_all('<?php '.$w, TOKEN_PARSE); $ok = true; break; } catch (ParseError) {} } if (!$ok) echo $c, PHP_EOL; }";
+    check("php", &["-r", php], "php");
+    let rb = "require 'json'; JSON.parse(ARGV[0]).each { |c| begin; RubyVM::InstructionSequence.compile(\"def zz\\n#{c.gsub(/^(class|def self|private|attr|include|P =)/) { \"end\\n#{$1}\" }}\\n#{'end' unless c =~ /^(class|def self|private|attr|include|P =)/}\"); rescue SyntaxError; puts c; end }";
+    check("ruby", &["-e", rb], "ruby");
     let Some(bash) = env.which("bash") else { return };
     for (_, c) in snippets("bash") {
         let c = c.replace("<<'S'", "<<'S'\nx\nS");
         let c = if c.starts_with("${ ") { continue } else { c };
         let o = Command::new(&bash).args(["-n", "-c", &c]).output().unwrap();
         assert!(o.status.success(), "{c}: {}", String::from_utf8_lossy(&o.stderr));
+    }
+}
+
+/// Zig notundaki kodlar derleyicinin yazım denetiminden geçer; eski sürümün satırları atlanır.
+#[cfg(target_os = "linux")]
+#[test]
+fn zig_notes_parse() {
+    use std::process::{Command, Stdio};
+    let Some(zig) = crate::run::Env::system().which("zig") else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let ok = |code: &str| {
+        let p = dir.path().join("a.zig");
+        std::fs::write(&p, code).unwrap();
+        let mut c = Command::new(&zig);
+        c.args(["fmt", "--stdin"]).stdin(std::fs::File::open(&p).unwrap());
+        c.stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap().success()
+    };
+    for (_, c) in snippets("zig").into_iter().filter(|c| !c.1.starts_with('{')) {
+        let inside = format!("fn z() void {{\n{c}\n}}\n");
+        let value = format!("fn z() void {{\n_ = {c};\n}}\n");
+        assert!(ok(&c) || ok(&inside) || ok(&value), "{c}");
     }
 }

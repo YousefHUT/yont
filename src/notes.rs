@@ -151,6 +151,9 @@ const OWN: &[(&str, &str)] = notes![
     "javascript",
     "csharp",
     "go",
+    "php",
+    "ruby",
+    "zig",
     "gdscript",
     "bash",
     "git",
@@ -379,6 +382,11 @@ pub fn project_version(lang: &str, file: &Path) -> Option<String> {
     match lang {
         "rust" => first(&find("Cargo.toml")?, r#"(?m)^\s*rust-version\s*=\s*"([\d.]+)""#),
         "go" => first(&find("go.mod")?, r"(?m)^go\s+([\d.]+)"),
+        "php" => first(&find("composer.json")?, r#""php"\s*:\s*"[^\d"]*(\d+(?:\.\d+)?)"#),
+        "ruby" => find(".ruby-version")
+            .and_then(|t| first(&t, r"^\s*(?:ruby-)?(\d+\.\d+)"))
+            .or_else(|| first(&find("Gemfile")?, r#"(?m)^\s*ruby\s*\(?\s*['"][^\d'"]*(\d+\.\d+)"#)),
+        "zig" => first(&find("build.zig.zon")?, r#"\.minimum_zig_version\s*=\s*"(\d+\.\d+)"#),
         "godot" => {
             first(&find("project.godot")?, r#"config/features=PackedStringArray\("(\d+\.\d+)"#)
         }
