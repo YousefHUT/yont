@@ -1048,3 +1048,46 @@ fn eski_oturum_bicimi() {
     t.draw();
     assert!(t.screen().contains("bir"), "{}", t.screen());
 }
+
+#[test]
+fn tek_dosya() {
+    let d = tempfile::tempdir().unwrap();
+    let r = real(&d);
+    std::fs::write(r.join("a.rs"), "fn a() {}\n").unwrap();
+    std::fs::write(r.join("b.txt"), "b\n").unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    s.sh.add(None, (120, 30)).open_alone(vec![(r.join("a.rs"), Some((0, 3)))]);
+    s.pump();
+    // Proje açılmaz, kenar paneli gizlidir, güven sorusu gelmez.
+    let scr = s.screen();
+    assert!(scr.contains("fn a()") && !scr.contains("Proje") && !scr.contains("b.txt"), "{scr}");
+    assert!(s.sh.app().empty && s.sh.app().overlay.is_none() && !s.sh.app().side());
+    // Dosya dışarıdan değişince yenilenir; komşu dosya listeye girmez.
+    std::fs::write(r.join("b.txt"), "yeni\n").unwrap();
+    std::fs::write(r.join("a.rs"), "fn yeni() {}\n").unwrap();
+    let end = Instant::now() + Duration::from_secs(8);
+    while s.sh.app().docs[0].d.buffer.text() != "fn yeni() {}\n" && Instant::now() < end {
+        s.pump();
+    }
+    assert_eq!(s.sh.app().docs[0].d.buffer.text(), "fn yeni() {}\n");
+    assert_eq!(s.sh.app().changes.len(), 1);
+    // Çöken pencerenin metni dosya yeniden açılınca ve projesi açılınca bulunur.
+    s.sh.app().docs[0].d.buffer.insert("kirli ");
+    let home = s.sh.app().root.clone();
+    s.sh.app().docs[0].d.write_recovery(&home).unwrap();
+    assert_eq!(Recovery::list(&r).len(), 1);
+    let (tx, _rx) = crate::test_channel();
+    let mut a = App::new(None, tx);
+    a.open_alone(vec![(r.join("b.txt"), None)]);
+    assert!(a.recoveries.is_empty());
+    a.open_alone(vec![(r.join("a.rs"), None)]);
+    assert!(a.recoveries.len() == 1 && a.overlay.is_some());
+    // Klasör eklenince açık dosya oraya taşınır.
+    s.act(Act::Cmd(Command::Save));
+    s.act(Act::AddSpace(r.clone()));
+    s.pump();
+    let a = s.sh.app();
+    assert!(!a.empty && a.current_path() == Some(r.join("a.rs")) && a.side());
+    assert_eq!(s.sh.apps.len(), 1);
+}

@@ -314,3 +314,28 @@ fn oturum_secenekleri() {
         y.wait("▸ iki");
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn terminalsiz_baslatma() {
+    // Dosya yöneticisi yont'u terminalsiz çalıştırınca seçili terminalde yeniden açılır.
+    let t = tempfile::tempdir().unwrap();
+    let (log, term) = (t.path().join("log"), t.path().join("terminal"));
+    std::fs::write(&term, format!("#!/bin/sh\nprintf '%s' \"$*\" > '{}'\nexit 7\n", log.display()))
+        .unwrap();
+    std::fs::set_permissions(&term, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let run = |guard: bool| {
+        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_yont"));
+        c.arg("bir dosya.txt").env("YONT_HOME", t.path()).env("TERMINAL", &term);
+        c.env("DISPLAY", ":99").stdin(std::process::Stdio::null());
+        if guard {
+            c.env("YONT_PENCERE", "1");
+        }
+        c.output().unwrap().status.code().unwrap()
+    };
+    assert_eq!(run(false), 7);
+    let args = std::fs::read_to_string(&log).unwrap();
+    assert!(args.starts_with("-e /") && args.trim().ends_with("yont bir dosya.txt"), "{args}");
+    std::fs::remove_file(&log).unwrap();
+    assert_eq!((run(true), log.exists()), (2, false));
+}

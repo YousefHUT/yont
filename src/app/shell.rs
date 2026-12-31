@@ -20,6 +20,8 @@ pub struct Shell {
     pub session: Option<String>,
     /// Oturumda olup şu an bulunamayan klasörler; kayıttan düşmezler.
     missing: Vec<(PathBuf, Session)>,
+    /// Klasörsüz penceredeki dosyalar; açılan ilk klasöre taşınır.
+    carry: Vec<(PathBuf, (usize, usize))>,
     /// Son yazılan düzenin özeti ve bekleyen kaydın zamanı.
     shape: u64,
     save_due: Option<Instant>,
@@ -35,6 +37,7 @@ impl Shell {
             next: 1,
             session: None,
             missing: Vec::new(),
+            carry: Vec::new(),
             shape: 0,
             save_due: None,
         }
@@ -74,7 +77,15 @@ impl Shell {
             self.switch(last);
         }
         if let Some(i) = blank {
-            self.apps.remove(i);
+            let old = self.apps.remove(i).1;
+            self.carry = old
+                .docs
+                .iter()
+                .filter_map(|d| {
+                    let b = &d.d.buffer;
+                    Some((d.d.path.clone()?, b.line_col(b.primary().head)))
+                })
+                .collect();
             self.active = self.apps.len() - 1;
         }
         self.sync();
@@ -295,6 +306,9 @@ impl Shell {
         let a = self.add(Some(root), size);
         if new {
             a.restore_session();
+        }
+        for (p, at) in std::mem::take(&mut self.carry) {
+            self.app().open(&p, Some(at));
         }
     }
 

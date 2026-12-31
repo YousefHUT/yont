@@ -39,7 +39,7 @@ fn help() -> String {
             format!("yont {folder}…"),
             s!("Klasörleri çalışma alanı olarak açar", "Open folders as workspaces"),
         ),
-        (format!("yont {file}"), s!("Dosyayı açar", "Open a file")),
+        (format!("yont {file}"), s!("Dosyayı tek başına açar", "Open just this file")),
         (
             "-c, --continue".into(),
             s!("Son pencereyi kaldığı yerden açar", "Reopen the last window where you left off"),
@@ -98,18 +98,6 @@ fn split_pos(s: &str) -> (PathBuf, Option<(usize, usize)>) {
     }
 }
 
-/// Dosyanın projesi: üstteki Git deposu, yoksa kendi klasörü.
-fn root_of(file: &Path) -> PathBuf {
-    let dir = file.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let dir = dir.canonicalize().map(strip_unc).unwrap_or_else(|_| dir.into());
-    let cwd =
-        std::env::current_dir().and_then(|c| c.canonicalize()).map(strip_unc).unwrap_or_default();
-    let git = dir.ancestors().find(|a| a.join(".git").exists()).map(Path::to_path_buf);
-    git.unwrap_or_else(
-        || if dir.starts_with(&cwd) && !yont::app::shallow(&cwd) { cwd } else { dir },
-    )
-}
-
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     yont::lang::set(&State::load().lang.unwrap_or_else(|| Config::load().0.dil));
@@ -155,6 +143,9 @@ fn main() -> std::process::ExitCode {
         }
     }
     if !stdout().is_terminal() {
+        if let Some(code) = yont::window::reopen(&args) {
+            return (code as u8).into();
+        }
         eprintln!(
             "{}",
             s!("yont bir terminal penceresinde çalışmalı", "yont must run in a terminal window")
@@ -177,14 +168,6 @@ fn run(c: Cli) -> std::io::Result<()> {
     for a in &c.paths {
         let (p, at) = split_pos(a);
         if p.is_dir() { roots.push(p) } else { files.push((p, at)) }
-    }
-    // Dosya tek başına verilince projesi açılır; oturum açılıyorsa onun içinde açılır.
-    if roots.is_empty()
-        && !c.last
-        && c.session.as_ref().is_none_or(|n| Sessions::load().find(n).is_none())
-        && let Some((f, _)) = files.first()
-    {
-        roots.push(root_of(f));
     }
     let roots = roots
         .into_iter()
@@ -220,7 +203,8 @@ fn run(c: Cli) -> std::io::Result<()> {
         stdout(),
         PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
     );
-    let title = c.session.clone().or(roots.first().map(|r| yont::app::shell::name(r)));
+    let front = roots.first().or(files.first().map(|f| &f.0));
+    let title = c.session.clone().or(front.map(|r| yont::app::shell::name(r)));
     let _ = execute!(stdout(), SetTitle(title.map_or("yont".into(), |t| format!("yont · {t}"))));
     let mut term = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(
         std::io::BufWriter::with_capacity(64 << 10, stdout()),
@@ -268,8 +252,13 @@ fn run(c: Cli) -> std::io::Result<()> {
     if shell.session.is_some() {
         shell.persist();
     }
-    for (p, at) in files {
-        shell.app().open(&p, at);
+    if shell.app().empty {
+        // Klasör verilmedi: dosya, yanında proje açılmadan tek başına düzenlenir.
+        shell.app().open_alone(files);
+    } else {
+        for (p, at) in files {
+            shell.app().open(&p, at);
+        }
     }
     std::thread::spawn(move || {
         while let Ok(e) = crossterm::event::read() {

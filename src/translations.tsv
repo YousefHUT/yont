@@ -208,7 +208,6 @@ No	Nein	No	Non	Não	Нет	否	いいえ
 On disk	Festplatte	La del disco	Sur disque	No disco	На диске	磁盘上的	ディスクの版
 Open a file from the project first	Öffne zuerst eine Datei aus dem Projekt	Primero abre un archivo del proyecto	Ouvrez d'abord un fichier du projet	Primeiro abra um arquivo do projeto	Сначала откройте файл проекта	请先打开项目中的文件	先にプロジェクトのファイルを開いてください
 Open a file from the project	Öffne eine Datei aus dem Projekt	Abre un archivo del proyecto	Ouvrez un fichier du projet	Abra um arquivo do projeto	Откройте файл проекта	请打开项目中的文件	プロジェクトのファイルを開いてください
-Open a file	Datei öffnen	Abre un archivo	Ouvrir un fichier	Abre um arquivo	Открыть файл	打开文件	ファイルを開く
 Open a menu	Menü öffnen	Abrir un menú	Ouvrir un menu	Abrir um menu	Открыть меню	打开菜单	メニューを開く
 Open a named session, or create it from the given folders	Benannte Sitzung öffnen oder aus den angegebenen Ordnern erstellen	Abre una sesión con nombre o la crea con las carpetas indicadas	Ouvre une session nommée ou la crée avec les dossiers donnés	Abre uma sessão nomeada ou a cria com as pastas informadas	Открыть именованный сеанс или создать его из указанных папок	打开指定名称的会话,或用给定文件夹创建	名前付きセッションを開く。なければ指定フォルダーで作成
 Open a workspace first	Öffne zuerst einen Arbeitsbereich	Abre primero un espacio de trabajo	Ouvrez d'abord un espace de travail	Abra primeiro um espaço de trabalho	Сначала откройте рабочую область	请先打开一个工作区	先にワークスペースを開いてください
@@ -218,6 +217,7 @@ Open folders as workspaces	Ordner als Arbeitsbereiche öffnen	Abre carpetas como
 Open folder	Ordner öffnen	Abrir carpeta	Ouvrir un dossier	Abrir pasta	Открыть папку	打开文件夹	フォルダーを開く
 Open in browser	Im Browser öffnen	Abrir en el navegador	Ouvrir dans le navigateur	Abrir no navegador	Открыть в браузере	在浏览器中打开	ブラウザーで開く
 Open in default program	Mit Standardprogramm öffnen	Abrir con el programa predeterminado	Ouvrir avec le programme par défaut	Abrir no programa padrão	Открыть в программе по умолчанию	用默认程序打开	既定のプログラムで開く
+Open just this file	Nur diese Datei öffnen	Abre solo este archivo	Ouvre uniquement ce fichier	Abre somente este arquivo	Открыть только этот файл	仅打开此文件	このファイルだけを開く
 Open session	Sitzung öffnen	Abrir sesión	Ouvrir une session	Abrir sessão	Открыть сеанс	打开会话	セッションを開く
 Open session…	Sitzung öffnen…	Abrir sesión…	Ouvrir une session…	Abrir sessão…	Открыть сеанс…	打开会话…	セッションを開く…
 Open settings file	Einstellungsdatei öffnen	Abrir archivo de ajustes	Ouvrir le fichier de réglages	Abrir configurações	Открыть файл настроек	打开设置文件	設定ファイルを開く

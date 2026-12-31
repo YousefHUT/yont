@@ -445,11 +445,7 @@ impl App {
         let mut a = Self {
             high: Highlighter::spawn(tx.clone(), theme.syntax),
             // Klasörsüz ekranda taranacak bir şey yoktur; kanalın alıcısı hemen düşer.
-            project: if empty {
-                std::sync::mpsc::channel().0
-            } else {
-                project::spawn(root.clone(), tx.clone())
-            },
+            project: project::spawn((!empty).then(|| root.clone()), tx.clone()),
             grapher: if empty {
                 std::sync::mpsc::channel().0
             } else {
@@ -558,6 +554,25 @@ impl App {
         }
         a.refresh_git();
         a
+    }
+
+    /// Klasörsüz pencere: verilen dosyaları açar, kenar panelini gizler. Dosya yoksa başlangıç ekranı kalır.
+    pub fn open_alone(&mut self, files: Vec<(PathBuf, Option<(usize, usize)>)>) {
+        for (p, at) in files {
+            self.open(&p, at);
+        }
+        let open: Vec<PathBuf> = self.docs.iter().filter_map(|d| d.d.path.clone()).collect();
+        if !open.is_empty() {
+            (self.sidebar, self.drawer) = (false, false);
+        }
+        let root = self.root.clone();
+        self.recoveries = Recovery::find(|r| match &r.path {
+            Some(p) if !open.is_empty() => open.contains(p),
+            _ => open.is_empty() && r.root == root,
+        });
+        if !self.recoveries.is_empty() {
+            self.ask_recovery();
+        }
     }
 
     pub fn id(&mut self) -> u64 {
@@ -762,7 +777,7 @@ impl App {
                         return None;
                     }
                 }
-                if !path.starts_with(&self.root)
+                if (self.empty || !path.starts_with(&self.root))
                     && let Some(d) = path.parent()
                 {
                     let _ = self.project.send(ProjectCmd::Watch(d.into()));
@@ -1130,7 +1145,9 @@ impl App {
             return;
         }
         for p in paths {
-            if self.own.contains_key(&p)
+            // Tek dosya açıkken çevredeki dosyalar izlenmez.
+            if self.empty
+                || self.own.contains_key(&p)
                 || p.file_name().is_some_and(|n| n.to_string_lossy().ends_with(".yont"))
             {
                 continue;

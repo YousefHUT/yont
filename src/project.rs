@@ -260,7 +260,8 @@ pub enum ProjectCmd {
 }
 
 /// Dizini çıkarır, değişiklikleri izler. Yok sayılan klasörler (`target`, `node_modules`) izlenmez.
-pub fn spawn(root: PathBuf, out: Tx) -> Sender<ProjectCmd> {
+/// `root` yoksa (tek dosya) hiçbir şey taranmaz, yalnızca `Watch` ile verilen klasörler izlenir.
+pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
     enum Ev {
         /// Çalışma alanı kapandı.
         Stop,
@@ -310,12 +311,13 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<ProjectCmd> {
                     watched.insert(p.into());
                 }
             }
+            let bare = root.is_none();
+            let root = root.unwrap_or_default();
             let git = root.join(".git");
             let mut rescan = true;
             let mut changed: BTreeSet<PathBuf> = BTreeSet::new();
             loop {
-                if rescan {
-                    rescan = false;
+                if std::mem::take(&mut rescan) && !bare {
                     let (files, dirs) = scan(&root);
                     if out.send(Msg::Files(Arc::new(files))).is_err() {
                         return;
@@ -434,7 +436,7 @@ mod tests {
         let t = project();
         let root = crate::app::strip_unc(t.path().canonicalize().unwrap());
         let (tx, rx) = crate::test_channel();
-        let _cmd = spawn(root.clone(), tx.clone());
+        let _cmd = spawn(Some(root.clone()), tx.clone());
         let Ok(Msg::Files(f)) = rx.recv_timeout(Duration::from_secs(5)) else { panic!() };
         assert_eq!(*f, [".gitignore", "a.md", "src/Işık kaynağı.rs", "src/main.rs"]);
         search(

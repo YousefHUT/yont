@@ -1335,7 +1335,13 @@ impl App {
         } else {
             (10, 80)
         };
-        match Terminal::spawn(id, &shell, &[], &self.root, size, self.tx.clone()) {
+        // Klasörsüz pencerede terminal, açık dosyanın yanında başlar.
+        let dir = self
+            .current_path()
+            .filter(|_| self.empty)
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| self.root.clone());
+        match Terminal::spawn(id, &shell, &[], &dir, size, self.tx.clone()) {
             Ok(mut t) => {
                 t.set_colors(self.theme.fg, self.theme.deep);
                 if let Some(c) = cmd {
@@ -1925,8 +1931,10 @@ impl App {
     }
 
     pub fn lsp_open(&mut self, id: u64) {
-        let Some(p) =
-            self.doc(id).and_then(|d| d.d.path.clone()).filter(|p| p.starts_with(&self.root))
+        let Some(p) = self
+            .doc(id)
+            .and_then(|d| d.d.path.clone())
+            .filter(|p| !self.empty && p.starts_with(&self.root))
         else {
             return;
         };

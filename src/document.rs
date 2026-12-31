@@ -211,15 +211,20 @@ impl Recovery {
         config::state_dir().join("kurtarma")
     }
 
-    /// Bu projede çökmüş oturumlardan kalan metinler.
+    /// Bu projede çökmüş oturumlardan kalan metinler; tek başına açılmış dosyaları da kapsar.
     pub fn list(root: &Path) -> Vec<Recovery> {
+        let inside = |p: &PathBuf| !crate::app::shallow(root) && p.starts_with(root);
+        Self::find(|r| r.root == root || r.path.as_ref().is_some_and(inside))
+    }
+
+    pub fn find(keep: impl Fn(&Recovery) -> bool) -> Vec<Recovery> {
         let Ok(rd) = std::fs::read_dir(Self::dir()) else { return Vec::new() };
         rd.flatten()
             .filter_map(|e| {
                 let mut r: Recovery =
                     serde_json::from_slice(&std::fs::read(e.path()).ok()?).ok()?;
                 r.file = e.path();
-                (r.root == root && !pid_alive(r.pid)).then_some(r)
+                (keep(&r) && !pid_alive(r.pid)).then_some(r)
             })
             .collect()
     }

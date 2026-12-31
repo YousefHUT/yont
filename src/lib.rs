@@ -17,6 +17,7 @@ pub mod syntax;
 pub mod terminal;
 pub mod text;
 pub mod theme;
+pub mod window;
 
 /// Arka plandaki işlerden ve kullanıcıdan ana döngüye gelen mesajlar.
 pub enum Msg {
