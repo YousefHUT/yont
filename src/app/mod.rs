@@ -153,6 +153,8 @@ pub enum Act {
     PythonName(PathBuf),
     /// Python'un yolunu sorar.
     PythonAsk,
+    /// Bulunan ortam terminalde kullanılsın mı; ardından terminal açılır.
+    PythonTerminal(PathBuf, bool),
     /// Listedeki seçeneği çalıştırır.
     RunChoice(usize),
     /// Elle yazılmış komutu çalıştırır.
@@ -721,6 +723,8 @@ pub struct App {
     vim: vim::VimState,
     /// Durum satırında gösterilen Python.
     python: Option<python::Seen>,
+    /// Python sürümleri aranıyor.
+    pub python_busy: bool,
     /// Son bulunan Python sürümleri.
     pub pythons: Vec<crate::python::Python>,
     /// Çalıştır'ın başlattığı süreç.
@@ -810,6 +814,7 @@ impl App {
             python: None,
             vim: Default::default(),
             pythons: Vec::new(),
+            python_busy: false,
             lists: HashMap::new(),
             files: Arc::default(),
             git: None,

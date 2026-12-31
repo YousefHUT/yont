@@ -19,11 +19,19 @@ pub struct Seen {
     pub python: Option<Python>,
 }
 
+/// Uzantı Python dosyasına ait.
+pub fn is_python(ext: &str) -> bool {
+    matches!(ext, "py" | "pyi" | "pyw")
+}
+
 impl App {
     /// Python seçiminin hatırlandığı klasör.
     fn python_root(&self) -> PathBuf {
-        let file = || self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
-        if self.empty { file().unwrap_or_else(|| self.root.clone()) } else { self.root.clone() }
+        if !self.empty {
+            return self.root.clone();
+        }
+        let dir = self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
+        dir.map_or_else(|| self.root.clone(), |d| python::project_of(&d, &crate::config::home()))
     }
 
     /// Kullanıcının bu çalışma alanı için seçtiği yorumlayıcı.
@@ -52,6 +60,42 @@ impl App {
         let trusted = self.state.trusted.get(&self.root) == Some(&true);
         let p = self.python_chosen().or_else(|| self.python_path().filter(|_| trusted));
         p.map(|p| python::vars(&p, std::env::var_os("PATH"))).unwrap_or_default()
+    }
+
+    /// Bulunan ortamın terminalde de kullanılmasını ister mi diye sorar; sorduysa `true`.
+    pub fn python_offer_terminal(&mut self) -> bool {
+        // Güven sorusu yanıtlandıysa yeniden sorulmaz.
+        let asked = self.state.trusted.contains_key(&self.root) || self.python_chosen().is_some();
+        if asked || self.overlay.is_some() {
+            return false;
+        }
+        let Some(p) = self.python_nearest() else { return false };
+        if self.state.pythons_declined.contains(&p.path) {
+            return false;
+        }
+        let name = p.env.unwrap_or_default();
+        self.confirm(
+            f!(
+                "{name} bulundu. Terminaldeki python ve pip bunu kullansın mı?\nProjeyi tanımıyorsan Hayır de.",
+                "Found {name}. Should python and pip in the terminal use it?\nChoose No if you do not know this project."; name),
+            vec![
+                (s!("Kullan", "Use it"), Act::PythonTerminal(p.path.clone(), true)),
+                (s!("Hayır", "No"), Act::PythonTerminal(p.path, false)),
+            ],
+        );
+        true
+    }
+
+    /// Terminal sorusunun yanıtını saklar ve terminali açar.
+    pub fn python_terminal(&mut self, path: PathBuf, yes: bool) {
+        if yes {
+            self.python_set(Some(path));
+        } else {
+            self.state.update(|s| {
+                s.pythons_declined.insert(path);
+            });
+        }
+        self.new_terminal(None);
     }
 
     /// Durum satırında gösterilecek yorumlayıcı; bilinmiyorsa arka planda sorulur.
@@ -89,7 +133,14 @@ impl App {
     pub fn python_menu(&mut self) {
         let (root, own) = (self.python_root(), self.python_chosen());
         let dir = self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
-        self.say(Level::Info, s!("Python sürümleri aranıyor…", "Looking for Python versions…"));
+        if std::mem::replace(&mut self.python_busy, true) {
+            return;
+        }
+        // Bildirim bütün alt çubuğu boyar; düğme görünüyorsa beklendiğini yalnızca o gösterir.
+        let shown = self.current_doc().is_some_and(|d| is_python(&d.d.ext()));
+        if !shown {
+            self.say(Level::Info, s!("Python sürümleri aranıyor…", "Looking for Python versions…"));
+        }
         self.job(
             move || {
                 let mut v = Vec::new();
@@ -97,6 +148,7 @@ impl App {
                 for d in from.ancestors().take_while(|d| d.starts_with(&root)) {
                     v.extend(python::envs(d));
                 }
+                v.extend(python::below(&root));
                 let all = python::installed(&Env::system(), &crate::config::home());
                 for p in all.into_iter().chain(own.as_deref().and_then(python::inspect)) {
                     if !v.iter().any(|x: &Python| x.path == p.path) {
@@ -105,8 +157,11 @@ impl App {
                 }
                 v
             },
-            |a, v| {
-                a.toast = None;
+            move |a, v| {
+                a.python_busy = false;
+                if !shown {
+                    a.toast = None;
+                }
                 a.pythons = v;
                 // Kullanıcı bu sırada başka bir kutu açtıysa üstüne gelinmez.
                 if a.overlay.is_none() {

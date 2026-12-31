@@ -348,6 +348,8 @@ pub struct State {
     pub runs: BTreeMap<PathBuf, crate::app::run::Saved>,
     /// Çalışma alanı başına seçilmiş Python.
     pub pythons: BTreeMap<PathBuf, PathBuf>,
+    /// Terminalde kullanılması istenmeyen, kendiliğinden bulunmuş ortamlar.
+    pub pythons_declined: std::collections::BTreeSet<PathBuf>,
     /// Araçların elle girilmiş yolları.
     pub programs: BTreeMap<String, PathBuf>,
     /// Masaüstü kurulumunun yapıldığı sürüm; 0 ise hiç yapılmadı.

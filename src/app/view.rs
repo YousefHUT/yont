@@ -384,8 +384,9 @@ impl App {
         }
         let all = r;
         let r = Rect { width: r.width.saturating_sub(size(term)), ..r };
-        let btn = Style::new().bg(t.raised).fg(t.sub);
-        let on = Style::new().bg(t.raised).fg(t.accent).add_modifier(Modifier::BOLD);
+        // Düğmelerin zemini çubukla aynıdır; yalnızca yazı renkleri ayrılır.
+        let btn = base;
+        let on = base.fg(t.accent).add_modifier(Modifier::BOLD);
         let open = self.layout.as_ref().is_some_and(|l| l.terminal.is_some());
         let busy = self.is_running();
         let (mark, col) = if busy { (" ■ ▾ ", t.red) } else { (" ▶ ▾ ", t.green) };
@@ -395,7 +396,7 @@ impl App {
             (
                 cmds.into(),
                 // Sol üstteki panel düğmesiyle aynı renk.
-                base.fg(t.accent).add_modifier(Modifier::BOLD),
+                on,
                 Act::Cmd(Command::Palette),
             ),
         ];
@@ -545,7 +546,7 @@ impl App {
             if !enc.is_empty() {
                 right.push((format!(" {} ", enc.trim()), base, None));
             }
-            let py = matches!(d.d.ext().as_str(), "py" | "pyi" | "pyw");
+            let py = super::python::is_python(&d.d.ext());
             let name = d.syntax.unwrap_or(s!("Düz metin", "Plain text"));
             // Python dosyasında dilin yerine sürüm ve sanal ortam yazar.
             let (name, act) = if py {
@@ -554,7 +555,9 @@ impl App {
             } else {
                 (name.to_string(), None)
             };
-            right.push((format!(" {name} "), base.fg(t.blue), act));
+            // Sürümler aranırken sondaki boşluğun yerine `…` gelir; düğmenin boyu değişmez.
+            let end = if py && self.python_busy { "…" } else { " " };
+            right.push((format!(" {name}{end}"), base.fg(t.blue), act));
         }
         let hint = match self.focus {
             Focus::Terminal => {

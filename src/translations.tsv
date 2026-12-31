@@ -155,6 +155,7 @@ Find	Suche	Buscar	Chercher	Buscar	Поиск	查找	検索
 Fix structure (reindent)	Struktur korrigieren (neu einrücken)	Corregir estructura (sangría)	Corriger la structure (réindenter)	Corrigir estrutura (reindentar)	Исправить структуру (отступы)	修复结构(重新缩进)	構造を整える(再インデント)
 Fix structure	Struktur korrigieren	Corregir estructura	Corriger la structure	Corrigir estrutura	Исправить структуру	修复结构	構造を整える
 Folder not found: {}	Ordner nicht gefunden: {}	Carpeta no encontrada: {}	Dossier introuvable : {}	Pasta não encontrada: {}	Папка не найдена: {}	找不到文件夹:{}	フォルダーが見つかりません: {}
+Found {name}. Should python and pip in the terminal use it?\nChoose No if you do not know this project.	{name} gefunden. Sollen python und pip im Terminal sie verwenden?\nWähle Nein, wenn du dieses Projekt nicht kennst.	Se encontró {name}. ¿Deben usarlo python y pip en la terminal?\nElige No si no conoces este proyecto.	{name} trouvé. python et pip doivent-ils l'utiliser dans le terminal ?\nChoisissez Non si vous ne connaissez pas ce projet.	{name} encontrado. python e pip devem usá-lo no terminal?\nEscolha Não se você não conhece este projeto.	Найдено {name}. Использовать его для python и pip в терминале?\nВыберите «Нет», если проект вам незнаком.	找到 {name}。终端中的 python 和 pip 是否使用它?\n如果不了解此项目,请选择“否”。	{name} が見つかりました。ターミナルの python と pip で使いますか?\nこのプロジェクトを知らない場合は「いいえ」を選んでください。
 Full path of the executable. Remembered for this project.	Vollständiger Pfad der ausführbaren Datei. Wird für dieses Projekt gemerkt.	Ruta completa del ejecutable. Se recuerda para este proyecto.	Chemin complet de l'exécutable. Mémorisé pour ce projet.	Caminho completo do executável. Lembrado para este projeto.	Полный путь к программе. Запоминается для этого проекта.	可执行文件的完整路径。会为此项目记住。	実行ファイルのフルパス。このプロジェクト用に記憶します。
 Full-screen menu (tall window)	Vollbildmenü (hohes Fenster)	Menú a pantalla completa (ventana vertical)	Menu plein écran (fenêtre verticale)	Menu em tela cheia (janela vertical)	Меню на весь экран (высокое окно)	全屏菜单(竖向窗口)	全画面メニュー (縦長ウィンドウ)
 Git	Git	Git	Git	Git	Git	Git	Git
@@ -444,6 +445,7 @@ Unstage (h)	Vormerkung aufheben (h)	Quitar (h)	Désindexer (h)	Remover (h)	Уб�
 Up	Oben	Arriba	Haut	Cima	Вверх	上	上
 Usage:	Verwendung:	Uso:	Utilisation :	Uso:	Использование:	用法:	使い方:
 Usages	Verwendungen	Usos	Utilisations	Usos	Использования	用法	使用箇所
+Use it	Verwenden	Usar	Utiliser	Usar	Использовать	使用	使う
 Used by ({})	Verwendet von ({})	Usado por ({})	Utilisé par ({})	Usado por ({})	Используется в ({})	被使用 ({})	使用元 ({})
 Used by this file	Von dieser Datei verwendet	Usados por este archivo	Utilisés par ce fichier	Usados por este arquivo	Используется этим файлом	此文件使用的文件	このファイルが使うもの
 Used by	Verwendet von	Usado por	Utilisé par	Usado por	Используется в	被以下文件使用	使用元

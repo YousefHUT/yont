@@ -1628,6 +1628,10 @@ fn run_arrow_and_new_keys() {
         (c.fg, c.bg)
     };
     assert_eq!(look(&t, ">_"), look(&t, "«"));
+    // Alt çubuktaki düğmeler aynı zemindedir; farenin parlattığı düğme sayılmaz.
+    t.a.mouse = None;
+    t.draw();
+    assert!(["▶", "▾   Terminal", "Terminal"].iter().all(|s| look(&t, s).1 == look(&t, ">_").1));
     // Kısayollar soldan sağa sıralıdır.
     for (i, p) in PANELS.iter().enumerate() {
         t.keys(&format!("alt+{}", i + 1));
@@ -1855,4 +1859,64 @@ fn vim_with_mouse_and_settings() {
     std::fs::write(&p, "vim = false").unwrap();
     t.a.reload_config();
     assert!(!t.a.vim_on());
+}
+
+/// Sürüm düğmesine basınca yalnızca düğme değişir; alt çubuğun geri kalanı aynı kalır.
+#[test]
+fn python_button_leaves_bar_alone() {
+    let mut t = T::new(&[("a.py", "x = 1\n")], 140, 30);
+    t.a.open(&t.path("a.py"), None);
+    t.a.pythons =
+        vec![crate::python::Python { path: t.path("yok"), version: "3.1".into(), env: None }];
+    t.settle();
+    let act = Hit::Act(Act::Cmd(Command::PythonEnv));
+    let button = t.a.hits.iter().find(|h| h.1 == act).unwrap().0;
+    let bar = |t: &T| -> Vec<_> {
+        let b = t.term.backend().buffer();
+        (0..140)
+            .filter(|x| !(button.x..button.right()).contains(x))
+            .map(|x| b[(x, 29)].clone())
+            .collect()
+    };
+    // Tıklama alanı yazının kendisi kadardır.
+    let row: String = (button.x..button.right())
+        .map(|x| t.term.backend().buffer()[(x, 29)].symbol().to_string())
+        .collect();
+    assert!(row.trim().starts_with("Python") && button.height == 1 && button.width < 40, "{row}");
+    let before = bar(&t);
+    t.click(button.x + 1, button.y);
+    assert_eq!(bar(&t), before);
+}
+
+/// `.venv` kendiliğinden bulunur; terminal için bir kez sorulur ve yanıt hatırlanır.
+#[test]
+fn venv_is_found_and_offered() {
+    let exe = if cfg!(windows) { "Scripts/python.exe" } else { "bin/python" };
+    let (py, cfg) = (format!("arka/.venv/{exe}"), "version = 3.12.4\n");
+    let mut t = T::new(&[(&py, ""), ("arka/.venv/pyvenv.cfg", cfg), ("a.py", "x = 1\n")], 140, 30);
+    let root = t.a.root.clone();
+    t.a.state.update(|s| {
+        s.trusted.remove(&root);
+    });
+    t.a.cfg.servers.insert("py".into(), vec!["olmayan-sunucu".into()]);
+    t.a.open(&t.path("a.py"), None);
+    t.a.overlay = None;
+    t.until("etiket", |t| {
+        t.draw();
+        last_line(t).contains("Python 3.12.4 (.venv)")
+    });
+    t.a.cfg.shell = cfg!(unix).then(|| "/bin/sh".into());
+    // Hayır: terminal ortam olmadan açılır, bir daha sorulmaz.
+    t.keys("alt+t");
+    assert!(t.screen().contains(".venv bulundu") && t.a.terms.is_empty(), "{}", t.screen());
+    t.keys("right enter");
+    assert!(t.a.terms.len() == 1 && t.a.python_vars().is_empty());
+    t.a.new_terminal(None);
+    assert!(t.a.terms.len() == 2 && t.a.overlay.is_none());
+    // Kullan: seçilir ve terminale eklenir.
+    t.a.state.update(|s| s.pythons_declined.clear());
+    t.a.new_terminal(None);
+    t.keys("enter");
+    assert!(t.a.terms.len() == 3 && t.a.python_chosen().is_some_and(|p| p.ends_with(exe)));
+    assert!(t.a.python_vars().iter().any(|v| v.0 == "VIRTUAL_ENV"));
 }

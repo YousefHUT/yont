@@ -106,9 +106,44 @@ pub fn envs(dir: &Path) -> Vec<Python> {
     v
 }
 
-/// Dosyadan köke doğru ilk sanal ortam.
+/// Dosyadan köke doğru ilk sanal ortam; yoksa kökün alt klasörlerindeki tek ortam.
 pub fn nearest(from: &Path, root: &Path) -> Option<Python> {
-    from.ancestors().take_while(|d| d.starts_with(root)).find_map(|d| envs(d).into_iter().next())
+    let up = from.ancestors().take_while(|d| d.starts_with(root));
+    up.map(envs).find_map(|v| v.into_iter().next()).or_else(|| {
+        // Birden çoksa hangisi olduğu bilinemez; listeden seçilir.
+        let mut v = below(root);
+        (v.len() == 1).then(|| v.remove(0))
+    })
+}
+
+/// Klasörün alt klasörlerindeki sanal ortamlar, ör. `backend/.venv`.
+pub fn below(root: &Path) -> Vec<Python> {
+    // Ev klasörü gibi yerlerde bütün projeler taranmaz.
+    if crate::app::shallow(root) {
+        return Vec::new();
+    }
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.path())
+        .filter(|p| !p.join("pyvenv.cfg").is_file())
+        .take(200)
+        .collect();
+    dirs.sort();
+    dirs.iter().flat_map(|d| envs(d)).collect()
+}
+
+/// Tek başına açılan dosyanın projesi: Git kökü, yoksa üst klasörlerden sanal ortamı olan.
+pub fn project_of(dir: &Path, home: &Path) -> PathBuf {
+    let up = || dir.ancestors().take_while(|d| *d != home);
+    if let Some(d) = up().find(|d| d.join(".git").exists()) {
+        return d.into();
+    }
+    // Ev dışında yukarı çıkılmaz: `/tmp` gibi ortak yerlere başkası ortam koyabilir.
+    let found = up().filter(|_| dir.starts_with(home)).find(|d| !envs(d).is_empty());
+    found.unwrap_or(dir).into()
 }
 
 /// Bilgisayarda yorumlayıcı olabilecek dosyalar.
@@ -276,6 +311,22 @@ mod tests {
         // Sürümü yazmayan ortam da çalıştırılmaz.
         let q = fake(d.path(), "surumsuz", "home = /usr/bin\n");
         assert_eq!(inspect(&q).unwrap().label(), "Python (surumsuz)");
+        // Tek dosya açılınca Git köküne ya da evin altındaki projeye kadar bakılır.
+        let (home, deep) = (d.path(), d.path().join("p/src/x"));
+        std::fs::create_dir_all(&deep).unwrap();
+        assert_eq!(project_of(&deep, home), deep);
+        fake(&home.join("p"), ".venv", "version = 3.11.2\n");
+        assert_eq!(project_of(&deep, home), home.join("p"));
+        assert_eq!(project_of(&deep, Path::new("/baska")), deep);
+        std::fs::create_dir(home.join("p/src/.git")).unwrap();
+        assert_eq!(project_of(&deep, Path::new("/baska")), home.join("p/src"));
+        // Yan klasördeki ortam tekse bulunur, iki taneyse seçim kullanıcınındır.
+        let root = home.join("mono");
+        std::fs::create_dir_all(root.join("araclar")).unwrap();
+        fake(&root.join("backend"), ".venv", "version = 3.10.1\n");
+        assert_eq!(nearest(&root.join("araclar"), &root).unwrap().version, "3.10.1");
+        fake(&root.join("web"), "venv", "version = 3.9.9\n");
+        assert_eq!((nearest(&root, &root), below(&root).len()), (None, 2));
         std::fs::remove_file(d.path().join(".venv/pyvenv.cfg")).unwrap();
         assert_eq!(envs(d.path())[0].label(), "Python (.venv)");
         assert!(!d.path().join("CALISTI").exists());

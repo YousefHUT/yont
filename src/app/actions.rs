@@ -1421,6 +1421,9 @@ impl App {
 
     /// Yeni terminal açar; `cmd` verilirse içinde çalıştırır.
     pub fn new_terminal(&mut self, cmd: Option<&str>) {
+        if cmd.is_none() && self.python_offer_terminal() {
+            return;
+        }
         let shell = self.cfg.shell.clone().unwrap_or_else(terminal::default_shell);
         let id = self.id();
         let size = if self.term_area.width > 0 {
@@ -2697,6 +2700,7 @@ impl App {
             Act::PythonNew => self.python_new(),
             Act::PythonName(p) => self.python_ask_name(p),
             Act::PythonAsk => self.python_ask_path(),
+            Act::PythonTerminal(p, yes) => self.python_terminal(p, yes),
             Act::RunCustom(c) => self.run_custom(c),
             Act::RunProgram(i) => self.run_ask_program(i),
             Act::RunGo(save) => self.run_go(save),
