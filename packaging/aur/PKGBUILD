@@ -19,8 +19,8 @@ conflicts=('yont')
 options=('!strip' '!debug')
 source_x86_64=("yont-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/yont-linux-x86_64.tar.gz")
 source_aarch64=("yont-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/yont-linux-aarch64.tar.gz")
-sha256sums_x86_64=('SKIP')
-sha256sums_aarch64=('SKIP')
+sha256sums_x86_64=('6071a094d8ae57e7135f62adda37bf8c2e0b05c492ed32ffcb8bc238bee2791b')
+sha256sums_aarch64=('0e47f1b37a1212c5ab39297af901a7da1600aa2f52b7a4b94fdf0fee07b1e139')
 
 package() {
   install -Dm755 yont "$pkgdir/usr/bin/yont"
