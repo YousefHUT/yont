@@ -467,6 +467,8 @@ impl App {
             C::DebugStop => self.debug_stop(),
             C::MachineCode => self.code_open(),
             C::AsmArch => self.asm_menu(),
+            C::Notes => self.notes_open(),
+            C::AllNotes => self.notes_list(),
             C::SerialMonitor => self.serial_menu(),
             C::StepOver => self.debug_step("next"),
             C::StepIn => self.debug_step("stepIn"),
@@ -731,7 +733,7 @@ impl App {
         match &mut self.overlay {
             Some(Overlay::Pick(p)) => return Some(&mut p.query),
             Some(Overlay::Prompt(p)) => return Some(&mut p.input),
-            Some(Overlay::Confirm(_)) => return None,
+            Some(Overlay::Confirm(_) | Overlay::Note(_)) => return None,
             None => {}
         }
         match self.focus {
@@ -2736,6 +2738,15 @@ impl App {
             Act::DebugChoice(i) => self.debug_choice(i),
             Act::DebugFrame(i) => self.debug_frame(i),
             Act::DebugVar(p) => self.debug_var(p),
+            Act::NoteOpen(id) => self.note_open(&id),
+            Act::NoteRow(i) => self.note_row(i),
+            Act::NoteTurn(n) => {
+                if let Some(Overlay::Note(v)) = &mut self.overlay {
+                    v.turn(n);
+                }
+            }
+            Act::NoteUse(insert) => self.note_use(insert),
+            Act::NoteEdit => self.note_edit(),
             Act::SerialPort(p) => self.serial_speed(p),
             Act::SerialOpen(p, n) => self.serial_open(p, n),
             Act::AsmArch(id) => self.asm_set(id),

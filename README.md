@@ -60,6 +60,7 @@ yont -s work            # open the session named "work"
 | `F6` | Move between areas |
 | `Ctrl+B` | Show / hide the side panel |
 | `F1` | All shortcuts |
+| `Shift+F1` | Quick notes for this file |
 
 Shortcuts follow the micro editor and can be changed in the settings file (**File → Open settings file**).
 
@@ -68,6 +69,8 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 ![Debugging: variables, call stack and breakpoints](assets/screenshots/en-debug.png)
 
 ![Assembly: registers, stack and stepping through a RISC-V program](assets/screenshots/en-asm.png)
+
+![Quick notes: registers of the processor in one screen](assets/screenshots/en-notes.png)
 
 | Commits and diffs | Markdown preview |
 |---|---|
@@ -85,6 +88,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
 - **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool. The arrow next to it (`Shift+F5`) opens the other options.
 - **Debugging:** click a line number or press `F9` to set a breakpoint, then start with `Ctrl+F5`. When the program stops you see its variables and call stack; `F5` continues, `F10` runs the next line, `F11` steps into a call. Works with Works with Python (debugpy), C, C++ and Rust (gdb 14 or lldb-dap), JavaScript and TypeScript (js-debug), C# (netcoredbg) and Godot's GDScript.
+- **Quick notes:** `Shift+F1` opens a one-screen reminder for the language, processor or library of the open file: registers and call rules, formats, common functions, and what came in which version. The word under the cursor is selected, typing filters, `Enter` copies. Lines your project's version does not have are dimmed. Notes are Markdown files you can change or add. They are written in English and Turkish.
 - **Assembly:** NASM, FASM and GNU syntax for x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x and SPARC. `F5` assembles and runs; programs for other processors and for Arduino Uno and ARM Cortex-M boards run in QEMU (Linux). While debugging you step one instruction at a time and see registers, flags, the stack and machine code. The processor is recognized from the file; click it in the status bar to change it.
 - **Boards:** in PlatformIO projects `Shift+F5` lists build, upload, upload and monitor, and test for every board. **Serial monitor** in the command list lets you pick a port and speed, even without a project.
 - **Python:** the status bar shows the version and virtual environment of the open file. Click it to choose an installed version, select an environment in the project or create a new one. Run, new terminals and the language server use your choice.

@@ -60,6 +60,7 @@ yont -s work            # abre la sesión «work»
 | `F6` | Cambiar de zona |
 | `Ctrl+B` | Mostrar / ocultar el panel lateral |
 | `F1` | Todos los atajos |
+| `Shift+F1` | Notas rápidas de este archivo |
 
 Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archivo → Abrir archivo de ajustes**).
 
@@ -68,6 +69,8 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 ![Depuración: variables, pila de llamadas y puntos de interrupción](../../assets/screenshots/en-debug.png)
 
 ![Ensamblador: registros, pila y ejecución paso a paso de un programa RISC-V](../../assets/screenshots/en-asm.png)
+
+![Notas rápidas: los registros del procesador en una pantalla](../../assets/screenshots/en-notes.png)
 
 | Commits y diferencias | Vista previa de Markdown |
 |---|---|
@@ -85,6 +88,7 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas.
 - **Ejecutar:** `F5` o **▶** encuentra el proyecto del archivo abierto y muestra lo que se puede ejecutar: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker o el propio archivo. La elección se recuerda por proyecto; también puedes escribir tu comando o la ruta de la herramienta. La flecha de al lado (`Shift+F5`) abre las demás opciones.
 - **Depuración:** pulsa un número de línea o `F9` para poner un punto de interrupción e inicia con `Ctrl+F5`. Cuando el programa se detiene ves sus variables y la pila de llamadas; `F5` continúa, `F10` ejecuta la línea siguiente y `F11` entra en la llamada. Funciona con Funciona con Python (debugpy), C, C++ y Rust (gdb 14 o lldb-dap), JavaScript y TypeScript (js-debug), C# (netcoredbg) y GDScript de Godot.
+- **Notas rápidas:** `Shift+F1` abre un recordatorio de una pantalla para el lenguaje, procesador o biblioteca del archivo abierto: registros y reglas de llamada, formatos, funciones comunes y qué llegó en cada versión. La palabra bajo el cursor queda seleccionada, escribir filtra, `Enter` copia. Las líneas que no existen en la versión de tu proyecto aparecen atenuadas. Son archivos Markdown que puedes cambiar o añadir; su texto está en inglés.
 - **Ensamblador:** sintaxis NASM, FASM y GNU para x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x y SPARC. `F5` ensambla y ejecuta; los programas para otros procesadores y para Arduino Uno y ARM Cortex-M se ejecutan en QEMU (Linux). Al depurar avanzas instrucción a instrucción y ves registros, indicadores, pila y código máquina. El procesador se reconoce en el archivo; haz clic en la barra de estado para cambiarlo.
 - **Placas:** en proyectos PlatformIO, `Shift+F5` muestra compilar, subir, subir y monitorizar y probar para cada placa. **Monitor serie**, en la lista de comandos, permite elegir puerto y velocidad incluso sin proyecto.
 - **Python:** la barra de estado muestra la versión y el entorno virtual del archivo abierto. Al pulsarla eliges una versión instalada o un entorno del proyecto, o creas uno nuevo. Ejecutar, las terminales nuevas y el servidor de lenguaje usan tu elección.

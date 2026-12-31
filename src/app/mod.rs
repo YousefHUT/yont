@@ -9,6 +9,7 @@ pub mod input;
 pub mod layout;
 mod manage;
 pub mod menus;
+mod notes;
 pub mod overlay;
 pub mod panels;
 mod python;
@@ -162,6 +163,16 @@ pub enum Act {
     DebugFrame(usize),
     /// Değişkeni açar ya da kapatır; ağaçtaki yeri.
     DebugVar(Vec<usize>),
+    /// Adı verilen notu açar.
+    NoteOpen(String),
+    /// Notun satırını seçer.
+    NoteRow(usize),
+    /// Notta sayfa değiştirir: -1 önceki, 1 sonraki.
+    NoteTurn(isize),
+    /// Notun seçili kodunu imlece yazar ya da kopyalar.
+    NoteUse(bool),
+    /// Notu düzenlemeye açar.
+    NoteEdit,
     /// Seri kapıyı seçer, sonra hızı sorar.
     SerialPort(String),
     /// Seri monitörü bu kapı ve hızla açar.

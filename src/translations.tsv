@@ -32,6 +32,7 @@ Added:	Hinzugefügt:	Añadido:	Ajouté :	Adicionado:	Добавлено:	已添�
 Address 0x{} ({at})	Adresse 0x{} ({at})	Dirección 0x{} ({at})	Adresse 0x{} ({at})	Endereço 0x{} ({at})	Адрес 0x{} ({at})	地址 0x{} ({at})	アドレス 0x{} ({at})
 Align table	Tabelle ausrichten	Alinear tabla	Aligner le tableau	Alinhar tabela	Выровнять таблицу	对齐表格	表を整列
 All	Alle	Todo	Tout	Tudo	Все	全部	すべて
+All notes…	Alle Notizen…	Todas las notas…	Toutes les notes…	Todas as notas…	Все заметки…	全部笔记…	すべてのメモ…
 Already installed with the package	Bereits mit dem Paket installiert	Ya instalado con el paquete	Déjà installé avec le paquet	Já instalado com o pacote	Уже установлено вместе с пакетом	已随软件包安装	パッケージと一緒にインストール済みです
 Already tidy, or the brackets do not balance; nothing changed	Bereits ordentlich oder Klammern unausgeglichen; nichts geändert	Ya está ordenado o los paréntesis no cuadran; sin cambios	Déjà en ordre, ou parenthèses non équilibrées ; rien n'a changé	Já está organizado ou os parênteses não fecham; nada mudou	Уже в порядке, либо скобки не сходятся; изменений нет	已经整齐,或括号不匹配;未作更改	すでに整っているか、括弧が対応していません。変更なし
 Alt+click	Alt+Klick	Alt+clic	Alt+clic	Alt+clique	Alt+щелчок	Alt+单击	Alt+クリック
@@ -149,6 +150,7 @@ Enter a number	Gib eine Zahl ein	Escribe un número	Saisissez un nombre	Digite u
 Enter a valid address	Gib eine gültige Adresse ein	Escribe una dirección válida	Saisissez une adresse valide	Digite um endereço válido	Введите правильный адрес	请输入有效地址	有効なアドレスを入力してください
 Enter center · Space open	Enter zentrieren · Leertaste öffnen	Enter centrar · Espacio abrir	Entrée centrer · Espace ouvrir	Enter centralizar · Espaço abrir	Enter центр · Пробел открыть	Enter 居中 · 空格 打开	Enter 中央へ · Space 開く
 Enter confirms · Esc cancels	Enter bestätigt · Esc bricht ab	Enter confirma · Esc cancela	Entrée valide · Échap annule	Enter confirma · Esc cancela	Enter — да · Esc — отмена	Enter 确认 · Esc 取消	Enter 確定 · Esc 取消
+Enter copy	Enter kopieren	Enter copiar	Entrée copier	Enter copiar	Enter копировать	Enter 复制	Enter コピー
 Enter diff · Space seen	Enter Diff · Leertaste gesehen	Enter diff · Espacio visto	Entrée diff · Espace vu	Enter diff · Espaço visto	Enter различия · Пробел просмотрено	Enter 差异 · 空格 已阅	Enter 差分 · Space 確認済み
 Enter open · Tab panel · Shift+F10 menu	Enter öffnen · Tab Panel · Shift+F10 Menü	Enter abrir · Tab panel · Shift+F10 menú	Entrée ouvrir · Tab panneau · Maj+F10 menu	Enter abrir · Tab painel · Shift+F10 menu	Enter открыть · Tab панель · Shift+F10 меню	Enter 打开 · Tab 面板 · Shift+F10 菜单	Enter 開く · Tab パネル · Shift+F10 メニュー
 Enter runs it again	Enter startet erneut	Enter lo ejecuta de nuevo	Entrée relance	Enter executa de novo	Enter запустит снова	按 Enter 重新运行	Enter で再実行
@@ -156,6 +158,7 @@ Entry point	Einstiegspunkt	Punto de entrada	Point d'entrée	Ponto de entrada	Т�
 Error	Fehler	Error	Erreur	Erro	Ошибка	错误	エラー
 Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jour	Tudo está atualizado	Всё уже обновлено	全部已是最新	すべて最新です
 Exit code {code} · {time}	Exit-Code {code} · {time}	Código de salida {code} · {time}	Code de sortie {code} · {time}	Código de saída {code} · {time}	Код выхода {code} · {time}	退出代码 {code} · {time}	終了コード {code} · {time}
+F2 edit	F2 bearbeiten	F2 editar	F2 modifier	F2 editar	F2 изменить	F2 编辑	F2 編集
 File not found: {}	Datei nicht gefunden: {}	Archivo no encontrado: {}	Fichier introuvable : {}	Arquivo não encontrado: {}	Файл не найден: {}	找不到文件:{}	ファイルが見つかりません: {}
 FILE[:LINE[:COLUMN]]	DATEI[:ZEILE[:SPALTE]]	ARCHIVO[:LÍNEA[:COLUMNA]]	FICHIER[:LIGNE[:COLONNE]]	ARQUIVO[:LINHA[:COLUNA]]	ФАЙЛ[:СТРОКА[:СТОЛБЕЦ]]	文件[:行[:列]]	ファイル[:行[:列]]
 Files to scan: {}	Zu durchsuchende Dateien: {}	Archivos por analizar: {}	Fichiers à analyser : {}	Arquivos para analisar: {}	Файлов для анализа: {}	待扫描文件:{}	調べるファイル: {}
@@ -297,8 +300,10 @@ No saved sessions. Create one with File > Save session.	Keine gespeicherten Sitz
 No saved sessions\n	Keine gespeicherten Sitzungen\n	No hay sesiones guardadas\n	Aucune session enregistrée\n	Nenhuma sessão salva\n	Нет сохранённых сеансов\n	没有已保存的会话\n	保存済みセッションはありません\n
 No uses found	Keine Verwendungen gefunden	No se encontraron usos	Aucune utilisation trouvée	Nenhum uso encontrado	Использования не найдены	未找到用法	使用箇所が見つかりません
 Not found	Nicht gefunden	No encontrado	Introuvable	Não encontrado	Не найдено	未找到	見つかりません
+Not in the notes	Nicht in den Notizen	No está en las notas	Absent des notes	Não está nas notas	В заметках нет	笔记中没有	メモにありません
 not installed	nicht installiert	no instalado	non installé	não instalado	не установлено	未安装	未インストール
 not supported on this system	auf diesem System nicht unterstützt	no compatible con este sistema	non pris en charge sur ce système	não compatível com este sistema	не поддерживается в этой системе	此系统不支持	このシステムでは使えません
+Notes	Notizen	Notas	Notes	Notas	Заметки	笔记	メモ
 Nothing here can be debugged	Hier lässt sich nichts debuggen	Aquí no hay nada que depurar	Rien à déboguer ici	Não há nada para depurar aqui	Здесь нечего отлаживать	此处没有可调试的程序	ここにはデバッグできるものがありません
 Nothing staged. Use the + next to a changed file.	Nichts vorgemerkt. Nutze das + neben einer geänderten Datei.	Nada preparado. Usa el + junto a un archivo modificado.	Rien d'indexé. Utilisez le + à côté d'un fichier modifié.	Nada preparado. Use o + ao lado de um arquivo alterado.	Ничего не подготовлено. Нажмите + рядом с изменённым файлом.	没有暂存内容。请点击已更改文件旁的 +。	ステージ済みのファイルがありません。変更ファイル横の + を使ってください。
 No	Nein	No	Non	Não	Нет	否	いいえ
@@ -359,6 +364,7 @@ Push	Push	Push	Push	Push	Push	Push	Push
 Put the cursor inside a table	Setze den Cursor in eine Tabelle	Pon el cursor dentro de una tabla	Placez le curseur dans un tableau	Coloque o cursor dentro de uma tabela	Поставьте курсор внутрь таблицы	请将光标放在表格内	カーソルを表の中に置いてください
 Python	Python	Python	Python	Python	Python	Python	Python
 Python selected. Open terminals keep the old one, new ones use this.	Python ausgewählt. Offene Terminals behalten das alte, neue verwenden dieses.	Python seleccionado. Las terminales abiertas conservan el anterior; las nuevas usan este.	Python sélectionné. Les terminaux ouverts gardent l'ancien, les nouveaux utilisent celui-ci.	Python selecionado. Os terminais abertos mantêm o antigo; os novos usam este.	Python выбран. Открытые терминалы используют прежний, новые — этот.	已选择 Python。已打开的终端继续使用旧版本,新终端使用此版本。	Python を選択しました。開いている端末は以前のまま、新しい端末ではこれを使います。
+Quick reference for this file	Kurzreferenz für diese Datei	Referencia rápida de este archivo	Aide-mémoire pour ce fichier	Referência rápida deste arquivo	Памятка для этого файла	此文件的速查笔记	このファイルの早見表
 Quit without saving	Ohne Speichern beenden	Salir sin guardar	Quitter sans enregistrer	Sair sem salvar	Выйти без сохранения	不保存并退出	保存せずに終了
 Quit	Beenden	Salir	Quitter	Sair	Выход	退出	終了
 Reading…	Wird gelesen…	Leyendo…	Lecture…	Lendo…	Чтение…	正在读取…	読み込み中…
@@ -454,6 +460,7 @@ Switch to the session {name}?	Zur Sitzung {name} wechseln?	¿Cambiar a la sesió
 Switch without saving	Ohne Speichern wechseln	Cambiar sin guardar	Changer sans enregistrer	Trocar sem salvar	Перейти без сохранения	不保存并切换	保存せずに切り替え
 Symbols ({})	Symbole ({})	Símbolos ({})	Symboles ({})	Símbolos ({})	Символы ({})	符号 ({})	シンボル ({})
 System language	Systemsprache	Idioma del sistema	Langue du système	Idioma do sistema	Язык системы	系统语言	システムの言語
+Tab insert	Tab einfügen	Tab insertar	Tab insérer	Tab inserir	Tab вставить	Tab 插入	Tab 挿入
 Tabs, width {w}	Tabulator, Breite {w}	Tabulación, ancho {w}	Tabulation, largeur {w}	Tabulação, largura {w}	Табуляция, ширина {w}	制表符,宽度 {w}	タブ、幅 {w}
 Tabs	Tabulator	Tabulación	Tabulation	Tabulação	Табуляция	制表符	タブ
 Tab	Tab	Pestaña	Onglet	Aba	Вкладка	标签页	タブ
@@ -514,6 +521,7 @@ Tree	Baum	Árbol	Arbre	Árvore	Дерево	项目	ツリー
 Type	Typ	Tipo	Type	Tipo	Тип	类型	種類
 Type a line number, press Enter	Zeilennummer eingeben, Enter drücken	Escribe un número de línea y pulsa Enter	Tapez un numéro de ligne puis Entrée	Digite um número de linha e pressione Enter	Введите номер строки и нажмите Enter	输入行号并按 Enter	行番号を入力して Enter
 Type at least 2 characters	Mindestens 2 Zeichen eingeben	Escribe al menos 2 caracteres	Tapez au moins 2 caractères	Digite pelo menos 2 caracteres	Введите не менее 2 символов	请至少输入 2 个字符	2 文字以上入力してください
+type to filter	tippen filtert	escribe para filtrar	tapez pour filtrer	digite para filtrar	печатайте для поиска	输入以筛选	入力で絞り込み
 Type to filter	Tippen zum Filtern	Escribe para filtrar	Tapez pour filtrer	Digite para filtrar	Печатайте для фильтра	输入以筛选	入力して絞り込み
 Type to filter · Enter goes to the bytes	Tippen filtert · Enter springt zu den Bytes	Escribe para filtrar · Enter va a los bytes	Tapez pour filtrer · Entrée va aux octets	Digite para filtrar · Enter vai aos bytes	Печатайте для фильтра · Enter — к байтам	输入以筛选 · Enter 跳转到字节	入力で絞り込み · Enter でバイトへ
 Undo	Rückgängig	Deshacer	Annuler	Desfazer	Отменить	撤销	元に戻す
@@ -602,6 +610,7 @@ yont must run in a terminal window	yont muss in einem Terminalfenster laufen	yon
 yont shortcuts	yont-Tastenkürzel	Atajos de yont	Raccourcis de yont	Atalhos do yont	Сочетания клавиш yont	yont 快捷键	yont のショートカット
 yont: terminal code editor	yont: Code-Editor für das Terminal	yont: editor de código para la terminal	yont : éditeur de code pour le terminal	yont: editor de código para o terminal	yont: редактор кода для терминала	yont:终端代码编辑器	yont: ターミナル用コードエディター
 yont	yont	yont	yont	yont	yont	yont	yont
+your note	deine Notiz	tu nota	votre note	sua nota	ваша заметка	您的笔记	自分のメモ
 {d} · open	{d} · offen	{d} · abierta	{d} · ouverte	{d} · aberta	{d} · открыт	{d} · 已打开	{d} · 使用中
 {failed} files could not be changed	{failed} Dateien konnten nicht geändert werden	No se pudieron cambiar {failed} archivos	{failed} fichiers n'ont pas pu être modifiés	{failed} arquivos não puderam ser alterados	Не удалось изменить файлов: {failed}	{failed} 个文件无法更改	{failed} 個のファイルを変更できませんでした
 {name} (changes)	{name} (Änderungen)	{name} (cambios)	{name} (modifs)	{name} (alterações)	{name} (изменения)	{name}(更改)	{name}(変更)

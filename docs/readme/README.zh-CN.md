@@ -60,6 +60,7 @@ yont -s work            # 打开名为“work”的会话
 | `F6` | 在区域间切换 |
 | `Ctrl+B` | 显示 / 隐藏侧边栏 |
 | `F1` | 全部快捷键 |
+| `Shift+F1` | 此文件的速查笔记 |
 
 快捷键沿用 micro 编辑器,可在设置文件中更改(**文件 → 打开设置文件**)。
 
@@ -68,6 +69,8 @@ yont -s work            # 打开名为“work”的会话
 ![调试:变量、调用堆栈和断点](../../assets/screenshots/en-debug.png)
 
 ![汇编:寄存器、栈与 RISC-V 程序的单步执行](../../assets/screenshots/en-asm.png)
+
+![速查笔记:一屏显示处理器寄存器](../../assets/screenshots/en-notes.png)
 
 | 提交与差异 | Markdown 预览 |
 |---|---|
@@ -85,6 +88,7 @@ yont -s work            # 打开名为“work”的会话
 - **会话:** **文件 → 保存会话** 用一个名称保存工作区、窗格和标签页,并在工作时自动更新。**文件 → 打开会话**(`Alt+L`)可在会话间切换。
 - **运行:** `F5` 或 **▶** 会找到当前文件所属的项目并列出可运行的内容:Cargo、Godot、npm、.NET、Gradle、Flutter、PlatformIO、ESP-IDF、ROS、CMake、Make、Docker 或文件本身。选择会按项目记住,也可以输入自己的命令或工具路径。旁边的箭头(`Shift+F5`)可打开其他选项。
 - **调试:** 点击行号或按 `F9` 设置断点,再按 `Ctrl+F5` 启动。程序停下时可查看变量和调用堆栈;`F5` 继续,`F10` 执行下一行,`F11` 进入调用。支持 Python(debugpy)、C、C++ 和 Rust(gdb 14 或 lldb-dap)、JavaScript 和 TypeScript(js-debug)、C#(netcoredbg)以及 Godot 的 GDScript。
+- **速查笔记:** `Shift+F1` 为当前文件的语言、处理器或库打开一屏速查:寄存器与调用约定、格式、常用函数,以及各版本新增的内容。光标处的词会被选中,输入即可筛选,`Enter` 复制。项目版本中没有的行会变暗。笔记是可修改、可添加的 Markdown 文件,内容为英文。
 - **汇编:** 支持 x86、ARM、RISC-V、MIPS、PowerPC、LoongArch、s390x 和 SPARC 的 NASM、FASM 与 GNU 语法。`F5` 汇编并运行;其他处理器以及 Arduino Uno、ARM Cortex-M 开发板的程序在 QEMU 中运行(Linux)。调试时可逐条指令执行,并查看寄存器、标志位、栈和机器码。处理器从文件中识别,点击状态栏即可更改。
 - **开发板:** 在 PlatformIO 项目中,`Shift+F5` 为每块开发板列出构建、上传、上传并监视以及测试。命令列表中的**串口监视器**可在没有项目时选择串口和速率。
 - **Python:** 状态栏显示当前文件的版本和虚拟环境。点击可选择已安装的版本或项目中的环境,也可新建环境。运行、新终端和语言服务器都会使用你的选择。

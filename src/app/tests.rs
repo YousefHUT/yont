@@ -2796,3 +2796,81 @@ fn remembered_command_fits_file() {
     let s = run::Saved { cmd: py.cmd.clone(), tool: py.tool.clone(), ..Default::default() };
     assert!(t.a.run_fits(&list, &s));
 }
+
+/// Hatırlatma notu: imleçteki sözcük, sayfalar, süzme, ekleme, kopyalama, sürüm, düzenleme.
+#[test]
+fn quick_notes() {
+    let files = [
+        ("a.asm", "section .text\n_start:\n    mov rdi, 5\n    syscall\n"),
+        ("b.rs", "fn main() {}\n"),
+        ("Cargo.toml", "[package]\nname = \"a\"\nrust-version = \"1.70\"\n"),
+        ("c.txt", "x\n"),
+    ];
+    let mut t = T::new(&files, 100, 34);
+    t.a.open(&t.path("a.asm"), None);
+    t.a.goto_line(3, 9);
+    let body = t.body();
+    t.keys("shift+f1");
+    t.draw();
+    let s = t.screen();
+    assert!(s.contains("x86 64 · Yazmaçlar") && s.contains("1/5"), "{s}");
+    // İmleç `rdi` üstündeyken onun satırı seçilidir.
+    let code = |t: &mut T| {
+        t.keys("enter");
+        t.a.clip.get()
+    };
+    assert_eq!(code(&mut t), "rdi");
+    // Sağ ok sayfa çevirir, yazmak bütün sayfalarda süzer, Esc önce süzgeci siler.
+    t.keys("shift+f1 right");
+    t.draw();
+    assert!(t.screen().contains("2/5"));
+    t.text("kalan");
+    t.draw();
+    assert!(t.screen().contains("⌕ kalan") && t.screen().contains("idiv rcx"), "{}", t.screen());
+    t.keys("tab");
+    assert!(t.a.overlay.is_none() && t.body().contains("idiv rcx"));
+    t.keys("ctrl+z");
+    assert_eq!(t.body(), body);
+    t.keys("shift+f1").text("yokboyle");
+    t.draw();
+    assert!(t.screen().contains("Notlarda yok"));
+    t.keys("enter esc");
+    assert!(t.a.overlay.is_some());
+    t.keys("esc");
+    assert!(t.a.overlay.is_none());
+    // Fareyle satır seçilir, tekerlek kaydırır, dışına basınca kapanır.
+    t.keys("shift+f1");
+    t.draw();
+    t.click_on("rbx");
+    assert!(t.a.overlay.is_some());
+    assert_eq!(code(&mut t), "rbx");
+    // Projenin sürümü başlıkta yazar.
+    t.a.open(&t.path("b.rs"), None);
+    t.keys("alt+q left");
+    t.draw();
+    assert!(t.screen().contains("Rust 1.70 ·") && t.screen().contains("1.86+"), "{}", t.screen());
+    // Düzenlenen gömülü not kullanıcının klasörüne kopyalanır ve öne geçer.
+    t.keys("f2");
+    let p = t.a.current_path().unwrap();
+    assert!(p.starts_with(crate::notes::dir()) && p.ends_with("rust.md"));
+    t.keys("ctrl+a").text("# Benim").keys("enter").text("kendi notum").keys("ctrl+s");
+    t.a.open(&t.path("b.rs"), None);
+    t.keys("shift+f1");
+    t.draw();
+    assert!(t.screen().contains("kendi notum"), "{}", t.screen());
+    t.keys("esc");
+    // Notu olmayan dosyada bütün notlar listelenir.
+    t.a.open(&t.path("c.txt"), None);
+    t.keys("shift+f1").text("git");
+    t.keys("enter");
+    t.draw();
+    assert!(t.screen().contains("Git · Her gün"), "{}", t.screen());
+    // Dar ve kısa pencerede taşmaz, seçim görünür kalır.
+    t.keys("esc");
+    t.term.backend_mut().resize(40, 12);
+    t.a.handle(Msg::Input(Event::Resize(40, 12)));
+    t.a.open(&t.path("a.asm"), None);
+    t.keys("shift+f1 end down down down down down down down down down down down down");
+    t.draw();
+    assert!(t.screen().contains("xmm0–7"), "{}", t.screen());
+}

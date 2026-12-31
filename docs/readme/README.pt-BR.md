@@ -60,6 +60,7 @@ yont -s work            # abre a sessão "work"
 | `F6` | Alternar entre áreas |
 | `Ctrl+B` | Mostrar / ocultar o painel lateral |
 | `F1` | Todos os atalhos |
+| `Shift+F1` | Notas rápidas deste arquivo |
 
 Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Arquivo → Abrir configurações**).
 
@@ -68,6 +69,8 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 ![Depuração: variáveis, pilha de chamadas e pontos de interrupção](../../assets/screenshots/en-debug.png)
 
 ![Assembly: registradores, pilha e execução passo a passo de um programa RISC-V](../../assets/screenshots/en-asm.png)
+
+![Notas rápidas: os registradores do processador em uma tela](../../assets/screenshots/en-notes.png)
 
 | Commits e diferenças | Visualização de Markdown |
 |---|---|
@@ -85,6 +88,7 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Sessões:** **Arquivo → Salvar sessão** guarda com um nome os espaços de trabalho, painéis e abas e os atualiza enquanto você trabalha. **Arquivo → Abrir sessão** (`Alt+L`) alterna entre elas.
 - **Executar:** `F5` ou **▶** encontra o projeto do arquivo aberto e lista o que pode ser executado: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou o próprio arquivo. A escolha é lembrada por projeto; você também pode digitar seu comando ou o caminho da ferramenta. A seta ao lado (`Shift+F5`) abre as outras opções.
 - **Depuração:** clique no número de uma linha ou pressione `F9` para criar um ponto de interrupção e inicie com `Ctrl+F5`. Quando o programa para, você vê as variáveis e a pilha de chamadas; `F5` continua, `F10` executa a próxima linha, `F11` entra na chamada. Funciona com Funciona com Python (debugpy), C, C++ e Rust (gdb 14 ou lldb-dap), JavaScript e TypeScript (js-debug), C# (netcoredbg) e GDScript do Godot.
+- **Notas rápidas:** `Shift+F1` abre um lembrete de uma tela para a linguagem, o processador ou a biblioteca do arquivo aberto: registradores e regras de chamada, formatos, funções comuns e o que chegou em cada versão. A palavra sob o cursor vem selecionada, digitar filtra, `Enter` copia. Linhas que a versão do seu projeto não tem ficam esmaecidas. São arquivos Markdown que você pode mudar ou adicionar; o texto está em inglês.
 - **Assembly:** sintaxes NASM, FASM e GNU para x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x e SPARC. `F5` monta e executa; programas para outros processadores e para as placas Arduino Uno e ARM Cortex-M rodam no QEMU (Linux). Na depuração você avança uma instrução por vez e vê registradores, flags, pilha e código de máquina. O processador é reconhecido pelo arquivo; clique nele na barra de status para mudar.
 - **Placas:** em projetos PlatformIO, `Shift+F5` lista compilar, enviar, enviar e monitorar e testar para cada placa. **Monitor serial**, na lista de comandos, permite escolher porta e velocidade mesmo sem projeto.
 - **Python:** a barra de status mostra a versão e o ambiente virtual do arquivo aberto. Clique para escolher uma versão instalada ou um ambiente do projeto, ou criar um novo. Executar, novos terminais e o servidor de linguagem usam a sua escolha.

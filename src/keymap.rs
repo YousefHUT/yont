@@ -152,6 +152,8 @@ commands! {
     GoBack, "geri-don", "Kod: Önceki konuma dön", "Code: Go back", ["alt+o"];
     References, "kullanimlar", "Kod: Kullanımları bul", "Code: Find uses", ["shift+f12", "alt+r"];
     Rename, "yeniden-adlandir", "Kod: Yeniden adlandır…", "Code: Rename…", ["f8"];
+    Notes, "", "Notlar: Bu dosyanın hatırlatma notu", "Notes: Quick reference for this file", ["shift+f1", "alt+q"];
+    AllNotes, "", "Notlar: Bütün notlar…", "Notes: All notes…", [];
     Hover, "aciklama", "Kod: Açıklama göster", "Code: Show info", ["alt+h"];
     Complete, "tamamla", "Kod: Tamamla", "Code: Complete", ["ctrl+space"];
     NextProblem, "sonraki-sorun", "Kod: Sonraki sorun", "Code: Next problem", ["shift+f9"];

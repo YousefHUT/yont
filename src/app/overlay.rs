@@ -139,6 +139,8 @@ pub enum Overlay {
     Prompt(Prompt),
     /// Soru.
     Confirm(Confirm),
+    /// Hatırlatma notu.
+    Note(super::notes::View),
 }
 
 impl Picker {

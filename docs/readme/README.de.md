@@ -60,6 +60,7 @@ yont -s work            # Sitzung „work“ öffnen
 | `F6` | Zwischen Bereichen wechseln |
 | `Ctrl+B` | Seitenleiste ein- / ausblenden |
 | `F1` | Alle Tastenkürzel |
+| `Shift+F1` | Kurznotizen zu dieser Datei |
 
 Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einstellungsdatei ändern (**Datei → Einstellungsdatei öffnen**).
 
@@ -68,6 +69,8 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 ![Debuggen: Variablen, Aufrufliste und Haltepunkte](../../assets/screenshots/en-debug.png)
 
 ![Assembler: Register, Stack und schrittweise Ausführung eines RISC-V-Programms](../../assets/screenshots/en-asm.png)
+
+![Kurznotizen: die Register des Prozessors auf einer Seite](../../assets/screenshots/en-notes.png)
 
 | Commits und Diffs | Markdown-Vorschau |
 |---|---|
@@ -85,6 +88,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen.
 - **Ausführen:** `F5` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich. Der Pfeil daneben (`Shift+F5`) öffnet die übrigen Optionen.
 - **Debuggen:** Klicke auf eine Zeilennummer oder drücke `F9` für einen Haltepunkt und starte mit `Ctrl+F5`. Hält das Programm an, siehst du Variablen und Aufrufliste; `F5` setzt fort, `F10` führt die nächste Zeile aus, `F11` springt in den Aufruf. Funktioniert mit Funktioniert mit Python (debugpy), C, C++ und Rust (gdb 14 oder lldb-dap), JavaScript und TypeScript (js-debug), C# (netcoredbg) sowie GDScript in Godot.
+- **Kurznotizen:** `Shift+F1` öffnet eine Bildschirmseite zur Sprache, zum Prozessor oder zur Bibliothek der offenen Datei: Register und Aufrufregeln, Formate, häufige Funktionen und welche Version was gebracht hat. Das Wort am Cursor ist ausgewählt, Tippen filtert, `Enter` kopiert. Zeilen, die deine Projektversion nicht kennt, sind blass. Notizen sind Markdown-Dateien, die du ändern und ergänzen kannst; ihr Text ist englisch.
 - **Assembler:** NASM-, FASM- und GNU-Syntax für x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x und SPARC. `F5` übersetzt und startet; Programme für andere Prozessoren sowie für Arduino Uno und ARM Cortex-M laufen in QEMU (Linux). Beim Debuggen gehst du Befehl für Befehl vor und siehst Register, Flags, Stack und Maschinencode. Der Prozessor wird aus der Datei erkannt; ein Klick in der Statusleiste ändert ihn.
 - **Boards:** In PlatformIO-Projekten zeigt `Shift+F5` für jedes Board Bauen, Hochladen, Hochladen mit Monitor und Testen. **Serieller Monitor** in der Befehlsliste lässt dich Schnittstelle und Geschwindigkeit wählen, auch ohne Projekt.
 - **Python:** Die Statusleiste zeigt Version und virtuelle Umgebung der offenen Datei. Ein Klick wählt eine installierte Version oder eine Umgebung im Projekt oder erstellt eine neue. Ausführen, neue Terminals und der Sprachserver verwenden die Auswahl.

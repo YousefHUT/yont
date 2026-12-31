@@ -322,6 +322,7 @@ impl App {
                 }
                 self.try_theme();
             }
+            Some(Overlay::Note(_)) => self.note_key(k, cmd),
             Some(Overlay::Prompt(_)) => match k.code {
                 KeyCode::Esc => self.overlay = None,
                 KeyCode::Enter => {
@@ -1260,6 +1261,9 @@ impl App {
         let mv = |s: usize, max: usize| (s as isize + d).clamp(0, max as isize) as usize;
         match h {
             _ if self.overlay.is_some() => {
+                if matches!(self.overlay, Some(Overlay::Note(_))) {
+                    return self.note_wheel(d > 0);
+                }
                 if let Some(Overlay::Pick(p)) = &mut self.overlay
                     && !p.shown.is_empty()
                 {

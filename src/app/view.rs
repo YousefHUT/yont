@@ -83,7 +83,7 @@ fn shine(c: &mut Cells, r: Rect, t: &Theme) {
 }
 
 /// Kenarlıklı, başlıklı kutu çizer.
-fn frame_box(c: &mut Cells, r: Rect, title: &str, t: &Theme) {
+pub(super) fn frame_box(c: &mut Cells, r: Rect, title: &str, t: &Theme) {
     fill(c, r, Style::new().bg(t.panel).fg(t.fg));
     let st = Style::new().fg(t.faint).bg(t.panel);
     let line = "─".repeat(r.width.saturating_sub(2) as usize);
@@ -2169,6 +2169,7 @@ impl App {
                     Style::new().bg(t.panel).fg(t.dim),
                 );
             }
+            Overlay::Note(v) => self.draw_note(c, area, v),
             Overlay::Confirm(k) => {
                 let max = (area.width - 2).min(72);
                 let lines: Vec<String> =
