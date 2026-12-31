@@ -95,10 +95,14 @@ commands! {
     ProjectSearch, "projede-ara", "Ara: Projede ara", "Search: Search project", ["alt+f"];
     GotoLine, "satira-git", "Gezin: Satır numarası…", "Go: Line number…", ["ctrl+l"];
     NextPane, "bolme-degistir", "Görünüm: Sonraki bölme", "View: Next pane", ["ctrl+w"];
-    Split, "bol", "Görünüm: Yan yana böl / birleştir", "View: Split / join side by side", ["alt+v"];
+    Split, "bol", "Görünüm: İkiye böl / birleştir", "View: Split / join", ["alt+v"];
     PrevTab, "onceki-sekme", "Sekme: Önceki", "Tab: Previous", ["alt+,", "ctrl+pageup"];
     NextTab, "sonraki-sekme", "Sekme: Sonraki", "Tab: Next", ["alt+.", "ctrl+pagedown"];
+    TabLeft, "sekme-sola", "Sekme: Sola taşı", "Tab: Move left", ["alt+pageup"];
+    TabRight, "sekme-saga", "Sekme: Sağa taşı", "Tab: Move right", ["alt+pagedown"];
+    TabAcross, "sekme-karsiya", "Sekme: Öbür bölmeye taşı", "Tab: Move to the other pane", ["alt+w"];
     Sidebar, "kenar-paneli", "Görünüm: Kenar paneli", "View: Side panel", ["ctrl+b"];
+    BottomBar, "alt-cubuk", "Görünüm: Alt çubuk (dikey pencere)", "View: Bottom bar (tall window)", [];
     FocusNext, "odak", "Görünüm: Odağı değiştir", "View: Move focus", ["f6"];
     ToggleWrap, "satir-kaydir", "Görünüm: Satır kaydırma", "View: Line wrap", ["alt+z"];
     ToggleHidden, "gizli-dosyalar", "Dosyalar: Gizlileri göster / sakla", "Files: Show / hide ignored", [];

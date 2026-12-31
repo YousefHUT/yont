@@ -1,5 +1,6 @@
 //! Üst menü, tema ve dil listeleri, klasör seçici.
 
+use super::layout::Mode;
 use super::overlay::{Item, Kind, Overlay, Picker};
 use super::shell::name;
 use super::{Act, App, Level, Panel};
@@ -143,7 +144,10 @@ impl App {
                     .flat_map(|p| &p.tabs)
                     .any(|t| matches!(t, super::Tab::Preview { .. }));
                 let p = |c, k| self.check(c, self.sidebar && self.panel == k);
-                vec![
+                let bar = self
+                    .vertical()
+                    .then(|| self.check(C::BottomBar, self.state.bottom_bar.unwrap_or(true)));
+                let mut v = vec![
                     e(C::ToggleTheme),
                     e(C::Language),
                     sep(),
@@ -163,15 +167,18 @@ impl App {
                     sep(),
                     e(C::Palette),
                     e(C::Help),
-                ]
+                ];
+                // Yalnızca dikey pencerede işe yarar.
+                v.splice(4..4, bar);
+                v
             }
         }
     }
 
     pub fn open_menu(&mut self, i: usize) {
-        let mobile = self.layout.as_ref().is_some_and(|l| l.menu.is_none());
+        let mobile = self.layout.as_ref().is_some_and(|l| l.mode == Mode::Mobile);
         let x = if mobile {
-            self.size.0
+            0
         } else {
             3 + titles().iter().take(i).map(|t| t.width() as u16 + 2).sum::<u16>()
         };
@@ -189,8 +196,25 @@ impl App {
             .enumerate()
             .map(|(i, t)| Item::new(format!("{t}  ›"), "", Act::Menu(i)))
             .collect();
+        v.push(Item::new(C::Sidebar.parts().1, self.keys.label(C::Sidebar), Act::Cmd(C::Sidebar)));
         v.push(Item::new(s!("Komutlar", "Commands"), "", Act::Cmd(C::Palette)));
-        self.menu((self.size.0, 1), v);
+        self.menu((0, 1), v);
+    }
+
+    /// Alt çubuğa sığmayan paneller; liste çubuğun hemen üstünde açılır.
+    pub fn more_menu(&mut self) {
+        let p = |c, k| self.check(c, self.sidebar && self.panel == k);
+        let v = vec![
+            p(C::ShowChanges, Panel::Changes),
+            p(C::ShowGraph, Panel::Graph),
+            p(C::ShowProblems, Panel::Problems),
+            Item::new(SEPARATOR, "", Act::None),
+            self.entry(C::Palette),
+        ];
+        let y = self.size.1.saturating_sub(v.len() as u16 + 3);
+        let x =
+            self.layout.as_ref().and_then(|l| l.nav).map_or(0, |n| n.right().saturating_sub(12));
+        self.menu((x, y), v);
     }
 
     pub fn theme_menu(&mut self) {

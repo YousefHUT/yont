@@ -20,6 +20,8 @@ pub enum Drag {
     SplitX,
     SplitY,
     Term(bool),
+    /// Sekme: (bölme, sıra) ve basılan yer.
+    Tab((usize, usize), (u16, u16)),
 }
 
 impl App {
@@ -338,6 +340,7 @@ impl App {
                     self.act(a);
                 }
             }
+            KeyCode::Right if panel == Panel::Files && self.folded => self.folded = false,
             KeyCode::Right | KeyCode::Left if panel == Panel::Files => {
                 let want = k.code == KeyCode::Right;
                 if let Some(r) = self.tree.rows.get(l.sel).cloned() {
@@ -492,8 +495,16 @@ impl App {
                     self.term_mouse(x, y, m);
                 }
                 Some(Drag::SplitX | Drag::SplitY) => {
-                    let (w, h) = (self.state.sidebar_width, self.state.terminal_height);
-                    self.state.update(|s| (s.sidebar_width, s.terminal_height) = (w, h));
+                    let s = &self.state;
+                    let v = (s.sidebar_width, s.terminal_height, s.panel_height);
+                    self.state.update(|s| {
+                        (s.sidebar_width, s.terminal_height, s.panel_height) = v;
+                    });
+                }
+                Some(Drag::Tab(from, _)) => {
+                    if let Some(to) = self.drop.take() {
+                        self.move_tab(from, to);
+                    }
                 }
                 Some(_) => {}
                 None => {
@@ -591,6 +602,9 @@ impl App {
                     // Kutudaki düğme kutuyu kapatır.
                     if matches!(self.overlay, Some(Overlay::Confirm(_))) {
                         self.overlay = None;
+                    }
+                    if let Act::SelectTab(p, i) = a {
+                        self.drag = Some(Drag::Tab((p, i), (x, y)));
                     }
                     self.act(a);
                 }
@@ -926,8 +940,14 @@ impl App {
             }
             Some(Drag::Scrollbar(p, r)) => self.scroll_to(p, r, y),
             Some(Drag::Minimap(p)) => self.minimap_to(p, y),
+            Some(Drag::Tab(from, at)) => {
+                self.drop = if (x, y) == at { None } else { self.drop_at(from.0, x, y) };
+            }
             Some(Drag::SplitX) => {
                 self.state.sidebar_width = Some(x.clamp(18, self.size.0.saturating_sub(20).max(18)))
+            }
+            Some(Drag::SplitY) if self.vertical() => {
+                self.state.panel_height = Some(self.size.1.saturating_sub(y + 1).max(5))
             }
             Some(Drag::SplitY) => {
                 self.state.terminal_height = Some(self.size.1.saturating_sub(y + 1).max(4))
@@ -951,6 +971,24 @@ impl App {
             }
             None => {}
         }
+    }
+
+    /// Farenin altına bırakılan sekmenin gideceği bölme ve sıra.
+    fn drop_at(&self, from: usize, x: u16, y: u16) -> Option<(usize, usize)> {
+        let at = (x, y).into();
+        let l = self.layout.as_ref()?;
+        let p = l.panes.iter().find(|p| p.tabs.contains(at) || p.body.contains(at))?;
+        let end = (p.index, self.panes[p.index].tabs.len());
+        if !p.tabs.contains(at) {
+            return (p.index != from).then_some(end);
+        }
+        let over = self.hits.iter().find_map(|(r, h)| match h {
+            Hit::Act(Act::SelectTab(k, i)) if *k == p.index && r.contains(at) => {
+                Some((*k, i + usize::from(x >= r.x + r.width / 2)))
+            }
+            _ => None,
+        });
+        over.or(Some(end))
     }
 
     fn wheel(&mut self, x: u16, y: u16, up: bool, m: MouseEvent) {

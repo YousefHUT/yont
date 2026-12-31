@@ -111,9 +111,13 @@ impl App {
         fill(c, area, Style::new().bg(t.bg).fg(t.fg));
         self.hits.clear();
         self.hits.push((area, Hit::Outside));
+        let bar = self.state.bottom_bar.unwrap_or(true);
+        let nav: usize = self.nav_items().iter().map(|i| i.0.width() + 2).sum();
         let l = layout::compute(
             area,
             &layout::Input {
+                nav: bar.then_some(nav as u16 + 1),
+                panel_height: self.state.panel_height,
                 menu: menus::width(),
                 sidebar: self.sidebar,
                 sidebar_width: self.state.sidebar_width.unwrap_or(30),
@@ -141,11 +145,7 @@ impl App {
         let mut cur: Cursor = None;
         for p in &l.panes {
             let on = p.index == self.pane && self.focus == Focus::Editor;
-            if l.mode == Mode::Mobile {
-                self.draw_title(c, p.tabs)
-            } else {
-                self.draw_tabs(c, p.tabs, p.index)
-            }
+            self.draw_tabs(c, p.tabs, p.index);
             let k = self.draw_pane(c, p.body, p.index, on);
             cur = cur.or(k.filter(|_| on));
         }
@@ -157,7 +157,7 @@ impl App {
             }
         }
         if let Some(r) = l.sidebar {
-            let k = self.draw_sidebar(c, r, l.mode);
+            let k = self.draw_sidebar(c, r, &l);
             cur = cur.or(k.filter(|_| self.focus == Focus::Sidebar));
         }
         if let Some(r) = l.split_x {
@@ -183,8 +183,10 @@ impl App {
         } else {
             cur = self.draw_overlay(c, area);
         }
-        if l.mode == Mode::Mobile {
-            self.draw_toast(c, Rect { height: 1, ..area });
+        if l.vertical() {
+            // Bildirim alt düğmelerin üstünü kapatmaz.
+            let up = 1 + u16::from(l.nav.is_some() || l.status.is_some());
+            self.draw_toast(c, Rect { y: area.bottom() - up, height: 1, ..area });
         }
         self.glow = self.glow_at();
         if let Some(r) = self.glow {
@@ -218,6 +220,16 @@ impl App {
             Some(Overlay::Pick(p)) => p.menu,
             _ => None,
         };
+        if self.layout.as_ref().is_some_and(|l| l.mode == Mode::Mobile) {
+            let st = if self.overlay.is_some() {
+                Style::new().bg(t.raised).fg(t.accent)
+            } else {
+                Style::new().bg(t.deep).fg(t.accent)
+            };
+            put(c, r.x, r.y, 3, " ≡ ", st.add_modifier(Modifier::BOLD));
+            self.hits.push((r, Hit::Act(Act::MobileMenu)));
+            return;
+        }
         // Kenar panelini açıp kapatan düğme her zaman aynı yerdedir.
         put(
             c,
@@ -258,6 +270,19 @@ impl App {
         while first < active && w[first..=active].iter().sum::<usize>() > r.width as usize - 4 {
             first += 1;
         }
+        // Sığmayan ya da görünmeyen bölmedeki sekmelere listeden ulaşılır.
+        let hidden = self.layout.as_ref().is_some_and(|l| l.panes.len() < self.panes.len());
+        let full = r;
+        let mut r = r;
+        let list = hidden || w.iter().sum::<usize>() > r.width as usize;
+        if list {
+            r.width = r.width.saturating_sub(3);
+            put(c, r.right(), r.y, 3, " ▾ ", Style::new().fg(t.dim).bg(t.deep));
+            self.hits.push((
+                Rect { x: r.right(), width: full.width - r.width, ..r },
+                Hit::Act(Act::Tabs(k)),
+            ));
+        }
         let mut x = r.x;
         if first > 0 {
             x += put(c, x, r.y, 2, "‹ ", Style::new().fg(t.dim).bg(t.deep));
@@ -296,90 +321,64 @@ impl App {
             put(c, x, r.y, 3, " + ", Style::new().fg(t.faint).bg(t.deep));
             self.hits.push((Rect { x, width: 3, ..r }, Hit::Act(Act::Cmd(Command::NewTab))));
         }
+        // Sürüklenen sekmenin gireceği yer.
+        if let Some((_, i)) = self.drop.filter(|d| d.0 == k) {
+            let tab = |i| {
+                self.hits.iter().find_map(|(r, h)| {
+                    matches!(h, Hit::Act(Act::SelectTab(a, b)) if (*a, *b) == (k, i)).then_some(*r)
+                })
+            };
+            let at = tab(i).map_or(x, |r| r.x).min(r.right().saturating_sub(1));
+            put(c, at, r.y, 1, "▎", Style::new().fg(t.accent).bg(t.raised));
+        }
     }
 
-    /// Mobil düzende tek dosya başlığı.
-    fn draw_title(&mut self, c: &mut Cells, r: Rect) {
-        let t = self.theme;
-        fill(c, r, Style::new().bg(t.deep));
-        let p = &self.panes[self.pane];
-        let n = p.tabs.len();
-        let title = if n > 0 { self.tab_title(self.pane, p.active) } else { "yont".into() };
-        let dirty = p.tabs.get(p.active).is_some_and(|t| self.dirty(t));
-        let st = Style::new().bg(t.deep).fg(t.fg).add_modifier(Modifier::BOLD);
-        let mut x = r.x + 1;
-        x += put(c, x, r.y, r.width.saturating_sub(18), &title, st);
-        if dirty {
-            x += put(c, x, r.y, 2, " ●", Style::new().fg(t.orange).bg(t.deep));
-        }
-        if n > 0 {
-            x += put(
-                c,
-                x,
-                r.y,
-                6,
-                &if n > 1 { format!(" ▾ {n}") } else { " ▾".into() },
-                Style::new().fg(t.dim).bg(t.deep),
-            );
-            self.hits.push((Rect { width: x - r.x, ..r }, Hit::Act(Act::Tabs)));
-        }
-        let pos = self
-            .current_doc()
-            .map(|d| d.d.buffer.line_col(d.d.buffer.primary().head))
-            .map(|(l, k)| format!("{}:{}", l + 1, k + 1))
-            .unwrap_or_default();
-        put(
-            c,
-            r.right().saturating_sub(5 + pos.len() as u16),
-            r.y,
-            12,
-            &pos,
-            Style::new().fg(t.dim).bg(t.deep),
-        );
-        put(c, r.right() - 4, r.y, 4, "  ≡ ", Style::new().fg(t.accent).bg(t.deep));
-        self.hits.push((Rect { x: r.right() - 5, width: 5, ..r }, Hit::Act(Act::MobileMenu)));
+    /// Dikey pencerenin alt satırındaki düğmeler: yazı, açık mı, iş.
+    fn nav_items(&self) -> Vec<(String, bool, Act)> {
+        let count = |n: usize| if n > 0 { format!(" {n}") } else { String::new() };
+        let l = self.layout.as_ref();
+        let side = l.is_some_and(|l| l.sidebar.is_some());
+        let on = |p| side && self.panel == p;
+        let rare = on(Panel::Graph) || on(Panel::Changes) || on(Panel::Problems);
+        vec![
+            (s!("Proje", "Tree").into(), on(Panel::Files), Act::Panel(Panel::Files)),
+            (s!("Ara", "Find").into(), on(Panel::Search), Act::Panel(Panel::Search)),
+            (
+                format!("Git{}", count(self.git.as_ref().map_or(0, |g| g.entries.len()))),
+                on(Panel::Git),
+                Act::Panel(Panel::Git),
+            ),
+            (
+                s!("Terminal", "Terminal").into(),
+                l.is_some_and(|l| l.terminal.is_some()),
+                Act::Cmd(Command::Terminal),
+            ),
+            (
+                match self.panel {
+                    Panel::Graph if rare => format!("{} ⋯", s!("Graf", "Graph")),
+                    Panel::Changes if rare => format!("{} ⋯", s!("Değişim", "Edits")),
+                    Panel::Problems if rare => format!("{} ⋯", s!("Sorunlar", "Problems")),
+                    _ => format!("⋯{}", count(self.changes.len())),
+                },
+                rare,
+                Act::MorePanels,
+            ),
+        ]
     }
 
     fn draw_nav(&mut self, c: &mut Cells, r: Rect) {
         let t = self.theme;
         fill(c, r, Style::new().bg(t.deep));
-        let count = |n: usize| if n > 0 { format!(" {n}") } else { String::new() };
-        let changes = count(self.changes.len());
-        let git = count(self.git.as_ref().map_or(0, |g| g.entries.len()));
-        let side = self.layout.as_ref().is_some_and(|l| l.sidebar.is_some());
-        let term = self.layout.as_ref().is_some_and(|l| l.terminal.is_some());
-        let on = |p| side && self.panel == p;
-        let v = [
-            (s!("Kod", "Code").to_string(), !side && !term, Act::ShowEditor),
-            (s!("Proje", "Tree").into(), on(Panel::Files), Act::Panel(Panel::Files)),
-            (s!("Ara", "Find").into(), on(Panel::Search), Act::Panel(Panel::Search)),
-            (format!("Git{git}"), on(Panel::Git), Act::Panel(Panel::Git)),
-            (
-                format!("{}{changes}", s!("Değişim", "Edits")),
-                on(Panel::Changes),
-                Act::Panel(Panel::Changes),
-            ),
-            (s!("Graf", "Graph").into(), on(Panel::Graph), Act::Panel(Panel::Graph)),
-            (s!("Trm", "Term").into(), term, Act::Cmd(Command::Terminal)),
-        ];
-        // Genişlik yazıyla orantılı dağıtılır; uzun ad kesilmez.
-        let total: usize = v.iter().map(|i| i.0.width() + 1).sum();
-        let mut sum = 0;
-        for (s, on, a) in v {
-            let at = |n: usize| r.x + (r.width as usize * n / total) as u16;
-            let x = at(sum);
-            sum += s.width() + 1;
-            let w = at(sum) - x;
-            let b = Rect { x, width: w, ..r };
+        let mut x = r.x;
+        for (s, on, a) in self.nav_items() {
             let st = if on {
                 Style::new().bg(t.raised).fg(t.accent).add_modifier(Modifier::BOLD)
             } else {
                 Style::new().bg(t.deep).fg(t.sub)
             };
-            fill(c, b, st);
-            let pad = w.saturating_sub(s.width() as u16) / 2;
-            put(c, x + pad, r.y + (r.height - 1) / 2, w - pad, &s, st);
-            self.hits.push((b, Hit::Act(a)));
+            let w = put(c, x, r.y, r.right().saturating_sub(x), &format!(" {s} "), st);
+            self.hits.push((Rect { x, width: w, ..r }, Hit::Act(a)));
+            x += w;
         }
     }
 
@@ -401,6 +400,9 @@ impl App {
         let t = self.theme;
         let base = Style::new().bg(t.deep).fg(t.sub);
         fill(c, r, base);
+        let vertical = self.layout.as_ref().is_some_and(|l| l.vertical());
+        // Dar pencerede yalnızca konuma yer vardır.
+        let slim = self.layout.as_ref().is_some_and(|l| l.mode == Mode::Mobile);
         let mut x = r.x;
         let mut item = |a: &mut App, c: &mut Cells, s: &str, st: Style, act: Option<Act>| {
             let w = put(c, x, r.y, r.right().saturating_sub(x), s, st);
@@ -409,7 +411,7 @@ impl App {
             }
             x += w;
         };
-        if let Some(g) = self.git.clone() {
+        if let Some(g) = self.git.clone().filter(|_| !slim) {
             let mut s = format!(" ⎇ {}", g.branch);
             if g.ahead > 0 {
                 s += &format!(" ↑{}", g.ahead);
@@ -425,7 +427,7 @@ impl App {
                 Some(Act::Cmd(Command::SwitchBranch)),
             );
         }
-        if let Some(b) = self.git_busy {
+        if let Some(b) = self.git_busy.filter(|_| !slim) {
             item(self, c, &format!(" {b}…"), base.fg(t.orange), None);
         }
         let (mut e, mut w) = (0, 0);
@@ -433,7 +435,7 @@ impl App {
             e += usize::from(d.severity == 1);
             w += usize::from(d.severity == 2);
         }
-        if e + w > 0 {
+        if e + w > 0 && !slim {
             item(
                 self,
                 c,
@@ -449,7 +451,7 @@ impl App {
                 Some(Act::Cmd(Command::ShowProblems)),
             );
         }
-        if e + w == 0 && self.lsp_error.is_some() {
+        if e + w == 0 && self.lsp_error.is_some() && !slim {
             item(
                 self,
                 c,
@@ -458,7 +460,7 @@ impl App {
                 Some(Act::Cmd(Command::ShowProblems)),
             );
         }
-        if !self.changes.is_empty() {
+        if !self.changes.is_empty() && !slim {
             item(
                 self,
                 c,
@@ -467,7 +469,7 @@ impl App {
                 Some(Act::Cmd(Command::ShowChanges)),
             );
         }
-        if let Some(b) = self.lsp_busy.clone() {
+        if let Some(b) = self.lsp_busy.clone().filter(|_| !slim) {
             item(
                 self,
                 c,
@@ -545,6 +547,9 @@ impl App {
             ),
         };
         right.push((hint, base.fg(t.dim), Some(Act::Cmd(Command::Palette))));
+        if slim {
+            right.truncate(1);
+        }
         // Dar ekranda en az gerekli olan (ipucu, sonra dil) düşer.
         while right.len() > 1
             && right.iter().map(|i| i.0.width()).sum::<usize>() + left as usize > r.right() as usize
@@ -560,7 +565,7 @@ impl App {
             }
             x += w;
         }
-        if self.toast.is_some() {
+        if self.toast.is_some() && !vertical {
             self.draw_toast(c, r);
         }
     }
@@ -1342,11 +1347,16 @@ impl App {
 
     // ---- kenar paneli ----
 
-    fn draw_sidebar(&mut self, c: &mut Cells, r: Rect, mode: Mode) -> Cursor {
+    fn draw_sidebar(&mut self, c: &mut Cells, r: Rect, l: &layout::Layout) -> Cursor {
         let t = self.theme;
         fill(c, r, Style::new().bg(t.panel).fg(t.fg));
         let mut y = r.y;
-        if mode == Mode::Mobile {
+        let bar = Rect { height: 1, ..r };
+        // Dikeyde başlık satırı sürüklenince panelin boyu değişir.
+        if l.vertical() && l.split_y.is_some() {
+            self.hits.push((bar, Hit::SplitY));
+        }
+        if l.nav.is_some() {
             let title = match self.panel {
                 Panel::Files => s!("Proje", "Project"),
                 Panel::Search => s!("Ara", "Search"),
@@ -1388,6 +1398,12 @@ impl App {
                 self.hits.push((Rect { x, y, width: w, height: 1 }, Hit::Act(Act::Panel(p))));
                 x += w + 1 - gap;
             }
+        }
+        if l.vertical() {
+            let bg = if l.nav.is_some() { t.raised } else { t.deep };
+            let b = Rect { x: r.right() - 4, width: 3, ..bar };
+            put(c, b.x, b.y, 3, " × ", Style::new().fg(t.dim).bg(bg));
+            self.hits.push((b, Hit::Act(Act::Cmd(Command::Sidebar))));
         }
         y += 1;
         let mut cur = None;
@@ -1499,10 +1515,8 @@ impl App {
             let line = Rect { y: r.y + i as u16, height: 1, ..r };
             let bg = if on { t.raised } else { t.panel };
             fill(c, line, Style::new().bg(bg));
-            self.hits.push((
-                line,
-                Hit::Act(if on { Act::Cmd(Command::AddWorkspace) } else { Act::SwitchSpace(*id) }),
-            ));
+            self.hits
+                .push((line, Hit::Act(if on { Act::FoldTree } else { Act::SwitchSpace(*id) })));
             let b = Style::new().bg(bg).fg(t.dim);
             let mut right = vec![(" × ".to_string(), b, Act::CloseSpace(*id))];
             if on {
@@ -1518,7 +1532,7 @@ impl App {
                 r.x + 1,
                 line.y,
                 w.saturating_sub(1),
-                &format!("{} {name}", if on { "▾" } else { "▸" }),
+                &format!("{} {name}", if on && !self.folded { "▾" } else { "▸" }),
                 st,
             );
         }

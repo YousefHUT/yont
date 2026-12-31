@@ -157,7 +157,7 @@ fn boyut_degisir_ve_cokme_sonrasi_kurtarir() {
         y.master.resize(PtySize { rows: h, cols: w, pixel_width: 0, pixel_height: 0 }).unwrap();
         std::thread::sleep(Duration::from_millis(150));
         y.wait("yeni eski");
-        assert_eq!(y.text().contains("Trm"), w == 44);
+        assert_eq!(y.text().contains(" ≡ "), w == 44);
     }
     // Kurtarma dosyası en geç 2 saniyede yazılır; sonra süreç zorla öldürülür.
     std::thread::sleep(Duration::from_millis(2300));

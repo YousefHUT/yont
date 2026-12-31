@@ -211,7 +211,7 @@ impl App {
                 self.state.update(|s| s.minimap = Some(on));
             }
             C::Menu => {
-                if self.layout.as_ref().is_some_and(|l| l.menu.is_none()) {
+                if self.layout.as_ref().is_some_and(|l| l.mode == layout::Mode::Mobile) {
                     self.open_mobile_menu()
                 } else {
                     self.open_menu(0)
@@ -314,6 +314,10 @@ impl App {
                 Ask::Line,
                 s!("Satır veya satır:sütun", "Line or line:column"),
             ),
+            C::BottomBar => {
+                let on = !self.state.bottom_bar.unwrap_or(true);
+                self.state.update(|s| s.bottom_bar = Some(on));
+            }
             C::NextPane => {
                 self.pane = (self.pane + 1) % self.panes.len();
                 self.focus = Focus::Editor;
@@ -334,6 +338,23 @@ impl App {
                     self.focus = Focus::Editor;
                     self.completion = None;
                     self.sync_find();
+                }
+            }
+            C::TabLeft | C::TabRight => {
+                let (k, i) = (self.pane, self.panes[self.pane].active);
+                let to = if c == C::TabLeft { i.checked_sub(1) } else { Some(i + 2) };
+                if let Some(to) = to {
+                    self.move_tab((k, i), (k, to));
+                }
+            }
+            C::TabAcross => {
+                let (k, i) = (self.pane, self.panes[self.pane].active);
+                if self.panes.len() > 1 {
+                    let to = 1 - k;
+                    self.move_tab((k, i), (to, self.panes[to].tabs.len()));
+                } else if self.panes[k].tabs.len() > 1 {
+                    self.panes.push(Pane::default());
+                    self.move_tab((k, i), (1, 0));
                 }
             }
             C::Sidebar => {
@@ -887,6 +908,40 @@ impl App {
         }
     }
 
+    /// Sekmeyi `to` sırasının önüne taşır; kaydırma yeri sekmeyle gider.
+    pub fn move_tab(&mut self, from: (usize, usize), to: (usize, usize)) {
+        let ((a, i), (b, mut j)) = (from, to);
+        if b >= self.panes.len() || self.panes.get(a).is_none_or(|p| i >= p.tabs.len()) {
+            return;
+        }
+        let p = &mut self.panes[a];
+        let t = p.tabs.remove(i);
+        if a == b {
+            j = if j > i { j - 1 } else { j }.min(p.tabs.len());
+            p.tabs.insert(j, t);
+            p.active = j;
+        } else {
+            if p.active > i || p.active >= p.tabs.len() {
+                p.active = p.active.saturating_sub(1);
+            }
+            let q = &mut self.panes[b];
+            // Dosya orada zaten açıksa ikinci sekme oluşmaz.
+            let same = |x: &Tab| matches!((x, &t), (Tab::Doc { id: m, .. }, Tab::Doc { id: n, .. }) if m == n);
+            q.active = match q.tabs.iter().position(same) {
+                Some(k) => k,
+                None => {
+                    j = j.min(q.tabs.len());
+                    q.tabs.insert(j, t);
+                    j
+                }
+            };
+            self.pane = b;
+        }
+        self.focus = Focus::Editor;
+        self.tidy_panes();
+        self.sync_find();
+    }
+
     fn toggle_preview(&mut self) {
         let find = |a: &App| {
             a.panes.iter().enumerate().find_map(|(k, p)| {
@@ -913,7 +968,7 @@ impl App {
             );
         }
         let tab = Tab::Preview { id, scroll: 0 };
-        if self.layout.as_ref().is_some_and(|l| l.mode == layout::Mode::Mobile) {
+        if self.vertical() && !self.layout.as_ref().is_some_and(|l| l.fits_two()) {
             return self.push_tab(tab);
         }
         let other = 1 - self.pane.min(1);
@@ -2258,10 +2313,7 @@ impl App {
             Act::Panel(p) => {
                 if self.sidebar
                     && self.panel == p
-                    && self
-                        .layout
-                        .as_ref()
-                        .is_some_and(|l| l.mode == layout::Mode::Mobile && l.sidebar.is_some())
+                    && self.layout.as_ref().is_some_and(|l| l.nav.is_some() && l.sidebar.is_some())
                 {
                     self.sidebar = false;
                     self.focus = Focus::Editor;
@@ -2272,11 +2324,8 @@ impl App {
                     }
                 }
             }
-            Act::ShowEditor => {
-                self.sidebar = false;
-                self.term_open = false;
-                self.focus = Focus::Editor;
-            }
+            Act::FoldTree => self.folded = !self.folded,
+            Act::MorePanels => self.more_menu(),
             Act::SelectTab(p, i) => {
                 self.pane = p.min(self.panes.len() - 1);
                 let p = &mut self.panes[self.pane];
@@ -2287,10 +2336,14 @@ impl App {
                 self.sync_find();
             }
             Act::CloseTab(p, i) => self.close_tab(p, i),
-            Act::Tabs => {
-                let k = self.pane;
-                let items = (0..self.panes[k].tabs.len())
-                    .map(|i| Item::new(self.tab_title(k, i), "", Act::SelectTab(k, i)))
+            Act::Tabs(k) => {
+                // Yer yetmediği için görünmeyen bölmenin sekmeleri de listelenir.
+                let shown =
+                    |k| self.layout.as_ref().is_none_or(|l| l.panes.iter().any(|p| p.index == k));
+                let items = (0..self.panes.len())
+                    .filter(|i| *i == k || !shown(*i))
+                    .flat_map(|k| (0..self.panes[k].tabs.len()).map(move |i| (k, i)))
+                    .map(|(k, i)| Item::new(self.tab_title(k, i), "", Act::SelectTab(k, i)))
                     .collect();
                 self.overlay =
                     Some(Overlay::Pick(Picker::list(s!("Açık sekmeler", "Open tabs"), items)));
@@ -2470,7 +2523,7 @@ impl App {
                     None => self.push_tab(Tab::Graph),
                 }
                 self.focus = Focus::Editor;
-                if self.layout.as_ref().is_some_and(|l| l.mode == layout::Mode::Mobile) {
+                if self.vertical() {
                     self.sidebar = false;
                 }
             }

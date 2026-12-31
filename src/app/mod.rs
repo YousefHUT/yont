@@ -63,10 +63,12 @@ pub enum Act {
     Open(PathBuf, Option<(usize, usize)>),
     ToggleDir(PathBuf),
     Panel(Panel),
-    ShowEditor,
+    /// Öndeki çalışma alanının dosya ağacını kapatır, açar.
+    FoldTree,
+    MorePanels,
     SelectTab(usize, usize),
     CloseTab(usize, usize),
-    Tabs,
+    Tabs(usize),
     CloseDocs(Vec<u64>),
     SaveThenClose(u64),
     ForceQuit,
@@ -339,6 +341,7 @@ pub struct App {
     pub panel: Panel,
     pub lists: HashMap<Panel, ListState>,
     pub tree: Tree,
+    pub folded: bool,
     pub files: Arc<Vec<String>>,
     pub git: Option<Status>,
     pub git_error: Option<String>,
@@ -385,6 +388,8 @@ pub struct App {
     pub raw_out: Option<String>,
     pub quit: bool,
     drag: Option<input::Drag>,
+    /// Sürüklenen sekmenin bırakılacağı yer: (bölme, sıra).
+    pub drop: Option<(usize, usize)>,
     click: Option<(Instant, u16, u16, u8)>,
     next_id: u64,
     git_asked: bool,
@@ -427,6 +432,7 @@ impl App {
                 graph::spawn(root.clone(), tx.clone())
             },
             tree: if empty { Tree::empty() } else { Tree::new(&root) },
+            folded: false,
             empty,
             space: 0,
             spaces: Vec::new(),
@@ -505,6 +511,7 @@ impl App {
             raw_out: None,
             quit: false,
             drag: None,
+            drop: None,
             click: None,
             next_id: 1,
             git_asked: false,
@@ -548,6 +555,10 @@ impl App {
             let r = work();
             let _ = tx.send(Msg::Done(Box::new(move |a| done(a, r))));
         });
+    }
+
+    pub fn vertical(&self) -> bool {
+        self.layout.as_ref().is_some_and(|l| l.vertical())
     }
 
     pub fn rel(&self, p: &Path) -> String {
@@ -702,8 +713,7 @@ impl App {
         self.focus = Focus::Editor;
         self.panes[self.pane].follow = true;
         // Küçük ekranda panel dosyanın üstünü kapatıyorsa kapanır.
-        if self.layout.as_ref().is_some_and(|l| l.mode == layout::Mode::Mobile && self.size.1 < 30)
-        {
+        if self.vertical() && self.size.1 < layout::SHORT {
             self.sidebar = false;
             self.term_open = false;
         }

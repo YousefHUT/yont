@@ -219,6 +219,10 @@ pub struct State {
     pub trusted: BTreeMap<PathBuf, bool>,
     pub sidebar_width: Option<u16>,
     pub terminal_height: Option<u16>,
+    /// Dikey pencerede editörün altındaki panelin boyu.
+    pub panel_height: Option<u16>,
+    /// Dikey pencerede panel düğmeleri alttaki satırda mı.
+    pub bottom_bar: Option<bool>,
     pub theme: Option<String>,
     pub lang: Option<String>,
     pub minimap: Option<bool>,

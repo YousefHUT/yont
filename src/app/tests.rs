@@ -238,19 +238,140 @@ fn bes_boyutta_cizilir_ve_durum_korunur() {
     }
 }
 
+/// Alt çubuk ayarı bütün testlerin ortak durum dosyasındadır.
+static BAR: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn mobil_gezinme() {
+    let _one = BAR.lock();
     let mut t = T::new(&[("a.rs", "fn a() {}\n"), ("b.rs", "fn b() {}\n")], 44, 26);
     assert_eq!(t.a.layout.as_ref().unwrap().mode, layout::Mode::Mobile);
     t.click_on("a.rs");
     // Kısa ekranda dosya açılınca panel kapanır.
     assert!(t.screen().contains("fn a()") && !t.screen().contains("b.rs"), "{}", t.screen());
     t.click_on("Proje");
-    t.click_on("b.rs");
-    t.click_on("b.rs ▾");
-    assert!(t.screen().contains("Açık sekmeler"));
+    let (x, y) = t.find("  b.rs");
+    t.click(x + 3, y);
+    // Sekmeler darda da görünür; menü sol üstte kalır.
+    assert!(t.screen().starts_with(" ≡  a.rs  ×  b.rs  ×"), "{}", t.screen());
     t.click_on("a.rs");
     assert!(t.screen().contains("fn a()"));
+    t.click(1, 0);
+    assert!(t.screen().contains("Dosya  ›"), "{}", t.screen());
+    t.click_on("Görünüm  ›");
+    t.click_on("Alt çubuk");
+    assert!(!t.screen().contains("Terminal"), "{}", t.screen());
+    assert_eq!(State::load().bottom_bar, Some(false));
+    State::load().update(|s| s.bottom_bar = None);
+}
+
+#[test]
+fn dikey_pencere() {
+    let _one = BAR.lock();
+    let mut t = repo(&[("a.rs", "fn a() {}\n"), ("b.md", "# Başlık\n")], 96, 64);
+    t.a.open(&t.path("a.rs"), None);
+    t.a.open(&t.path("b.md"), None);
+    t.draw();
+    let scr = t.screen();
+    let last = scr.lines().last().unwrap();
+    assert!(scr.starts_with(" «  Dosya  Düzen  Görünüm"), "{scr}");
+    assert!(last.contains("Proje") && last.contains("⎇ ana") && last.contains("1:1"), "{scr}");
+    // Bölme ve önizleme alt alta açılır.
+    t.keys("alt+v");
+    let l = t.a.layout.clone().unwrap();
+    assert!(l.panes.len() == 2 && l.panes[0].body.x == l.panes[1].body.x);
+    t.keys("alt+v f5");
+    assert_eq!(t.a.layout.as_ref().unwrap().panes.len(), 2);
+    t.keys("f5");
+    // Panel üst kenarından sürüklenir, düğmesiyle kapanır.
+    let y = t.a.layout.as_ref().unwrap().sidebar.unwrap().y;
+    let (down, drag, up) = (
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Drag(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    );
+    t.mouse(down, 40, y, KeyModifiers::NONE);
+    t.mouse(drag, 40, y + 10, KeyModifiers::NONE);
+    t.mouse(up, 40, y + 10, KeyModifiers::NONE);
+    assert_eq!(t.a.layout.as_ref().unwrap().sidebar.unwrap().y, y + 10);
+    State::load().update(|s| s.panel_height = None);
+    t.click_on("⋯");
+    t.click_on("Bağlam grafı");
+    assert!(t.screen().lines().last().unwrap().contains("Graf ⋯"), "{}", t.screen());
+    // Açık panelin düğmesi onu kapatır.
+    for open in [true, false] {
+        let x = t.screen().lines().last().unwrap().find("Git").unwrap() as u16;
+        t.click(x, 63);
+        assert_eq!((t.a.sidebar, t.a.panel), (open, Panel::Git));
+    }
+}
+
+#[test]
+fn kok_satiri_agaci_kapatir() {
+    let mut t = T::new(&[("a.rs", "")], 120, 30);
+    let name = format!("▾ {}", shell::name(&t.a.root));
+    t.a.spaces = vec![(0, shell::name(&t.a.root), t.a.root.clone())];
+    t.draw();
+    t.click_on(&name);
+    assert!(t.a.overlay.is_none() && !t.screen().contains("a.rs"), "{}", t.screen());
+    t.click_on(&name.replace('▾', "▸"));
+    assert!(t.screen().contains("a.rs"));
+}
+
+#[test]
+fn sekme_tasima() {
+    let mut t = T::new(&[("a.rs", ""), ("b.rs", ""), ("c.rs", "")], 160, 30);
+    for f in ["a.rs", "b.rs", "c.rs"] {
+        t.a.open(&t.path(f), None);
+    }
+    t.draw();
+    let names = |t: &T, k: usize| -> String {
+        (0..t.a.panes[k].tabs.len()).map(|i| t.a.tab_title(k, i).replace(".rs", "")).collect()
+    };
+    t.keys("alt+pageup alt+pageup alt+pageup");
+    assert_eq!((names(&t, 0).as_str(), t.a.panes[0].active), ("cab", 0));
+    t.keys("alt+pagedown");
+    assert_eq!((names(&t, 0).as_str(), t.a.panes[0].active), ("acb", 1));
+    // Bölme yokken karşıya taşımak bölmeyi açar; metin ve kaydedilmemişlik korunur.
+    t.text("kirli").keys("alt+w");
+    assert_eq!((names(&t, 0), names(&t, 1), t.a.pane), ("ab".into(), "c".into(), 1));
+    assert_eq!(t.body(), "kirli");
+    // Sürükleyerek: a sekmesi ikinci bölmenin sonuna.
+    let (down, drag, up) = (
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Drag(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    );
+    let tab = |t: &T, k: usize, i: usize| {
+        t.a.hits
+            .iter()
+            .find(|h| h.1 == Hit::Act(Act::SelectTab(k, i)))
+            .map(|h| (h.0.x + 1, h.0.y))
+            .unwrap()
+    };
+    let go = |t: &mut T, from: (u16, u16), to: (u16, u16)| {
+        t.mouse(down, from.0, from.1, KeyModifiers::NONE);
+        t.mouse(drag, to.0, to.1, KeyModifiers::NONE);
+        assert!(t.screen().contains('▎'), "{}", t.screen());
+        t.mouse(up, to.0, to.1, KeyModifiers::NONE);
+    };
+    let (a, body) = (tab(&t, 0, 0), t.a.layout.as_ref().unwrap().panes[1].body);
+    go(&mut t, a, (body.x + 20, body.y + 9));
+    assert_eq!((names(&t, 0), names(&t, 1)), ("b".into(), "ca".into()));
+    let (a, c) = (tab(&t, 1, 1), tab(&t, 1, 0));
+    go(&mut t, a, c);
+    assert_eq!(names(&t, 1), "ac");
+    // Son sekmesi giden bölme kapanır.
+    let (b, end) = (tab(&t, 0, 0), t.a.layout.as_ref().unwrap().panes[1].tabs);
+    go(&mut t, b, (end.right() - 4, end.y));
+    assert_eq!((t.a.panes.len(), names(&t, 0).as_str(), t.a.pane), (1, "acb", 0));
+    // Aynı dosya iki bölmedeyken taşımak kopya üretmez.
+    t.keys("alt+v alt+w");
+    assert_eq!((t.a.panes.len(), names(&t, 0).as_str()), (1, "acb"));
+    // Yerinden oynamayan basış yalnızca seçer.
+    let a = tab(&t, 0, 0);
+    t.click(a.0, a.1);
+    assert_eq!((names(&t, 0).as_str(), t.a.panes[0].active, t.a.drop), ("acb", 0, None));
 }
 
 #[test]

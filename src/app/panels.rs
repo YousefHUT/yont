@@ -97,6 +97,9 @@ impl App {
         if self.empty {
             return self.start_rows();
         }
+        if self.folded {
+            return Vec::new();
+        }
         let t = &self.theme;
         let cur = self.current_path();
         // Klasör, içindeki değişikliğin rengini taşır.

@@ -73,6 +73,9 @@ impl Shell {
         self.active = i;
         let a = &mut self.apps[i].1;
         (a.clip, a.size, a.mouse) = (clip, size, mouse);
+        // Panel boyu, alt çubuk ve minimap diğer alanda değişmiş olabilir.
+        a.state = crate::config::State::load();
+        a.minimap = a.state.minimap.unwrap_or(a.cfg.minimap);
         a.redraw = true;
     }
 
