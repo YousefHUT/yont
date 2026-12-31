@@ -1344,3 +1344,15 @@ fn dil_paketi_ve_program_yolu() {
     t.a.reload_config();
     assert!(t.toast().contains("balta.toml") && t.a.packs.is_empty());
 }
+
+#[test]
+fn calistir_her_sistemde() {
+    let mut t = T::new(&[("iki söz/a.txt", "x")], 120, 30);
+    t.a.open(&t.path("iki söz/a.txt"), None);
+    t.keys("f4").text("echo merhaba && exit 5").keys("enter");
+    t.until("bitti", |t| {
+        let s = t.a.terms.first().map(|x| x.screen().contents()).unwrap_or_default();
+        s.contains("merhaba") && s.contains("Hata kodu 5")
+    });
+    assert!(!t.a.is_running() && t.a.terms.len() == 1);
+}

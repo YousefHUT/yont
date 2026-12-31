@@ -161,6 +161,16 @@ impl Terminal {
         let killer = child.clone_killer();
         let pending = Arc::new(AtomicUsize::new(0));
         let p2 = pending.clone();
+        // Windows'ta sözde terminal, program bitse de kapanmaz ve okuma hiç sonlanmaz; süreç ayrıca beklenir.
+        #[cfg(windows)]
+        {
+            let out = out.clone();
+            std::thread::spawn(move || {
+                let code = child.wait().map_or(1, |s| s.exit_code());
+                std::thread::sleep(Duration::from_millis(150));
+                let _ = out.send(Msg::TermExit { id, code });
+            });
+        }
         std::thread::spawn(move || {
             let mut b = vec![0; 32 << 10];
             while let Ok(n) = reader.read(&mut b) {
@@ -175,8 +185,11 @@ impl Terminal {
                     break;
                 }
             }
-            let code = child.wait().map_or(1, |s| s.exit_code());
-            let _ = out.send(Msg::TermExit { id, code });
+            #[cfg(not(windows))]
+            {
+                let code = child.wait().map_or(1, |s| s.exit_code());
+                let _ = out.send(Msg::TermExit { id, code });
+            }
         });
         let (input, rx) = channel::<Vec<u8>>();
         std::thread::spawn(move || {
