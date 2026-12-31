@@ -2384,7 +2384,7 @@ fn accept_download(t: &mut T) {
 fn debug_typescript_program() {
     let src = "function topla(v: number[]): number {\n    let s = 0;\n    for (const x of v) s += x;\n    return s;\n}\nconst kutu: { ad: string } = { ad: \"taş\" };\nconsole.log(\"sonuc\", topla([1, 2, 3]), kutu.ad);\nthrow new Error(\"bilerek\");\n";
     let main = "const { fork } = require('child_process');\nfork(__dirname + '/alt.js').on('exit', (k) => {\n    console.log('alt bitti', k);\n});\n";
-    let child = "const sayi = 42;\nconsole.log('altta', sayi);\n";
+    let child = "const sayi = 42, $ret1 = 7;\nconsole.log('altta', sayi, $ret1);\n";
     let files = [
         ("tek/a.ts", src),
         ("npm/package.json", "{\"scripts\": {\"start\": \"node ana.js\"}}"),
@@ -2422,6 +2422,7 @@ fn debug_typescript_program() {
         t.a.debug_stopped() && !t.a.debug_signs(&alt).iter().all(|s| s.1 != 2)
     });
     shows(&mut t, "sayi = 42");
+    shows(&mut t, "$ret1 = 7");
     t.keys("f5");
     t.within(20, "ana süreç", |t| t.a.debug_signs(&ana).contains(&(2, 2)));
     t.keys("f5");

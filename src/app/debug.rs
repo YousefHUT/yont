@@ -180,7 +180,7 @@ fn node<'a>(vars: &'a mut [Var], path: &[usize]) -> Option<&'a mut Var> {
 }
 
 /// Yanıttaki değişkenler.
-fn read_vars(body: &Value) -> Vec<Var> {
+fn read_vars(body: &Value, gdb: bool) -> Vec<Var> {
     let text = |v: &Value| v.as_str().unwrap_or("").to_string();
     let one = |v: &Value| Var {
         name: text(&v["name"]),
@@ -191,11 +191,12 @@ fn read_vars(body: &Value) -> Vec<Var> {
     };
     // Çok büyük listelerin yalnızca başı gösterilir.
     let all = body["variables"].as_array().into_iter().flatten();
-    // gcc-go'nun adsız dönüş değerleri (`$ret0`) kaynakta yazmaz.
-    all.filter(|v| !v["name"].as_str().is_some_and(|n| n.starts_with("$ret")))
-        .take(1000)
-        .map(one)
-        .collect()
+    // gcc-go'nun adsız dönüş değerleri (`$ret0`) kaynakta yazmaz. Öteki dillerde bu bir değişken olabilir.
+    let unnamed = |v: &Value| {
+        let n = v["name"].as_str().and_then(|n| n.strip_prefix("$ret")).unwrap_or("");
+        gdb && !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())
+    };
+    all.filter(|v| !unnamed(v)).take(1000).map(one).collect()
 }
 
 impl App {
@@ -922,7 +923,7 @@ impl App {
                 }
             }
             (Ask::Vars(path, _), Ok(b)) => {
-                let mut inside = read_vars(&b);
+                let mut inside = read_vars(&b, d.name == "gdb");
                 let base = key(&d.vars, &path);
                 for v in &mut inside {
                     v.open = v.reference > 0 && d.open.contains(&format!("{base}/{}", v.name));
