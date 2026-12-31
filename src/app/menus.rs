@@ -408,7 +408,7 @@ impl App {
                 ),
             );
         }
-        match super::actions::launch(p.as_os_str()) {
+        match super::navigate::launch(p.as_os_str()) {
             Ok(()) => {}
             Err(_) => self.say(
                 Level::Bad,

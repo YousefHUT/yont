@@ -1,6 +1,6 @@
 //! Klavye ve fare.
 
-use super::actions::edit_command;
+use super::editing::edit_command;
 use super::editor_view;
 use super::overlay::{Item, Kind, Overlay};
 use super::viewer::Source;

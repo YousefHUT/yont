@@ -2,18 +2,26 @@
 
 pub mod actions;
 mod asm;
+mod completion;
 pub mod debug;
+mod editing;
 pub mod editor_view;
+mod files;
 pub mod hexview;
 pub mod input;
+mod language;
 pub mod layout;
 mod manage;
 pub mod menus;
+mod navigate;
 mod notes;
 pub mod overlay;
 pub mod panels;
+mod panes;
 mod python;
+mod repo;
 pub mod run;
+mod search;
 mod serial;
 mod servers;
 pub mod shell;
