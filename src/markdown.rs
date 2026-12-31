@@ -607,6 +607,7 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
         | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
     let mut style = vec![Style::new().fg(t.fg)];
     let mut link: Option<Action> = None;
+    let mut outer: Option<Action> = None;
     let mut lists: Vec<Option<u64>> = Vec::new();
     let mut code: Option<(String, String)> = None;
     let mut table: Vec<Vec<String>> = Vec::new();
@@ -706,6 +707,7 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                                 o.begin(src);
                             }
                             let (label, act) = preview::image(&attrs);
+                            let act = link.clone().or(act);
                             o.text(&label, cur.fg(t.mauve), act.as_ref(), src);
                         } else if let Some(st) = preview::inline_style(&tag, cur, t) {
                             if tag == "a" {
@@ -815,9 +817,11 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                     style.push(cur.fg(t.blue).add_modifier(Modifier::UNDERLINED));
                 }
                 Tag::Image { dest_url, .. } => {
-                    link = Some(Action::Open(target(&dest_url)));
+                    // Bağlantının içindeki görsel bağlantıya götürür.
+                    outer = link.clone();
+                    link.get_or_insert_with(|| Action::Open(target(&dest_url)));
                     style.push(cur.fg(t.mauve));
-                    o.text("▣ ", cur.fg(t.mauve), None, src);
+                    o.text("▣ ", cur.fg(t.mauve), link.as_ref(), src);
                 }
                 Tag::Table(_) => {
                     close(&mut o, &mut open);
@@ -907,9 +911,13 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                 TagEnd::Emphasis | TagEnd::Strong | TagEnd::Strikethrough => {
                     style.pop();
                 }
-                TagEnd::Link | TagEnd::Image => {
+                TagEnd::Link => {
                     style.pop();
                     link = None;
+                }
+                TagEnd::Image => {
+                    style.pop();
+                    link = outer.take();
                 }
                 TagEnd::TableCell => in_cell = false,
                 TagEnd::Table => render_table(&mut o, &std::mem::take(&mut table), src),
@@ -1205,6 +1213,15 @@ mod tests {
             show("<details>\n<summary>Aç</summary>\n\niç\n\n</details>\n"),
             ["Aç", "", "iç"]
         );
+        for md in [
+            "[![r](a.png)](b.md)\n",
+            "<a href=\"b.md\"><img src=\"a.png\" alt=\"r\"></a>\n",
+            "x\n<a href=\"b.md\"><img src=\"a.png\" alt=\"r\"></a>\n",
+        ] {
+            let p = render_preview(md, 30, &DARK);
+            let acts: Vec<_> = p.iter().flat_map(|l| &l.actions).map(|a| &a.1).collect();
+            assert_eq!(acts, [&Action::Open(target("b.md"))], "{md}");
+        }
         // Yorum gizlenir; HTML olmayan söz, kapanmamış etiket ve kod kaybolmaz.
         assert_eq!(
             show("<!-- gizli -->\n\nVec<String> <b>son\n\nsonra\n"),

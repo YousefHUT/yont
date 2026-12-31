@@ -848,6 +848,8 @@ pub fn fragment(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                     }
                     "img" => {
                         let (label, act) = image(&attrs);
+                        // Bağlantının içindeki görsel bağlantıya götürür.
+                        let act = link.clone().or(act);
                         put(&mut o, &label, style.fg(t.mauve), act.as_ref());
                         continue;
                     }
