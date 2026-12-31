@@ -138,6 +138,8 @@ pub struct DebugState {
     build: Option<Plan>,
     /// Hata ayıklayıcı inince başlatılacak tarif.
     install: Option<Plan>,
+    /// Terminalde hata ayıklayıcıyı bekleyen Java programı ve kapısı.
+    java: Option<(Plan, Option<u16>)>,
     /// Sıradaki çalıştırma hata ayıklayarak yapılacak.
     pub next: bool,
     /// Kapanmakta olan hata ayıklayıcılar; yont kapanırken beklenir.
@@ -464,6 +466,7 @@ impl App {
                 self.run_start(&debug::dotnet_build(&exe, &target), &dir);
                 self.debug.build = self.running.is_some().then_some(plan);
             }
+            Kind::Java { .. } => self.java_start(plan),
             Kind::Ruby { .. } => {
                 let p = plan.clone();
                 match debug::ruby(&p) {
@@ -607,7 +610,7 @@ impl App {
         self.debug.install = Some(plan);
         let text = p.map(|p| {
             let name = p.title;
-            let size = format!("{:.1}", p.size as f64 / 1e6);
+            let size = format!("{:.1}", p.total() as f64 / 1e6);
             let site = p.site();
             let text = f!(
                 "Hata ayıklayıcı kurulu değil: {name}.\nİndirilsin mi ({site}, {size} MB)? yont'un önbelleğine kurulur,\nprojen değişmez.",
@@ -687,6 +690,70 @@ impl App {
         Ok(())
     }
 
+    /// Java programını hata ayıklayıcıyı bekleyecek biçimde terminalde açar.
+    fn java_start(&mut self, plan: Plan) {
+        if let Some(why) = crate::java::unfit() {
+            return self.say(Level::Bad, why);
+        }
+        self.lsp_reopen();
+        if self.java_client(&plan.dir).is_none() {
+            // Klasöre güven sorusu açılmış olabilir; yanıtlanınca yeniden denenir.
+            if self.overlay.is_none() {
+                let m = s!(
+                    "Önce projeden bir Java dosyası aç; hata ayıklama tamamlama sunucusuyla çalışır",
+                    "Open a Java file from the project first; debugging uses the completion server"
+                );
+                self.say(Level::Info, m);
+            }
+            return;
+        }
+        let r = debug::java(&plan).and_then(|start| self.debug_program(&start, &plan.dir));
+        match r {
+            Ok(()) => self.debug.java = Some((plan, None)),
+            Err(e) => self.say(Level::Bad, e),
+        }
+    }
+
+    /// Projenin Java sunucusu.
+    fn java_client(&mut self, dir: &Path) -> Option<&mut crate::lsp::Client> {
+        let ours = |c: &&mut crate::lsp::Client| {
+            c.name == "jdtls" && (dir.starts_with(&c.root) || c.root.starts_with(dir))
+        };
+        self.lsp.values_mut().find(ours)
+    }
+
+    /// Java projesi içe aktarıldı.
+    pub fn java_loaded(&mut self) {
+        self.java_tick();
+    }
+
+    /// Program kapısını yazınca ve sunucu hazır olunca hata ayıklayıcıyı ister.
+    pub fn java_tick(&mut self) {
+        let Some((plan, None)) = &self.debug.java else { return };
+        let dir = plan.dir.clone();
+        let Some(r) = self.running.as_ref().filter(|r| r.debug) else { return };
+        let term = self.terms.iter().find(|t| t.id == r.term);
+        let port = term.and_then(|t| debug::java_port(&t.screen().contents()));
+        let Some(port) = port else { return };
+        let Some(c) = self.java_client(&dir).filter(|c| c.loaded) else { return };
+        c.debug_port();
+        if let Some(j) = &mut self.debug.java {
+            j.1 = Some(port);
+        }
+    }
+
+    /// Hata ayıklayıcının kapısı geldi; bekleyen programa bağlanılır.
+    pub fn java_attach(&mut self, adapter: Option<u16>) {
+        let Some((plan, Some(port))) = self.debug.java.take() else { return };
+        match adapter {
+            Some(a) => {
+                let l = debug::java_attach(&plan, a, port);
+                self.debug_open(plan, l, false);
+            }
+            None => self.say(Level::Bad, debug::failed("java-debug", "")),
+        }
+    }
+
     /// Tamamlama için bu projede açılmış penceresiz Godot'un hata ayıklama kapısı.
     fn godot_dap(&self, plan: &Plan) -> Option<u16> {
         let Kind::Godot { exe } = &plan.kind else { return None };
@@ -760,7 +827,7 @@ impl App {
                 return self.debug_leave();
             }
             // Ruby bağlantıyı programdan önce kapatır; çıkış kodu terminalden gelene kadar beklenir.
-            if d.name == "rdbg" && d.status != Status::Starting {
+            if matches!(d.name, "rdbg" | "java-debug") && d.status != Status::Starting {
                 d.kill_at.get_or_insert(Instant::now() + Duration::from_secs(5));
                 return;
             }
@@ -980,7 +1047,10 @@ impl App {
                         let name = text(&v["name"]);
                         // İşlemci yazmaçları ve genel adlar istenince okunur.
                         let first = matches!(hint.as_str(), "locals" | "arguments" | "members")
-                            || matches!(name.as_str(), "Locals" | "Arguments" | "Local variables");
+                            || matches!(
+                                name.as_str(),
+                                "Locals" | "Local" | "Arguments" | "Local variables"
+                            );
                         let open = d.open.contains(&format!("/{name}")) || first;
                         let reference = v["variablesReference"].as_i64().unwrap_or(0);
                         Var { name, reference, open, ..Default::default() }
@@ -1016,6 +1086,19 @@ impl App {
                         }
                     },
                 );
+            }
+            (Ask::Redefine, Ok(b)) => {
+                let n = b["changedClasses"].as_array().map_or(0, Vec::len);
+                if let Some(e) = b["errorMessage"].as_str().filter(|e| !e.is_empty()) {
+                    let e = e.to_string();
+                    self.say(Level::Bad, e);
+                } else if n > 0 {
+                    let m = s!(
+                        "Değişiklik çalışan programa aktarıldı",
+                        "The change was applied to the running program"
+                    );
+                    self.say(Level::Good, m);
+                }
             }
             (Ask::Eval(word), Ok(b)) => {
                 let kind = b["type"].as_str().filter(|t| !t.is_empty());
@@ -1112,10 +1195,21 @@ impl App {
                 d.exit = Some(b["exitCode"].as_i64().unwrap_or(0) as u32);
             }
             // Son çıktı terminale ayrı yoldan, bitiş haberinden sonra ulaşabilir; kısa süre beklenir.
+            // Kaydedilen Java dosyası derlendi: çalışan programa aktarılır.
+            "hotcodereplace" => match b["changeType"].as_str() {
+                Some("BUILD_COMPLETE") => {
+                    d.client.ask(Ask::Redefine, "redefineClasses", json!({}));
+                }
+                Some("ERROR" | "WARNING") => {
+                    let m = b["message"].as_str().unwrap_or("").to_string();
+                    self.say(Level::Bad, m);
+                }
+                _ => {}
+            },
             // Tek süreç bitti; program terminaldeki ilk süreçle birlikte biter.
             "terminated" if d.name == "js-debug" && !d.others.is_empty() => self.debug_leave(),
             // Program terminalde kapanıyordur; gerçek çıkış kodu terminalden gelir.
-            "terminated" if d.name == "rdbg" => {
+            "terminated" if matches!(d.name, "rdbg" | "java-debug") => {
                 d.kill_at = Some(Instant::now() + Duration::from_secs(5));
             }
             "terminated" => {
@@ -1316,9 +1410,13 @@ impl App {
     /// Terminal kapandı ya da içindeki program bitti; oturum onunla biter.
     pub fn debug_term_gone(&mut self, id: u64, code: u32) {
         let own = self.running.as_ref().is_some_and(|r| r.term == id);
+        if own {
+            self.debug.java = None;
+        }
         // Python ve Node.js'te terminaldeki süreç programın kendisidir.
         let ends = |d: &Session| {
-            matches!(d.name, "debugpy" | "js-debug" | "rdbg" | "php-debug") || d.machine.remote
+            let own = ["debugpy", "js-debug", "rdbg", "php-debug", "java-debug"];
+            own.contains(&d.name) || d.machine.remote
         };
         if own && self.debug.session.as_ref().is_some_and(ends) {
             self.debug_end(code);

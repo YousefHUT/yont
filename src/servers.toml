@@ -176,3 +176,13 @@ name = "godot"
 command = ["godot"]
 languages = { gd = "gdscript" }
 source = "godotengine.org · MIT"
+
+[[server]]
+name = "jdtls"
+command = ["jdtls"]
+languages = { java = "java" }
+version = "1.64.0"
+size = 55
+source = "eclipse.org, Maven Central · EPL, MIT"
+own = true
+triggers = ".@"

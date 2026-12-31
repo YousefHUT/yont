@@ -2128,6 +2128,10 @@ impl App {
 
     /// Dosyanın sunucusu: (anahtar, dil, komut, proje kökü).
     pub fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
+        // Kütüphane kaynağında, onu veren sunucuyla gezilir.
+        if let Some((k, c)) = self.lsp.iter().find(|(_, c)| c.library.contains_key(p)) {
+            return Some((k.clone(), "java".into(), c.cmd.clone(), c.root.clone()));
+        }
         let ext = crate::document::ext_of(p);
         let f = crate::servers::find(&ext, p, &self.root, &self.cfg.servers)?;
         let (lang, cmd) = (f.lang, f.cmd);
@@ -2144,6 +2148,8 @@ impl App {
             "pom.xml",
             "build.gradle",
             "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts",
         ];
         // En üstteki proje işareti alınır; çalışma alanı tek sunucuyla açılır.
         let dir = p
@@ -2152,6 +2158,8 @@ impl App {
             .take_while(|a| a.starts_with(&self.root))
             .filter(|a| MARK.iter().any(|m| a.join(m).is_file()))
             .last()
+            // Java sunucusu klasördeki bütün projeleri içe aktarır; tek dosyada yalnızca yanına bakar.
+            .or_else(|| p.parent().filter(|_| ext == "java"))
             .unwrap_or(&self.root)
             .to_path_buf();
         // Godot tek projeyi açar; iç içe projelerde dosyanınki seçilir.
@@ -2353,6 +2361,12 @@ impl App {
             Event::Busy(s) => self.lsp_busy = s,
             // Bağlantıyı yöneten yer zaten ilgilendi.
             Event::Elsewhere => {}
+            Event::Loaded => self.java_loaded(),
+            Event::Trouble(m) => {
+                let first = m.lines().next().unwrap_or("").chars().take(200).collect::<String>();
+                self.say(Level::Bad, first);
+            }
+            Event::DebugPort(p) => self.java_attach(p),
             Event::Diagnostics(p, v) => {
                 if let Some(d) = self.docs.iter_mut().find(|d| d.d.path.as_deref() == Some(&p)) {
                     d.diags = v.clone();
@@ -2450,6 +2464,8 @@ impl App {
         if self.open(p, None)
             && let Some(d) = self.current_doc()
         {
+            // Kütüphanenin kaynağı yalnızca okunur.
+            d.d.read_only |= p.starts_with(crate::java::library_dir());
             let l = at.line.min(d.d.buffer.len_lines() - 1);
             let c = lsp::from_utf16(&d.d.buffer.line(l), at.utf16);
             let pos = d.d.buffer.pos_at(l, c);

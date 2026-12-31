@@ -156,6 +156,10 @@ pub enum Ask {
     Symbols,
     /// Dosyanın sorunları; bazı sunucular sorulmadan bildirmez.
     Diagnostics,
+    /// Kütüphane sınıfının kaynağı.
+    Library,
+    /// Hata ayıklayıcının kapısı.
+    DebugPort,
 }
 
 /// Sunucudan gelen, arayüzü ilgilendiren olay.
@@ -181,6 +185,12 @@ pub enum Event {
     Symbols(PathBuf, Vec<crate::outline::Entry>),
     /// Bağlanılan düzenleyicide başka bir proje açık.
     Elsewhere,
+    /// Proje içe aktarıldı; hata ayıklama başlatılabilir.
+    Loaded,
+    /// Sunucunun kullanıcıya bildirdiği hata.
+    Trouble(String),
+    /// Hata ayıklayıcı bu kapıda bekliyor.
+    DebugPort(Option<u16>),
 }
 
 /// Çalışan bir dil sunucusuyla bağlantı.
@@ -205,6 +215,14 @@ pub struct Client {
     pub link: Option<Link>,
     /// Bağlanmaya başlandığı an.
     pub since: std::time::Instant,
+    /// Çalışma klasörünün kilidi; sunucu kapanınca bırakılır.
+    _lock: Option<std::fs::File>,
+    /// Java projesi içe aktarıldı.
+    pub loaded: bool,
+    /// Kütüphane kaynağının yazıldığı dosya ve sunucudaki `jdt://` adresi.
+    pub library: HashMap<PathBuf, String>,
+    /// Kaynağı istenen kütüphane sınıfı ve gidilecek yer.
+    jump: Option<(String, Pos)>,
     /// Sıradaki istek numarası.
     next: u64,
     /// Yanıt bekleyen istekler.
@@ -262,8 +280,18 @@ impl Client {
         out: Tx,
     ) -> Result<Self, String> {
         let link = setup.link;
-        let mut c = Command::new(&cmd[0]);
-        c.args(&cmd[1..]);
+        let mut c = match &setup.command {
+            Some(full) => {
+                let mut c = Command::new(&full[0]);
+                c.args(&full[1..]);
+                c
+            }
+            None => {
+                let mut c = Command::new(&cmd[0]);
+                c.args(&cmd[1..]);
+                c
+            }
+        };
         let pipe = || if link.is_some() { Stdio::null() } else { Stdio::piped() };
         if let Some(l) = link {
             let (all, env) = crate::godot::editor(Path::new(&cmd[0]), root, l);
@@ -336,6 +364,7 @@ impl Client {
             id,
             name: match link {
                 Some(_) => "Godot".into(),
+                None if !setup.name.is_empty() => setup.name,
                 None => {
                     let stem = Path::new(&cmd[0]).file_stem().unwrap_or_default();
                     stem.to_string_lossy().into_owned()
@@ -344,6 +373,10 @@ impl Client {
             root: root.into(),
             link,
             since: std::time::Instant::now(),
+            _lock: setup.lock,
+            loaded: false,
+            library: HashMap::new(),
+            jump: None,
             cmd: cmd.to_vec(),
             ready: false,
             caps: Value::Null,
@@ -428,7 +461,7 @@ impl Client {
     /// Sunucu bu isteği destekliyor.
     pub fn supports(&self, a: Ask) -> bool {
         let k = match a {
-            Ask::Init => return true,
+            Ask::Init | Ask::Library | Ask::DebugPort => return true,
             Ask::Completion if !self.triggers.is_empty() => return true,
             Ask::Completion => "completionProvider",
             Ask::Hover => "hoverProvider",
@@ -520,6 +553,12 @@ impl Client {
         self.empty_since = self.empty_since.and_then(|t| t.checked_sub(by));
     }
 
+    /// Java hata ayıklayıcısını açar; kapısı `Event::DebugPort` ile gelir.
+    pub fn debug_port(&mut self) {
+        let params = json!({"command": "vscode.java.startDebugSession", "arguments": []});
+        self.request(Ask::DebugPort, "workspace/executeCommand", params, None);
+    }
+
     /// Dışarıdan değişen dosyaları bildirir; AI yeni dosya yazınca sunucu görsün.
     pub fn files_changed(&mut self, paths: &[PathBuf]) {
         let v: Vec<Value> = paths
@@ -531,7 +570,9 @@ impl Client {
 
     /// Belge ve konum için istek gönderir.
     pub fn ask(&mut self, a: Ask, p: &Path, at: Pos, arg: Value) {
-        let mut v = json!({"textDocument": {"uri": uri(p)}});
+        // Kütüphane kaynağı sunucuda dosya değildir.
+        let at_server = self.library.get(p).cloned().unwrap_or_else(|| uri(p));
+        let mut v = json!({"textDocument": {"uri": at_server}});
         if !matches!(a, Ask::Format | Ask::Symbols | Ask::Diagnostics) {
             v["position"] = json!({"line": at.line, "character": at.utf16});
         }
@@ -553,7 +594,7 @@ impl Client {
             }
             Ask::Symbols => "documentSymbol",
             Ask::Diagnostics => "diagnostic",
-            Ask::Init => return,
+            Ask::Init | Ask::Library | Ask::DebugPort => return,
         };
         self.request(a, &format!("textDocument/{m}"), v, Some(p.into()));
     }
@@ -596,6 +637,31 @@ impl Client {
                         .map(|a| a.iter().map(diagnostic).collect())
                         .unwrap_or_default();
                     vec![Event::Diagnostics(path, d)]
+                }
+                "language/status" => {
+                    let text = p["message"].as_str().unwrap_or("");
+                    match p["type"].as_str() {
+                        Some("ServiceReady") => {
+                            self.loaded = true;
+                            vec![Event::Busy(None), Event::Loaded]
+                        }
+                        // "37% Starting Java Language Server - Configure project :"
+                        Some("Starting") if !self.loaded => {
+                            let what = text.split_once(" - ").map_or(text, |x| x.1);
+                            vec![Event::Busy(Some(format!(
+                                "Java: {}",
+                                what.trim_end_matches([' ', ':'])
+                            )))]
+                        }
+                        Some("Error") => vec![Event::Trouble(text.to_string())],
+                        _ => Vec::new(),
+                    }
+                }
+                "language/actionableNotification" | "window/showMessage"
+                    if self.name == "jdtls"
+                        && matches!(p["severity"].as_u64().or(p["type"].as_u64()), Some(1)) =>
+                {
+                    vec![Event::Trouble(p["message"].as_str().unwrap_or("").to_string())]
                 }
                 // Godot hangi projede olduğunu tanışırken bildirir.
                 "gdscript_client/changeWorkspace" => {
@@ -677,9 +743,33 @@ impl Client {
                         };
                         Some(Location { path: from_uri(u)?, start: pos(&rg["start"]) })
                     })
-                    .collect();
+                    .collect::<Vec<_>>();
+                // Tanım kütüphanedeyse önce kaynağı istenir.
+                let far = list.iter().find_map(|l| {
+                    let u = l["uri"].as_str().or_else(|| l["targetUri"].as_str())?;
+                    let rg =
+                        if l["range"].is_null() { &l["targetSelectionRange"] } else { &l["range"] };
+                    u.starts_with("jdt:").then(|| (u.to_string(), pos(&rg["start"])))
+                });
+                if let Some(j) = far.filter(|_| l.is_empty() && a == Ask::Definition) {
+                    let params = json!({"uri": j.0});
+                    self.jump = Some(j);
+                    self.request(Ask::Library, "java/classFileContents", params, None);
+                    return Vec::new();
+                }
                 vec![Event::Locations(a, l)]
             }
+            Ask::Library => {
+                let Some((u, start)) = self.jump.take() else { return Vec::new() };
+                let text = r.as_str().filter(|t| !t.is_empty());
+                let path = text.and_then(|t| crate::java::library_file(&u, t));
+                let l = path.map(|path| {
+                    self.library.insert(path.clone(), u);
+                    Location { path, start }
+                });
+                vec![Event::Locations(Ask::Definition, l.into_iter().collect())]
+            }
+            Ask::DebugPort => vec![Event::DebugPort(r.as_u64().map(|p| p as u16))],
             Ask::Rename => {
                 let mut out: Vec<(PathBuf, Vec<TextEdit>)> = Vec::new();
                 let edits = |v: &Value| {
@@ -861,7 +951,7 @@ fn item(v: &Value) -> Option<(String, Item)> {
 fn plain_links(s: &str) -> String {
     /// Adresi bir şemayla başlayan bağlantı.
     static LINK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"\[([^\]\n]+)\]\((?:https?|file|command):[^)\n]*\)").unwrap()
+        regex::Regex::new(r"\[([^\]\n]+)\]\((?:https?|file|command|jdt):[^)\n]*\)").unwrap()
     });
     LINK.replace_all(s, "$1").into_owned()
 }

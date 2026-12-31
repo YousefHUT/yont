@@ -83,6 +83,15 @@ pub enum Kind {
         /// Programın argümanları.
         args: Vec<String>,
     },
+    /// Java dosyası ya da Gradle görevi.
+    Java {
+        /// `java` ya da Gradle programı.
+        exe: PathBuf,
+        /// Argümanları; hata ayıklama bayrağı sonradan eklenir.
+        args: Vec<String>,
+        /// Gradle başlatıyor.
+        gradle: bool,
+    },
     /// Godot projesi.
     Godot {
         /// Godot programı.
@@ -200,6 +209,10 @@ pub fn plan(
                 quote(&out.to_string_lossy())
             );
             own(Kind::Native { build, find: Find::Path(out), args: Vec::new() })
+        }
+        "java" if !rest.is_empty() => own(Kind::Java { exe, args: rest, gradle: false }),
+        "gradle" if rest.last().is_some_and(|t| java_task(t)) => {
+            own(Kind::Java { exe, args: rest, gradle: true })
         }
         "ruby" if !rest.is_empty() => own(Kind::Ruby { exe, args: rest }),
         "php" if !rest.is_empty() => own(Kind::Php { exe, args: rest }),
@@ -599,6 +612,7 @@ pub fn asm(
 pub fn missing(p: &Plan, env: &Env) -> Option<fetch::Package> {
     match p.kind {
         Kind::Js { .. } => Some(fetch::JS_DEBUG).filter(|p| p.installed().is_none()),
+        Kind::Java { .. } => Some(fetch::JDTLS).filter(|p| p.installed().is_none()),
         Kind::Php { .. } => Some(fetch::PHP_DEBUG).filter(|p| p.installed().is_none()),
         // Derlenen parçası Ruby'nin sürümüne bağlıdır; sürüm değişince yeniden kurulur.
         Kind::Ruby { ref exe, .. } => ruby_debug(exe).is_none().then_some(fetch::RUBY_DEBUG),
@@ -637,6 +651,45 @@ pub fn ruby(p: &Plan) -> Result<(Start, Launch), String> {
     let adapter = Adapter { dir: p.dir.clone(), socket: Some(socket), ..Default::default() };
     let args = json!({"localfs": true, "nonstop": true});
     Ok(((path(exe), list, env), Launch { adapter, name: "rdbg", args, attach: true }))
+}
+
+/// Gradle görevi bir Java programı başlatıyor: `run`, `runClient`, `:fabric:runServer`, `test`.
+fn java_task(task: &str) -> bool {
+    let name = task.rsplit(':').next().unwrap_or(task);
+    name.starts_with("run") || matches!(name, "bootRun" | "test")
+}
+
+/// Hata ayıklayıcıyı bekleyerek açılan Java programı. Kapısını kendisi yazar.
+pub fn java(p: &Plan) -> Result<Start, String> {
+    let Kind::Java { exe, args, gradle } = &p.kind else { return Err(String::new()) };
+    let mut list = args.clone();
+    let mut env = Vec::new();
+    if *gradle {
+        list.push("--debug-jvm".into());
+        if let Some(j) = crate::java::for_gradle(&p.dir)? {
+            env.push(("JAVA_HOME".to_string(), j.home.into()));
+        }
+    } else {
+        let agent = "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0";
+        list.insert(0, agent.into());
+    }
+    Ok((exe.to_string_lossy().into_owned(), list, env))
+}
+
+/// Terminalde yazan hata ayıklama kapısı. Dar pencerede satır bölünmüş olabilir.
+pub fn java_port(screen: &str) -> Option<u16> {
+    let one: String = screen.split_whitespace().collect();
+    let at = one.rsplit_once("Listeningfortransportdt_socketataddress:")?.1;
+    let at = at.rsplit_once("127.0.0.1:").map_or(at, |x| x.1);
+    let digits: String = at.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
+/// Çalışan Java programına bağlanma tarifi. `adapter` sunucudaki hata ayıklayıcının kapısıdır.
+pub fn java_attach(p: &Plan, adapter: u16, port: u16) -> Launch {
+    let adapter = Adapter { dir: p.dir.clone(), port: Some(adapter), ..Default::default() };
+    let args = json!({"type": "java", "hostName": "127.0.0.1", "port": port, "timeout": 10_000});
+    Launch { adapter, name: "java-debug", args, attach: true }
 }
 
 /// PHP'nin Xdebug'ı yükleyen bayrakları; eklenti kurulu değilse açıklaması.
@@ -892,6 +945,7 @@ pub fn supports(ext: &str) -> bool {
             | "tsx"
             | "cs"
             | "fs"
+            | "java"
     )
 }
 

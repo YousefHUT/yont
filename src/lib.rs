@@ -13,6 +13,7 @@ pub mod godot;
 pub mod graph;
 pub mod handoff;
 pub mod hex;
+pub mod java;
 pub mod keymap;
 pub mod lang;
 pub mod lsp;

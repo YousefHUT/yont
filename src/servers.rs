@@ -46,7 +46,7 @@ pub struct Server {
 }
 
 /// Sunucuya başlarken verilecekler.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct Setup {
     /// Başlangıç ayarları.
     pub options: Value,
@@ -58,6 +58,12 @@ pub struct Setup {
     pub env: Vec<(String, std::ffi::OsString)>,
     /// Godot'ta bağlanılacak düzenleyici; verilirse standart akış kullanılmaz.
     pub link: Option<crate::godot::Link>,
+    /// Görünen ad; boşsa programın adıdır.
+    pub name: String,
+    /// `cmd` yerine çalıştırılacak tam komut.
+    pub command: Option<Vec<std::ffi::OsString>>,
+    /// Sunucu çalıştıkça tutulan çalışma klasörü kilidi.
+    pub lock: Option<std::fs::File>,
 }
 
 /// Bir dosya için bulunan sunucu.
@@ -171,6 +177,9 @@ pub fn find(
         if path.extension().is_some_and(|e| e == "phar") {
             cmd.push(Env::system().which("php")?.to_string_lossy().into_owned());
         }
+        if s.name == "jdtls" {
+            cmd.push(crate::java::server_jdk()?.java().to_string_lossy().into_owned());
+        }
         if place == Place::Yont && s.name == "ruby-lsp" {
             cmd.push(crate::ruby::exe()?.to_string_lossy().into_owned());
         }
@@ -217,12 +226,16 @@ impl Server {
             "zls" => fetch::zls(),
             "phpactor" => Some(fetch::PHPACTOR),
             "ruby-lsp" => Some(fetch::RUBY_LSP),
+            "jdtls" => Some(fetch::JDTLS),
             _ => None,
         }
     }
 
     /// Sunucunun bu bilgisayardaki dille neden çalışmayacağı; sorun yoksa `None`.
     pub fn unfit(&self) -> Option<String> {
+        if self.name == "jdtls" {
+            return crate::java::unfit();
+        }
         if self.name == "ruby-lsp" {
             let Some(ruby) = crate::ruby::exe() else {
                 return Some(s!("önce Ruby kurulmalı", "install Ruby first").into());
@@ -288,7 +301,20 @@ impl Server {
             "ruby-lsp" => ruby_env(place, root),
             _ => Vec::new(),
         };
-        Setup { options, settings, triggers: self.triggers.clone(), env, link: None }
+        let mut setup =
+            Setup { options, settings, triggers: self.triggers.clone(), env, ..Default::default() };
+        // Bu sunucuları kendi dilleri çalıştırır; iletilerde o programın adı yazmasın.
+        if matches!(self.name.as_str(), "jdtls" | "phpactor" | "ruby-lsp") {
+            setup.name = self.name.clone();
+        }
+        if self.name == "jdtls" && place == Place::Yont {
+            let (data, lock) = crate::java::workspace(root);
+            (setup.options, setup.settings) = crate::java::server_settings(root);
+            setup.command =
+                crate::java::server_command(&fetch::JDTLS.dir().join(fetch::JDTLS.main()), &data);
+            setup.lock = lock;
+        }
+        setup
     }
 
     /// Önbellekteki klasörü.

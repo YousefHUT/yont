@@ -1845,6 +1845,7 @@ impl App {
         self.lsp_flush(false);
         self.run_tick();
         self.debug_tick();
+        self.java_tick();
         self.server_tick();
         self.update_outline();
     }

@@ -175,6 +175,27 @@ pub const RUBY_LSP: Package = Package {
     ],
 };
 
+/// Java dil sunucusu ve onun içinde çalışan hata ayıklayıcı.
+pub const JDTLS: Package = Package {
+    title: "Eclipse JDT LS",
+    folder: "jdtls-1.64.0",
+    url: "https://download.eclipse.org/jdtls/milestones/1.64.0/jdt-language-server-1.64.0-202612071418.tar.gz",
+    sha256: "3621cbc4649c676873676bfde8bcf07bf3ed08da19e04bd98ab8aff5debdf6fd",
+    size: 50_600_952,
+    main: "plugins/org.eclipse.equinox.launcher_1.8.0.v20260804-1928.jar",
+    how: How::Tar,
+    with: &[Package {
+        title: "java-debug (Microsoft)",
+        folder: "",
+        url: "https://repo1.maven.org/maven2/com/microsoft/java/com.microsoft.java.debug.plugin/0.53.1/com.microsoft.java.debug.plugin-0.53.1.jar",
+        sha256: "4f4778d452a6a0665536f43ce4e32403a24be6593336b80dc85a322912859e24",
+        size: 2_960_556,
+        main: "java-debug.jar",
+        how: How::File,
+        with: &[],
+    }],
+};
+
 /// Bu sistemin Zig dil sunucusu; hazır dosyası olmayan sistemde `None`.
 pub fn zls() -> Option<Package> {
     let (url, sha256, size) = match (std::env::consts::OS, std::env::consts::ARCH) {
@@ -222,9 +243,23 @@ impl Package {
         config::cache_dir().join("tools").join(self.folder)
     }
 
+    /// Açılınca kullanılacak dosyanın klasördeki yeri.
+    pub fn main(&self) -> &'static str {
+        self.main
+    }
+
     /// İndirildiği yerin kullanıcıya yazılan adı.
     pub fn site(&self) -> &'static str {
-        if self.url.starts_with("https://rubygems.org/") { "rubygems.org" } else { "GitHub" }
+        match self.url.split('/').nth(2) {
+            Some("rubygems.org") => "rubygems.org",
+            Some("download.eclipse.org") => "eclipse.org",
+            _ => "GitHub",
+        }
+    }
+
+    /// Yanındakilerle birlikte indirilecek bayt.
+    pub fn total(&self) -> u64 {
+        self.size + self.with.iter().map(|p| p.size).sum::<u64>()
     }
 
     /// Kurulurken paketin C kodunu derler; kullanıcıya önceden yazılır.
@@ -256,7 +291,15 @@ impl Package {
     /// Dosyayı `to` klasörüne indirip açar.
     fn unpack(&self, to: &Path, env: &Env) -> Result<(), String> {
         let file = to.join("download");
-        download(self.url, &file, env)?;
+        // Testte önceden indirilmiş dosya kullanılabilir; özeti yine denetlenir.
+        let near = std::env::var_os("YONT_TEST_FILES").filter(|_| cfg!(test));
+        let near = near.map(|d| Path::new(&d).join(self.url.rsplit('/').next().unwrap_or("")));
+        match near.filter(|p| p.is_file()) {
+            Some(p) => {
+                std::fs::copy(p, &file).map_err(|e| crate::document::io_text(&e))?;
+            }
+            None => download(self.url, &file, env)?,
+        }
         let sum = digest(&file).map_err(|e| crate::document::io_text(&e))?;
         if sum != self.sha256 {
             return Err(s!(
@@ -355,6 +398,7 @@ mod tests {
             Some(PHPACTOR),
             Some(RUBY_DEBUG),
             Some(RUBY_LSP),
+            Some(JDTLS),
             netcoredbg(),
             zls(),
         ]
@@ -362,8 +406,9 @@ mod tests {
         .flatten()
         {
             assert!(
-                (p.url.starts_with("https://github.com/")
-                    || p.url.starts_with("https://rubygems.org/"))
+                ["https://github.com/", "https://rubygems.org/", "https://download.eclipse.org/"]
+                    .iter()
+                    .any(|s| p.url.starts_with(s))
                     && p.sha256.len() == 64
             );
             assert!(p.installed().is_none_or(|x| x.starts_with(p.dir())));

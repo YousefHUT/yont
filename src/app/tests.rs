@@ -3423,3 +3423,109 @@ fn complete_godot_old() {
     let _one = GODOT.lock().unwrap_or_else(|e| e.into_inner());
     godot_completion("4.3");
 }
+
+/// Java: sunucu kurulur, hata ve öneri gelir, `import` eklenir, JDK kaynağında gezilir; tek dosya ve
+/// Gradle projesi hata ayıklanır, çalışırken değişen kod programa aktarılır. İnternet ister.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn java_program() {
+    let single = "import java.util.*;\n\npublic class Tek {\n    static int topla(List<Integer> v) {\n        int s = 0;\n        for (int x : v) s += x;\n        return s;\n    }\n    public static void main(String[] a) {\n        String ad = new Scanner(System.in).nextLine();\n        System.out.println(\"sonuc \" + topla(List.of(1, 2, 3)) + \" \" + ad);\n        System.exit(3);\n    }\n}\n";
+    let game = "package a;\n\npublic class Ana {\n    static int adim(int i) {\n        int s = i * 0 + 6;\n        return s;\n    }\n\n    public static void main(String[] args) throws Exception {\n        for (int i = 0; i < 600; i++) {\n            System.out.println(\"deger \" + adim(i));\n            Thread.sleep(100);\n        }\n    }\n}\n";
+    let gradle = "plugins { id 'java' }\ntasks.register('runClient', JavaExec) {\n    classpath = sourceSets.main.runtimeClasspath\n    mainClass = 'a.Ana'\n}\n// net.neoforged\n";
+    let wrapper = "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
+    let files = [
+        ("tek/Tek.java", single),
+        ("mod/build.gradle", gradle),
+        ("mod/settings.gradle", "rootProject.name = 'mod'\n"),
+        ("mod/gradle/wrapper/gradle-wrapper.properties", wrapper),
+        ("mod/src/main/java/a/Ana.java", game),
+    ];
+    let mut t = T::new(&files, 140, 44);
+    t.a.state.update(|s| {
+        s.trusted.insert(t.a.root.clone(), true);
+    });
+    // Sarmalayıcı yerine kullanıcının indirmiş olduğu Gradle, ağsız.
+    let w = t.path("mod/gradlew");
+    let find = "$(ls -d \"${GRADLE_USER_HOME:-$HOME/.gradle}\"/wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/bin/gradle)";
+    std::fs::write(&w, format!("#!/bin/sh\nexec {find} --offline \"$@\"\n")).unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&w, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let p = t.path("tek/Tek.java");
+    t.a.open(&p, None);
+    t.a.run(Command::Server);
+    t.keys("enter");
+    t.draw();
+    assert!(t.screen().contains("jdtls 1.64.0 indirilsin mi"), "{}", t.screen());
+    t.keys("enter");
+    t.within(110, "kurulum", |t| t.a.client().is_some_and(|c| c.loaded));
+    // Tanımsız ad hata verir; öneri seçilince `import` eklenir.
+    t.a.goto_line(5, 9);
+    t.text("Pat");
+    t.within(20, "hata", |t| t.a.problems.get(&p).is_some_and(|v| !v.is_empty()));
+    t.within(20, "öneri", |t| {
+        t.keys("ctrl+space");
+        t.settle();
+        let c = t.a.completion.as_ref();
+        c.is_some_and(|c| c.items.iter().any(|i| i.label.starts_with("Path - java.nio.file")))
+    });
+    let c = t.a.completion.as_ref().unwrap();
+    let at = c.shown.iter().position(|i| c.items[*i].label.starts_with("Path - java.nio.file"));
+    t.a.accept_completion(at.unwrap());
+    let text = t.a.current_doc().unwrap().d.buffer.text();
+    assert!(text.contains("import java.nio.file.Path;"), "{text}");
+    t.keys("ctrl+z ctrl+z ctrl+z ctrl+z ctrl+z");
+    t.a.doc_mut(t.a.current().unwrap()).unwrap().d.buffer = Buffer::from_text(single);
+    t.a.edited();
+    t.keys("ctrl+s");
+    // JDK'nın içindeki tanıma, oradan bir başkasına gidilir.
+    t.a.goto_line(4, 23);
+    t.a.run(Command::GotoDefinition);
+    t.within(20, "List", |t| t.a.current_path().is_some_and(|p| p.ends_with("List.java")));
+    assert!(t.a.current_doc().unwrap().d.read_only);
+    let text = t.a.current_doc().unwrap().d.buffer.text();
+    let line = text.lines().position(|l| l.contains("ImmutableCollections.")).unwrap();
+    let col = text.lines().nth(line).unwrap().find("ImmutableCollections").unwrap();
+    t.a.goto_line(line + 1, col + 3);
+    t.a.run(Command::GotoDefinition);
+    t.within(20, "iç tanım", |t| {
+        t.a.current_path().is_some_and(|p| p.ends_with("ImmutableCollections.java"))
+    });
+    // Tek dosya: girdi, breakpoint, değişken, çıkış kodu.
+    input_flow(
+        &mut t,
+        "tek/Tek.java",
+        7,
+        &["s = 6", "v = "],
+        &["sonuc 6 mermer", "Hata kodu 3"],
+    );
+    assert_eq!(std::fs::read_dir(t.path("tek")).unwrap().count(), 1);
+    // Gradle görevi: hata ayıklarken kaydedilen değişiklik çalışan programa geçer.
+    let p = t.path("mod/src/main/java/a/Ana.java");
+    t.a.open(&p, None);
+    t.a.breakpoints.clear();
+    t.a.toggle_breakpoint(&p, 5);
+    t.within(60, "içe aktarma", |t| t.a.client().is_some_and(|c| c.loaded));
+    assert!(!t.path("mod/.project").exists() && !t.path("mod/.classpath").exists());
+    t.keys("ctrl+f5");
+    t.settle();
+    if t.a.overlay.is_some() {
+        t.keys("enter");
+    }
+    t.within(90, "oturum", |t| t.a.debugging());
+    stopped_at(&mut t, 6);
+    shows(&mut t, "s = 6");
+    t.a.toggle_breakpoint(&p, 5);
+    t.keys("f5");
+    let out = |t: &T| t.a.terms.last().unwrap().screen().contents();
+    t.within(20, "ilk değer", |t| out(t).contains("deger 6"));
+    t.a.goto_line(5, 1);
+    t.keys("home shift+end").text("        int s = 77;").keys("ctrl+s");
+    t.within(30, "yeni değer", |t| out(t).contains("deger 77"));
+    t.keys("shift+f5");
+    t.within(30, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+    t.a.lsp.clear();
+    for d in crate::servers::downloads() {
+        crate::servers::remove(&d).unwrap();
+    }
+}

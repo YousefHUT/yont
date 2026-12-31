@@ -182,7 +182,8 @@ impl App {
             let m = s!("Önce hata ayıklamayı durdur", "Stop debugging first");
             return self.say(Level::Info, m);
         }
-        self.lsp.retain(|_, c| !c.cmd.first().is_some_and(|p| Path::new(p).starts_with(dir)));
+        // Bazı sunucuları `ruby` ya da `java` çalıştırır; aracın yolu argümanlardadır.
+        self.lsp.retain(|_, c| !c.cmd.iter().any(|p| Path::new(p).starts_with(dir)));
         let name = tool_name(dir);
         match servers::remove(dir) {
             Ok(()) => self.say(Level::Good, f!("{name} kaldırıldı", "{name} was removed"; name)),
