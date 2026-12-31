@@ -123,7 +123,8 @@ fn failed_install_leaves_nothing() {
 /// Şemalar kapalıyken iki sunucu da ağdan uzak tutulur; TypeScript tür paketi indirmez.
 #[test]
 fn stays_offline() {
-    let get = |n: &str, online: bool| by_name(n).unwrap().setup(online);
+    let get =
+        |n: &str, online: bool| by_name(n).unwrap().setup(online, Place::Yont, Path::new("/"));
     let o = get("vscode-json-language-server", false).options;
     assert_eq!(o["handledSchemaProtocols"][0], "file");
     assert_eq!(o["provideFormatter"], true);
@@ -135,4 +136,22 @@ fn stays_offline() {
     assert_eq!(o["disableAutomaticTypingAcquisition"], true);
     let s = get("typescript", true).settings;
     assert_eq!(s["typescript"]["disableAutomaticTypeAcquisition"], true);
+}
+
+/// Ruby sunucusu kilitli `Gemfile`'ı okur; yoksa yont'un boş dosyasını kullanır, projeye yazmaz.
+#[test]
+fn ruby_gemfile() {
+    let t = tempfile::tempdir().unwrap();
+    let get = |place: Place| {
+        let env = by_name("ruby-lsp").unwrap().setup(false, place, t.path()).env;
+        assert_eq!(env.iter().filter(|e| e.0 == "RUBYLIB").count(), 0);
+        PathBuf::from(&env.iter().find(|e| e.0 == "BUNDLE_GEMFILE").unwrap().1)
+    };
+    let own = t.path().join("Gemfile");
+    std::fs::write(&own, "gem 'a'\n").unwrap();
+    let empty = get(Place::System);
+    assert!(empty != own && std::fs::read_to_string(empty).unwrap().is_empty());
+    std::fs::write(t.path().join("Gemfile.lock"), "").unwrap();
+    assert_eq!(get(Place::System), own);
+    assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 2);
 }

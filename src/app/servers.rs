@@ -158,12 +158,20 @@ impl App {
     pub fn server_ask(&mut self, name: String) {
         let Some(server) = servers::by_name(&name) else { return };
         let (version, source, mb) = (&server.version, &server.source, server.size);
-        self.confirm(
-            f!(
+        let mut text = f!(
                 "{name} {version} indirilsin mi?\n{source} · diskte {mb} MB\nyont'un önbelleğine kurulur; projen ve sistemin değişmez.",
                 "Download {name} {version}?\n{source} · {mb} MB on disk\nIt goes into Yont's cache; your project and system stay as they are.";
                 name, version, source, mb
-            ),
+        );
+        if server.compiles() {
+            text += "\n";
+            text += s!(
+                "Kurulurken paketin C kodu derlenir; bunun için paketin kendi betiği çalışır.",
+                "Installing it compiles C code, which runs the package's own build script."
+            );
+        }
+        self.confirm(
+            text,
             vec![
                 (s!("İndir", "Download"), Act::ServerInstall(name.clone())),
                 (s!("Vazgeç", "Cancel"), Act::None),

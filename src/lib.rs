@@ -22,6 +22,7 @@ pub mod packs;
 pub mod preview;
 pub mod project;
 pub mod python;
+pub mod ruby;
 pub mod run;
 pub mod serial;
 pub mod servers;

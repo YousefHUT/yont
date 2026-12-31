@@ -3004,24 +3004,13 @@ fn install_bash_server() {
     assert!(crate::servers::downloads().is_empty() && t.a.lsp.is_empty(), "{}", t.toast());
 }
 
-/// Kurulabilen bütün sunucular gerçekten indirilir; hata bildirir ve tamamlar. İnternet ister; elle
-/// çalıştırılır.
-#[test]
-#[ignore]
-fn install_every_server() {
-    let files = [
-        ("a.py", "import os\nos.pa\n"),
-        ("a.ts", "const t: string = 5;\nconst tas = { boy: 1 };\ntas.\n"),
-        ("package.json", "{\"dependencies\": {\"lodash\": \"*\"}}\n"),
-        ("b.js", "const _ = require('lodash');\n"),
-        ("a.html", "<h1>a</h1>\n<style>.a { col }</style>\n<\n"),
-        ("a.css", ".b { color: re }\n.a { col }\n"),
-        ("a.json", "{\"$schema\": \"https://json.schemastore.org/package\", \"x\": 1,}\n"),
-        ("a.yaml", "a: 1\n b: 2\n"),
-        ("docker-compose.yml", "\n"),
-        ("a.zig", "const std = @import(\"std\");\nfn f() void {\n    std.debug.pr\n}\n"),
-        ("a.php", "<?php\nclass Tas { public int $boy = 1; }\n$t = new Tas();\n$t->\nfoo(;\n"),
-    ];
+/// Bir sunucu denemesi: dosya, beklenen hatanın bir parçası, tamamlama yeri ve beklenen öneri.
+#[cfg(unix)]
+type ServerCase = (&'static str, &'static str, (usize, usize), &'static str);
+
+/// Dosyaların sunucusunu menüden kurar, hatasını ve önerisini bekler.
+#[cfg(unix)]
+fn install_servers(files: &[(&str, &str)], cases: &[ServerCase]) -> T {
     // Şema kalıpları adı noktayla başlayan klasörleri atlar; geçici klasöre düz ad verilir.
     let dir = tempfile::Builder::new().prefix("yont").tempdir().unwrap();
     for (f, s) in files {
@@ -3031,17 +3020,7 @@ fn install_every_server() {
     t.a.state.update(|s| {
         s.trusted.insert(t.a.root.clone(), true);
     });
-    // Dosya, beklenen hatanın bir parçası, tamamlama yeri ve beklenen öneri.
-    for (f, problem, at, want) in [
-        ("a.py", "not a known attribute", (2, 6), "path"),
-        ("a.ts", "not assignable", (3, 5), "boy"),
-        ("a.html", "colon expected", (3, 2), "div"),
-        ("a.css", "colon expected", (1, 15), "red"),
-        ("a.json", "Trailing comma", (1, 1), ""),
-        ("a.yaml", "mapping", (1, 1), ""),
-        ("a.zig", "expected ';'", (3, 17), "print"),
-        ("a.php", "syntax error", (4, 5), "boy"),
-    ] {
+    for &(f, problem, at, want) in cases {
         let p = t.path(f);
         t.a.open(&p, None);
         if t.a.client().is_none() {
@@ -3066,10 +3045,47 @@ fn install_every_server() {
         });
         t.keys("esc");
     }
+    t
+}
+
+/// İndirilenler yüzlerce MB tutar; geçici klasörde bırakılmaz.
+#[cfg(unix)]
+fn remove_servers(t: &mut T) {
+    t.a.lsp.clear();
+    for d in crate::servers::downloads() {
+        crate::servers::remove(&d).unwrap();
+    }
+}
+
+/// npm'den gelen sunucular gerçekten kurulur, hata gösterir ve tamamlar. İnternet ister.
+#[cfg(unix)]
+#[test]
+#[ignore]
+fn install_npm_servers() {
+    let files = [
+        ("a.py", "import os\nos.pa\n"),
+        ("a.ts", "const t: string = 5;\nconst tas = { boy: 1 };\ntas.\n"),
+        ("package.json", "{\"dependencies\": {\"lodash\": \"*\"}}\n"),
+        ("b.js", "const _ = require('lodash');\n"),
+        ("a.html", "<h1>a</h1>\n<style>.a { col }</style>\n<\n"),
+        ("a.css", ".b { color: re }\n.a { col }\n"),
+        ("a.json", "{\"$schema\": \"https://json.schemastore.org/package\", \"x\": 1,}\n"),
+        ("a.yaml", "a: 1\n b: 2\n"),
+        ("docker-compose.yml", "\n"),
+    ];
+    let cases = [
+        ("a.py", "not a known attribute", (2, 6), "path"),
+        ("a.ts", "not assignable", (3, 5), "boy"),
+        ("a.html", "colon expected", (3, 2), "div"),
+        ("a.css", "colon expected", (1, 15), "red"),
+        ("a.json", "Trailing comma", (1, 1), ""),
+        ("a.yaml", "mapping", (1, 1), ""),
+    ];
+    let mut t = install_servers(&files, &cases);
     t.a.open(&t.path("b.js"), None);
     t.settle();
     // HTML, CSS ve JSON aynı paketi paylaşır.
-    assert_eq!(crate::servers::downloads().len(), 6);
+    assert_eq!(crate::servers::downloads().len(), 4);
     // Şemalar açılınca docker-compose alanları önerilir.
     t.a.open(&t.path("docker-compose.yml"), None);
     if std::env::var_os("YONT_TEST_OFFLINE").is_none() {
@@ -3081,11 +3097,29 @@ fn install_every_server() {
             t.a.completion.as_ref().is_some_and(hit)
         });
     }
-    // İndirilenler yüzlerce MB tutar; geçici klasörde bırakılmaz.
-    t.a.lsp.clear();
-    for d in crate::servers::downloads() {
-        crate::servers::remove(&d).unwrap();
-    }
+    remove_servers(&mut t);
+}
+
+/// Yayın sayfasından ve rubygems.org'dan gelen sunucular: Zig, PHP, Ruby. İnternet ister.
+#[cfg(unix)]
+#[test]
+#[ignore]
+fn install_other_servers() {
+    let files = [
+        ("a.zig", "const std = @import(\"std\");\nfn f() void {\n    std.debug.pr\n}\n"),
+        ("a.php", "<?php\nclass Tas { public int $boy = 1; }\n$t = new Tas();\n$t->\nfoo(;\n"),
+        ("a.rb", "class Tas\n  def kes(a)\n    a\n  end\nend\nTas.new.k\ndef x(\n"),
+    ];
+    let cases = [
+        ("a.zig", "expected ';'", (3, 17), "print"),
+        ("a.php", "syntax error", (4, 5), "boy"),
+        ("a.rb", "expected a `)`", (6, 10), "kes"),
+    ];
+    let mut t = install_servers(&files, &cases);
+    assert_eq!(crate::servers::downloads().len(), 3);
+    // Ruby sunucusu projeye klasör açmaz.
+    assert!(!t.path(".ruby-lsp").exists() && !t.path("Gemfile.lock").exists());
+    remove_servers(&mut t);
 }
 
 /// Hata ayıklanan programa girdi yazar, breakpoint'te değerleri denetler, programı bitirir.

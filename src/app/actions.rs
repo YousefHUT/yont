@@ -2190,7 +2190,8 @@ impl App {
             let py = self.python_path().filter(|_| lang == "python");
             let ext = crate::document::ext_of(&p);
             let found = crate::servers::find(&ext, &p, &self.root, &self.cfg.servers);
-            let setup = found.and_then(|f| f.server).map(|s| s.setup(self.state.schemas));
+            let setup =
+                found.and_then(|f| Some(f.server?.setup(self.state.schemas, f.place, &dir)));
             let setup = setup.unwrap_or_default();
             match lsp::Client::start(cid, &cmd, &dir, py.as_deref(), setup, self.tx.clone()) {
                 Ok(c) => {

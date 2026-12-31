@@ -162,3 +162,11 @@ languages = { php = "php", phtml = "php" }
 version = "2026.11.22.0"
 size = 5
 source = "GitHub · MIT"
+
+[[server]]
+name = "ruby-lsp"
+command = ["ruby-lsp"]
+languages = { rb = "ruby", rake = "ruby", gemspec = "ruby", ru = "ruby" }
+version = "0.26.11"
+size = 23
+source = "rubygems.org · MIT, BSD"

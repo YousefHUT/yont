@@ -617,12 +617,8 @@ pub fn missing(p: &Plan, env: &Env) -> Option<fetch::Package> {
 /// yont'un kurduğu Ruby hata ayıklayıcısı: programı ve bu Ruby için kitaplık yolları.
 fn ruby_debug(exe: &Path) -> Option<(PathBuf, OsString)> {
     let main = fetch::RUBY_DEBUG.installed()?;
-    let code = "print Gem::Platform.local, '/', Gem.extension_api_version";
-    let abi = output(Command::new(exe).args(["-e", code]))?;
-    let ext = fetch::RUBY_DEBUG.dir().join("extensions").join(abi.trim()).join("debug-1.13.3");
-    let lib = main.parent()?.parent()?.join("lib");
-    let paths = std::env::join_paths([&lib, &ext]).ok()?;
-    ext.is_dir().then_some((main, paths))
+    let paths = crate::ruby::paths(exe, &fetch::RUBY_DEBUG.dir(), &["debug-1.13.3"])?;
+    Some((main, paths))
 }
 
 /// Terminalde başlatılacak program: yolu, argümanları ve ortam değişkenleri.

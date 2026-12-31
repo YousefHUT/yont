@@ -25,6 +25,8 @@ pub struct Package {
     main: &'static str,
     /// İnen dosyanın nasıl kurulduğu.
     how: How,
+    /// Aynı klasöre kurulan, onsuz çalışmayan paketler.
+    with: &'static [Package],
 }
 
 /// İnen dosyanın nasıl kurulduğu.
@@ -49,6 +51,7 @@ pub const JS_DEBUG: Package = Package {
     size: 1_265_567,
     main: "js-debug/src/dapDebugServer.js",
     how: How::Tar,
+    with: &[],
 };
 
 /// Bu sistemin .NET hata ayıklayıcısı; hazır dosyası olmayan sistemde `None`.
@@ -81,7 +84,16 @@ pub fn netcoredbg() -> Option<Package> {
         _ => return None,
     };
     let title = "netcoredbg (Samsung)";
-    Some(Package { title, folder: "netcoredbg-3.2.0-1092", url, sha256, size, main, how: How::Tar })
+    Some(Package {
+        title,
+        folder: "netcoredbg-3.2.0-1092",
+        url,
+        sha256,
+        size,
+        main,
+        how: How::Tar,
+        with: &[],
+    })
 }
 
 /// PHP hata ayıklama bağdaştırıcısı; Xdebug ile konuşur.
@@ -93,6 +105,7 @@ pub const PHP_DEBUG: Package = Package {
     size: 1_797_181,
     main: "extension/out/phpDebug.js",
     how: How::PhpZip,
+    with: &[],
 };
 
 /// PHP dil sunucusu.
@@ -104,6 +117,7 @@ pub const PHPACTOR: Package = Package {
     size: 4_816_289,
     main: "phpactor.phar",
     how: How::File,
+    with: &[],
 };
 
 /// Ruby'nin kendi hata ayıklayıcısı.
@@ -115,6 +129,50 @@ pub const RUBY_DEBUG: Package = Package {
     size: 122_880,
     main: "gems/debug-1.13.3/exe/rdbg",
     how: How::Gem,
+    with: &[],
+};
+
+/// Ruby dil sunucusu ve sistemin Ruby'sinde olmayan üç bağımlılığı.
+pub const RUBY_LSP: Package = Package {
+    title: "Ruby LSP (Shopify)",
+    folder: "ruby-lsp-0.26.11",
+    url: "https://rubygems.org/downloads/ruby-lsp-0.26.11.gem",
+    sha256: "4cc8f1587237ff8c9031680b5491df901a82559eeaa1ae96863ffe700b32583d",
+    size: 151_552,
+    main: "gems/ruby-lsp-0.26.11/exe/ruby-lsp",
+    how: How::Gem,
+    with: &[
+        Package {
+            title: "prism",
+            folder: "",
+            url: "https://rubygems.org/downloads/prism-1.9.0.gem",
+            sha256: "7b530c6a9f92c24300014919c9dcbc055bf4cdf51ec30aed099b06cd6674ef85",
+            size: 650_240,
+            main: "gems/prism-1.9.0/lib/prism.rb",
+            how: How::Gem,
+            with: &[],
+        },
+        Package {
+            title: "rbs",
+            folder: "",
+            url: "https://rubygems.org/downloads/rbs-4.4.1.gem",
+            sha256: "8a2a1d5c601d2e20561d3a9925a9eb8cdca6480fde5b6ed022e4c325cf3c539a",
+            size: 1_416_704,
+            main: "gems/rbs-4.4.1/lib/rbs.rb",
+            how: How::Gem,
+            with: &[],
+        },
+        Package {
+            title: "language_server-protocol",
+            folder: "",
+            url: "https://rubygems.org/downloads/language_server-protocol-3.17.0.6.gem",
+            sha256: "5ef2c0c138f8267e1bc631d3328347d354f96724b0af22f2c79516120443b7f0",
+            size: 121_856,
+            main: "gems/language_server-protocol-3.17.0.6/lib/language_server-protocol.rb",
+            how: How::Gem,
+            with: &[],
+        },
+    ],
 };
 
 /// Bu sistemin Zig dil sunucusu; hazır dosyası olmayan sistemde `None`.
@@ -149,7 +207,7 @@ pub fn zls() -> Option<Package> {
     };
     let main = if cfg!(windows) { "zls.exe" } else { "zls" };
     let (title, folder) = ("zls", "zls-0.17.1");
-    Some(Package { title, folder, url, sha256, size, main, how: How::Tar })
+    Some(Package { title, folder, url, sha256, size, main, how: How::Tar, with: &[] })
 }
 
 /// Dosyanın SHA-256 özeti, onaltılık.
@@ -186,7 +244,8 @@ impl Package {
         let tmp = dir.with_extension(format!("part{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).map_err(io)?;
-        let r = self.unpack(&tmp, env).and_then(|()| {
+        let mut all = self.with.iter().chain([self]);
+        let r = all.try_for_each(|p| p.unpack(&tmp, env)).and_then(|()| {
             let _ = std::fs::remove_dir_all(dir);
             std::fs::rename(&tmp, dir).map_err(io)
         });
@@ -252,6 +311,14 @@ fn run(c: &mut Command, name: &str) -> Result<(), String> {
         return Ok(());
     }
     let t = String::from_utf8_lossy(&o.stderr);
+    // `gem` asıl nedeni ortada bir yere, sona ise günlük dosyasının yolunu yazar.
+    if t.contains("install development tools") {
+        return Err(s!(
+            "C derleyicisi bulunamadı; gcc ya da clang ile make kurulmalı",
+            "no C compiler was found; install gcc or clang, and make"
+        )
+        .into());
+    }
     let l = t.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(name);
     Err(l.trim().chars().take(200).collect())
 }
@@ -282,10 +349,17 @@ mod tests {
             digest(&t.path().join("a")).unwrap(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-        for p in
-            [Some(JS_DEBUG), Some(PHP_DEBUG), Some(PHPACTOR), Some(RUBY_DEBUG), netcoredbg(), zls()]
-                .into_iter()
-                .flatten()
+        for p in [
+            Some(JS_DEBUG),
+            Some(PHP_DEBUG),
+            Some(PHPACTOR),
+            Some(RUBY_DEBUG),
+            Some(RUBY_LSP),
+            netcoredbg(),
+            zls(),
+        ]
+        .into_iter()
+        .flatten()
         {
             assert!(
                 (p.url.starts_with("https://github.com/")
@@ -314,5 +388,19 @@ mod tests {
         let p = Package { folder: "deneme-kotu", ..JS_DEBUG };
         assert!(p.install(&p.dir(), &env).unwrap_err().contains("beklenen"));
         assert!(!p.dir().exists() && p.installed().is_none());
+    }
+
+    /// Derleyici yokken Ruby'nin uzun çıktısından neden seçilir.
+    #[cfg(unix)]
+    #[test]
+    fn explains_missing_compiler() {
+        let text = "echo 'You have to install development tools first.' >&2; \
+                    echo 'Results logged to /a/gem_make.out' >&2; exit 1";
+        let e = run(Command::new("sh").args(["-c", text]), "gem").unwrap_err();
+        assert!(e.contains("derleyicisi"), "{e}");
+        assert_eq!(
+            run(Command::new("sh").args(["-c", "echo son >&2; exit 1"]), "x"),
+            Err("son".into())
+        );
     }
 }

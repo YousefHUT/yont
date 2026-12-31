@@ -163,6 +163,9 @@ pub fn find(
         if path.extension().is_some_and(|e| e == "phar") {
             cmd.push(Env::system().which("php")?.to_string_lossy().into_owned());
         }
+        if place == Place::Yont && s.name == "ruby-lsp" {
+            cmd.push(crate::ruby::exe()?.to_string_lossy().into_owned());
+        }
         cmd.push(path.to_string_lossy().into_owned());
         cmd.extend(s.command[1..].iter().cloned());
         Some(Found { lang: lang(Some(s)), cmd, place, server: Some(s) })
@@ -205,12 +208,31 @@ impl Server {
         match self.name.as_str() {
             "zls" => fetch::zls(),
             "phpactor" => Some(fetch::PHPACTOR),
+            "ruby-lsp" => Some(fetch::RUBY_LSP),
             _ => None,
         }
     }
 
     /// Sunucunun bu bilgisayardaki dille neden çalışmayacağı; sorun yoksa `None`.
     pub fn unfit(&self) -> Option<String> {
+        if self.name == "ruby-lsp" {
+            let Some(ruby) = crate::ruby::exe() else {
+                return Some(s!("önce Ruby kurulmalı", "install Ruby first").into());
+            };
+            let i = crate::ruby::info(&ruby)?;
+            let mut n = i.version.split('.').map(|n| n.parse::<u32>().unwrap_or(0));
+            if (n.next()?, n.next()?) < (3, 3) {
+                let (want, have) = ("3.3", i.version);
+                return Some(
+                    f!("Ruby {want} ister, sendeki {have}", "needs Ruby {want}, you have {have}"; want, have),
+                );
+            }
+            let text = s!(
+                "bundler eksik; sistemin paketlerinden kurulur (ör. ruby-bundler)",
+                "bundler is missing; get it from your system's packages (e.g. ruby-bundler)"
+            );
+            return (!i.bundler).then(|| text.into());
+        }
         if self.name != "zls" {
             return None;
         }
@@ -232,8 +254,14 @@ impl Server {
         if self.package.is_empty() { &self.name } else { &self.package }
     }
 
-    /// Sunucunun başlangıç ayarları ve sorunca verilecekler. `online` değilse şema indirmesi engellenir.
-    pub fn setup(&self, online: bool) -> Setup {
+    /// Kurulurken C kodu derlenir; kullanıcıya önceden yazılır.
+    pub fn compiles(&self) -> bool {
+        self.download().is_some_and(|p| p.compiles())
+    }
+
+    /// Sunucunun başlangıç ayarları ve sorunca verilecekler. `online` değilse şema indirmesi
+    /// engellenir. `place` programın bulunduğu yer, `root` projenin klasörüdür.
+    pub fn setup(&self, online: bool, place: Place, root: &Path) -> Setup {
         let read = |v: &Option<toml::Value>| {
             v.as_ref().and_then(|v| serde_json::to_value(v).ok()).unwrap_or_else(|| json!({}))
         };
@@ -247,7 +275,11 @@ impl Server {
                 json!({"schemaStore": {"enable": false}, "kubernetesCRDStore": {"enable": false}});
             settings["http"] = json!({"proxy": "http://127.0.0.1:9", "proxyStrictSSL": true});
         }
-        let env = if self.name == "phpactor" { php_env() } else { Vec::new() };
+        let env = match self.name.as_str() {
+            "phpactor" => php_env(),
+            "ruby-lsp" => ruby_env(place, root),
+            _ => Vec::new(),
+        };
         Setup { options, settings, triggers: self.triggers.clone(), env }
     }
 
@@ -265,7 +297,8 @@ impl Server {
             return None;
         }
         if let Some(p) = self.download() {
-            return p.installed();
+            // Başka bir Ruby sürümü için derlenmiş kopya kurulu sayılmaz.
+            return p.installed().filter(|_| self.name != "ruby-lsp" || ruby_paths().is_some());
         }
         in_dir(&self.dir().join("node_modules/.bin"), self.command.first()?)
     }
@@ -333,6 +366,32 @@ fn php_env() -> Vec<(String, std::ffi::OsString)> {
     let mut paths = std::ffi::OsString::from(if cfg!(windows) { ";" } else { ":" });
     paths.push(&dir);
     vec![("PHP_INI_SCAN_DIR".into(), paths)]
+}
+
+/// yont'un kurduğu Ruby sunucusunun kitaplık yolları.
+fn ruby_paths() -> Option<std::ffi::OsString> {
+    let gems =
+        ["ruby-lsp-0.26.11", "language_server-protocol-3.17.0.6", "prism-1.9.0", "rbs-4.4.1"];
+    crate::ruby::paths(&crate::ruby::exe()?, &fetch::RUBY_LSP.dir(), &gems)
+}
+
+/// Ruby sunucusunun ortamı. `BUNDLE_GEMFILE` verilmezse sunucu projeye `.ruby-lsp` klasörü açar ve
+/// paket indirir. Kilitli `Gemfile` yalnızca okunur: projenin paketleri de böyle tamamlanır.
+fn ruby_env(place: Place, root: &Path) -> Vec<(String, std::ffi::OsString)> {
+    let own = root.join("Gemfile");
+    let gemfile = if own.is_file() && root.join("Gemfile.lock").is_file() {
+        own
+    } else {
+        let dir = config::cache_dir().join("ruby");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("Gemfile"), "");
+        dir.join("Gemfile")
+    };
+    let mut env = vec![("BUNDLE_GEMFILE".to_string(), gemfile.into_os_string())];
+    if place == Place::Yont {
+        env.extend(ruby_paths().map(|p| ("RUBYLIB".to_string(), p)));
+    }
+    env
 }
 
 /// `npm`'in hata çıktısından kullanıcıya gösterilecek satır.
