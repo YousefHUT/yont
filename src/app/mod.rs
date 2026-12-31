@@ -60,15 +60,15 @@ pub enum Panel {
     Problems,
 }
 
-/// Panellerin oturum dosyasındaki adları.
-const PANELS: [(&str, Panel); 7] = [
-    ("ozet", Panel::Outline),
-    ("dosyalar", Panel::Files),
-    ("arama", Panel::Search),
-    ("git", Panel::Git),
-    ("graf", Panel::Graph),
-    ("degisimler", Panel::Changes),
-    ("sorunlar", Panel::Problems),
+/// Panellerin oturum dosyasındaki adı ve 0.5 ile öncesinin yazdığı eski adı.
+const PANELS: [(&str, &str, Panel); 7] = [
+    ("files", "dosyalar", Panel::Files),
+    ("outline", "ozet", Panel::Outline),
+    ("search", "arama", Panel::Search),
+    ("git", "git", Panel::Git),
+    ("graph", "graf", Panel::Graph),
+    ("changes", "degisimler", Panel::Changes),
+    ("problems", "sorunlar", Panel::Problems),
 ];
 
 /// Tıklanabilir ya da listeden seçilebilir her iş.
@@ -484,10 +484,10 @@ impl App {
         let (cfg, warn) = Config::load();
         let state = State::load();
         if !cfg!(test) {
-            crate::lang::set(state.lang.as_deref().unwrap_or(&cfg.dil));
+            crate::lang::set(state.lang.as_deref().unwrap_or(&cfg.language));
         }
-        let (keys, key_warn) = Keymap::new(&cfg.tuslar);
-        let theme = theme::by_name(state.theme.as_deref().unwrap_or(&cfg.tema));
+        let (keys, key_warn) = Keymap::new(&cfg.keys);
+        let theme = theme::by_name(state.theme.as_deref().unwrap_or(&cfg.theme));
         let mut a = Self {
             high: Highlighter::spawn(tx.clone(), theme.syntax),
             // Klasörsüz ekranda taranacak bir şey yoktur; kanalın alıcısı hemen düşer.
@@ -656,7 +656,7 @@ impl App {
 
     /// Dikeyde menü tam ekran mı: menüdeki seçim, yoksa ayar dosyası.
     pub fn full_menu(&self) -> bool {
-        self.state.full_menu.unwrap_or(self.cfg.tam_ekran_menu)
+        self.state.full_menu.unwrap_or(self.cfg.full_screen_menu)
     }
 
     /// Bölmeleri ve öndeki sekmeleri özetler.
@@ -1414,7 +1414,7 @@ impl App {
             return;
         }
         let (rope, path) = (d.d.buffer.rope().clone(), d.d.path.clone().unwrap_or_default());
-        let rule = self.pack_for(&crate::document::ext_of(&path)).and_then(|p| p.tanimlar.clone());
+        let rule = self.pack_for(&crate::document::ext_of(&path)).and_then(|p| p.symbols.clone());
         self.doc_mut(id).unwrap().outline_at = v;
         // Sunucu listesi geldiyse eski sürümü, kurallarınkinden iyidir.
         let server = self.ask_symbols();
@@ -1453,7 +1453,7 @@ impl App {
             tabs: s
                 .files
                 .iter()
-                .map(|(p, pos)| SavedTab { kind: "dosya".into(), path: Some(p.clone()), pos: *pos })
+                .map(|(p, pos)| SavedTab { kind: "file".into(), path: Some(p.clone()), pos: *pos })
                 .collect(),
             active: s.active,
         };
@@ -1464,21 +1464,21 @@ impl App {
             for (i, st) in sp.tabs.iter().enumerate() {
                 let file = st.path.as_deref().filter(|p| p.is_file());
                 let tab = match (st.kind.as_str(), file) {
-                    ("dosya", Some(f)) => self.load_doc(f).map(|id| {
+                    ("file" | "dosya", Some(f)) => self.load_doc(f).map(|id| {
                         if let Some(d) = self.doc_mut(id) {
                             d.d.buffer.set_caret(st.pos, false);
                         }
                         Tab::Doc { id, scroll: Scroll::default() }
                     }),
-                    ("onizleme", Some(f)) => {
+                    ("preview" | "onizleme", Some(f)) => {
                         self.load_doc(f).map(|id| Tab::Preview { id, scroll: 0 })
                     }
-                    ("gorsel", Some(f)) => {
+                    ("image" | "gorsel", Some(f)) => {
                         self.load_image(f.into());
                         Some(Tab::Image(f.into(), None))
                     }
                     ("hex", Some(f)) => self.make_hex(f, st.pos as u64),
-                    ("graf", _) => Some(Tab::Graph),
+                    ("graph" | "graf", _) => Some(Tab::Graph),
                     _ => None,
                 };
                 if let Some(t) = tab {
@@ -1497,7 +1497,7 @@ impl App {
             self.panes = out;
             self.drawer = false;
         }
-        if let Some((_, p)) = PANELS.iter().find(|x| x.0 == s.panel) {
+        if let Some((.., p)) = PANELS.iter().find(|x| x.0 == s.panel || x.1 == s.panel) {
             self.panel = *p;
         }
         self.sidebar = s.sidebar.unwrap_or(self.sidebar);
@@ -1515,11 +1515,11 @@ impl App {
                 Some((d.d.path.clone()?, d.d.buffer.primary().head))
             };
             let (kind, path, pos) = match t {
-                Tab::Doc { id, .. } => doc(id).map(|(p, n)| ("dosya", Some(p), n))?,
-                Tab::Preview { id, .. } => doc(id).map(|(p, _)| ("onizleme", Some(p), 0))?,
-                Tab::Image(p, _) => ("gorsel", Some(p.clone()), 0),
+                Tab::Doc { id, .. } => doc(id).map(|(p, n)| ("file", Some(p), n))?,
+                Tab::Preview { id, .. } => doc(id).map(|(p, _)| ("preview", Some(p), 0))?,
+                Tab::Image(p, _) => ("image", Some(p.clone()), 0),
                 Tab::Hex(h) => ("hex", Some(h.f.path.clone()), h.pos as usize),
-                Tab::Graph => ("graf", None, 0),
+                Tab::Graph => ("graph", None, 0),
                 Tab::View(_) => return None,
             };
             Some(SavedTab { kind: kind.into(), path, pos })
@@ -1534,7 +1534,7 @@ impl App {
                 })
                 .collect(),
             pane: self.pane,
-            panel: PANELS.iter().find(|x| x.1 == self.panel).unwrap().0.into(),
+            panel: PANELS.iter().find(|x| x.2 == self.panel).unwrap().0.into(),
             sidebar: Some(self.sidebar),
             ..Default::default()
         }
@@ -1553,24 +1553,24 @@ impl App {
     /// Ayar dosyasını okur. Dosyada değişen tema, dil, minimap ve panel düzeni, menüden yapılan seçimin önüne geçer.
     pub fn load_config(&mut self) -> Option<String> {
         let (c, w) = Config::load();
-        let (k, kw) = Keymap::new(&c.tuslar);
+        let (k, kw) = Keymap::new(&c.keys);
         let old = std::mem::replace(&mut self.cfg, c);
         self.keys = k;
         let w = self.load_packs().or(w);
-        if old.tema != self.cfg.tema {
+        if old.theme != self.cfg.theme {
             self.state.update(|s| s.theme = None);
-            let t = self.cfg.tema.clone();
+            let t = self.cfg.theme.clone();
             self.apply_theme(&t);
         }
-        if old.dil != self.cfg.dil {
+        if old.language != self.cfg.language {
             self.state.update(|s| s.lang = None);
-            crate::lang::set(&self.cfg.dil);
+            crate::lang::set(&self.cfg.language);
         }
         if old.minimap != self.cfg.minimap {
             self.state.update(|s| s.minimap = None);
             self.minimap = self.cfg.minimap;
         }
-        if old.tam_ekran_menu != self.cfg.tam_ekran_menu {
+        if old.full_screen_menu != self.cfg.full_screen_menu {
             self.state.update(|s| s.full_menu = None);
         }
         w.or_else(|| (!kw.is_empty()).then(|| kw.join(", ")))

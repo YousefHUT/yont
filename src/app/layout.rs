@@ -232,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn yatay_boyutlar() {
+    fn wide_sizes() {
         let l = at(200, 50);
         assert_eq!((l.mode, l.panes.len()), (Mode::Wide, 2));
         assert_eq!(l.panes[0].body.y, l.panes[1].body.y);
@@ -243,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn dikey_boyutlar() {
+    fn tall_sizes() {
         let l = at(96, 64);
         assert_eq!((l.mode, l.panes.len(), l.menu.unwrap().width), (Mode::Tall, 2, 26));
         // Bölmeler alt alta, panel onların altında, düğmeler ve durum tek satırda.
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn tam_ekran_panel() {
+    fn full_screen_panel() {
         for (w, h) in [(96, 64), (45, 40), (40, 12)] {
             // Panel, sekme satırı ile alt satır arasındaki her yeri kaplar.
             let l = compute(Rect::new(0, 0, w, h), &input(true, 2, true, false));
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn alanlar_tasmaz_ve_cakismaz() {
+    fn areas_stay_inside_and_apart() {
         for (w, h) in (40..=220).step_by(4).flat_map(|w| (12..=80).map(move |h| (w, h))) {
             for bits in 0..32 {
                 let on = |b: u32| bits >> b & 1 == 1;

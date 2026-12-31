@@ -1,4 +1,4 @@
-//! Komutlar ve tuşlar. Her komutun ayar adı, Türkçe başlığı ve varsayılan tuşları tek tabloda durur.
+//! Komutlar ve tuşlar. Her komutun eski (Türkçe) ayar adı, başlıkları ve varsayılan tuşları tek tabloda durur.
 
 use crate::f;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -10,9 +10,10 @@ macro_rules! commands {
         pub enum Command { $($id),* }
         impl Command {
             pub const ALL: &'static [Command] = &[$(Command::$id),*];
-            pub fn name(self) -> &'static str { match self { $(Command::$id => $name),* } }
-            /// Gruplama için kullanılan sabit Türkçe başlık.
-            pub fn title(self) -> &'static str { match self { $(Command::$id => $title),* } }
+            /// 0.5 ve öncesinin Türkçe ayar adı; eski ayar dosyaları çalışsın diye kabul edilir.
+            fn old_name(self) -> &'static str { match self { $(Command::$id => $name),* } }
+            /// Türkçe başlık: `Grup: iş`.
+            fn title(self) -> &'static str { match self { $(Command::$id => $title),* } }
             fn english(self) -> &'static str { match self { $(Command::$id => $en),* } }
             fn ident(self) -> &'static str { match self { $(Command::$id => stringify!($id)),* } }
             fn keys(self) -> &'static [&'static str] { match self { $(Command::$id => &[$($key),*]),* } }
@@ -164,8 +165,8 @@ impl Command {
         format!("{g}: {t}")
     }
 
-    /// Ayar dosyasındaki İngilizce ad: `DeleteWordLeft` → `delete-word-left`.
-    pub fn name_en(self) -> String {
+    /// Ayar dosyasındaki ad: `DeleteWordLeft` → `delete-word-left`.
+    pub fn name(self) -> String {
         let mut s = String::new();
         for (i, c) in self.ident().chars().enumerate() {
             if c.is_uppercase() && i > 0 {
@@ -310,7 +311,7 @@ impl Keymap {
             if v.is_empty() || v == "yok" || v == "none" {
                 map.remove(&key);
             } else if let Some(&c) =
-                Command::ALL.iter().find(|c| c.name() == v || c.name_en() == *v)
+                Command::ALL.iter().find(|c| c.name() == *v || c.old_name() == v)
             {
                 map.insert(key, c);
             } else {
@@ -348,7 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn tasarimdaki_kisayollar() {
+    fn designed_shortcuts() {
         for (k, c) in [
             ("ctrl+s", Command::Save),
             ("ctrl+q", Command::CloseTab),
@@ -377,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn varsayilan_tuslar_cakismaz() {
+    fn default_keys_do_not_clash() {
         let mut seen = HashMap::new();
         for &c in Command::ALL {
             for k in c.keys() {
@@ -389,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn kullanici_ayari() {
+    fn user_keys() {
         let u =
             [("ctrl+s", "cik"), ("alt+q", "kaydet"), ("hop+x", "kaydet"), ("ctrl+u", "olmayan")];
         let (m, w) = Keymap::new(&u.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect());

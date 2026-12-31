@@ -6,7 +6,7 @@ use std::io::IsTerminal;
 use std::process::{Command, Stdio};
 
 /// Yeniden açılan yont'ta bulunur; pencere yine terminalsizse sonsuz döngü olmaz.
-const GUARD: &str = "YONT_PENCERE";
+const GUARD: &str = "YONT_WINDOW";
 
 /// Kurulu olabilecek terminaller, bulunma sırasıyla.
 const KNOWN: &[&str] = &[
@@ -99,7 +99,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn terminal_komutlari() {
+    fn terminal_commands() {
         let p = |s: &str| prefix(s).join(" ");
         assert_eq!(
             p("/usr/bin/ghostty --gtk-single-instance=true"),

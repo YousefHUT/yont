@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 pub struct Choice {
     /// Ne yaptığı; boşsa komutun kendisi yeter.
     pub label: String,
-    /// `{program}` ve `{dosya}` gibi yer tutucuları açılmamış komut.
+    /// `{program}` ve `{file}` gibi yer tutucuları açılmamış komut.
     pub cmd: String,
     /// `{program}` yerine geçecek aracın adı.
     pub tool: String,
@@ -217,8 +217,8 @@ impl Find<'_> {
             list.push(None);
         }
         for (label, cmd) in [
-            (s!("Oyunu çalıştır", "Run the game"), "{program} --path {proje}"),
-            (s!("Düzenleyicide aç", "Open in the editor"), "{program} -e --path {proje}"),
+            (s!("Oyunu çalıştır", "Run the game"), "{program} --path {project}"),
+            (s!("Düzenleyicide aç", "Open in the editor"), "{program} -e --path {project}"),
         ] {
             for p in &list {
                 self.put("godot", p.clone(), label, cmd);
@@ -403,31 +403,31 @@ impl Find<'_> {
     /// Proje işareti yoksa dosyanın kendisi.
     fn single(&mut self, file: &Path) {
         let e = ext_of(file);
-        let name = if cfg!(windows) { "calistir.exe" } else { "calistir" };
+        let name = if cfg!(windows) { "run.exe" } else { "run" };
         let out = crate::config::cache_dir().join(name).to_string_lossy().into_owned();
-        let compile = format!("{{program}} {{dosya}} -o {} && {}", quote(&out), quote(&out));
+        let compile = format!("{{program}} {{file}} -o {} && {}", quote(&out), quote(&out));
         let (tool, cmd): (&str, &str) = match e.as_str() {
             "py" | "pyw" => {
                 let (t, p) = self.python();
-                return self.put(&t, p, "", "{program} {dosya}");
+                return self.put(&t, p, "", "{program} {file}");
             }
-            "sh" | "bash" => ("bash", "{program} {dosya}"),
-            "fish" => ("fish", "{program} {dosya}"),
-            "zsh" => ("zsh", "{program} {dosya}"),
-            "js" | "mjs" | "cjs" => ("node", "{program} {dosya}"),
-            "ts" | "mts" => ("bun", "{program} {dosya}"),
-            "lua" => ("lua", "{program} {dosya}"),
-            "rb" => ("ruby", "{program} {dosya}"),
-            "php" => ("php", "{program} {dosya}"),
-            "pl" => ("perl", "{program} {dosya}"),
-            "r" => ("Rscript", "{program} {dosya}"),
-            "jl" => ("julia", "{program} {dosya}"),
-            "go" => ("go", "{program} run {dosya}"),
-            "java" => ("java", "{program} {dosya}"),
-            "dart" => ("dart", "{program} run {dosya}"),
-            "swift" => ("swift", "{program} {dosya}"),
-            "zig" => ("zig", "{program} run {dosya}"),
-            "ps1" => ("pwsh", "{program} -File {dosya}"),
+            "sh" | "bash" => ("bash", "{program} {file}"),
+            "fish" => ("fish", "{program} {file}"),
+            "zsh" => ("zsh", "{program} {file}"),
+            "js" | "mjs" | "cjs" => ("node", "{program} {file}"),
+            "ts" | "mts" => ("bun", "{program} {file}"),
+            "lua" => ("lua", "{program} {file}"),
+            "rb" => ("ruby", "{program} {file}"),
+            "php" => ("php", "{program} {file}"),
+            "pl" => ("perl", "{program} {file}"),
+            "r" => ("Rscript", "{program} {file}"),
+            "jl" => ("julia", "{program} {file}"),
+            "go" => ("go", "{program} run {file}"),
+            "java" => ("java", "{program} {file}"),
+            "dart" => ("dart", "{program} run {file}"),
+            "swift" => ("swift", "{program} {file}"),
+            "zig" => ("zig", "{program} run {file}"),
+            "ps1" => ("pwsh", "{program} -File {file}"),
             "c" => ("cc", &compile),
             "cpp" | "cc" | "cxx" => ("c++", &compile),
             "rs" => ("rustc", &compile),
@@ -448,7 +448,7 @@ pub fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-/// Yer tutucuları doldurur. `{dosya}` gereken komutta dosya yoksa `None`.
+/// Yer tutucuları doldurur. `{file}` gereken komutta dosya yoksa `None`.
 pub fn expand(
     cmd: &str,
     program: Option<&Path>,
@@ -466,10 +466,10 @@ pub fn expand(
         let end = rest.find('}').map_or(rest.len(), |e| e + 1);
         match &rest[..end] {
             "{program}" => out += &prog,
-            "{dosya}" | "{file}" => out += &path(file?),
-            "{ad}" | "{name}" => out += &quote(&file?.file_stem()?.to_string_lossy()),
-            "{klasor}" | "{folder}" => out += &path(file?.parent()?),
-            "{proje}" | "{project}" => out += &path(dir),
+            "{file}" | "{dosya}" => out += &path(file?),
+            "{name}" | "{ad}" => out += &quote(&file?.file_stem()?.to_string_lossy()),
+            "{folder}" | "{klasor}" => out += &path(file?.parent()?),
+            "{project}" | "{proje}" => out += &path(dir),
             other => out += other,
         }
         rest = &rest[end..];
@@ -494,9 +494,9 @@ pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env)
     });
     let ext = file.map(ext_of).unwrap_or_default();
     let pack = |f: &mut Find, p: &Pack| {
-        let tool = p.program.clone().unwrap_or_else(|| p.ad.to_lowercase());
-        for s in &p.calistir {
-            f.add(&tool, if s.ad.is_empty() { &p.ad } else { &s.ad }, &s.komut);
+        let tool = p.program.clone().unwrap_or_else(|| p.name.to_lowercase());
+        for s in &p.run {
+            f.add(&tool, if s.name.is_empty() { &p.name } else { &s.name }, &s.command);
         }
     };
     for d in start.ancestors().take_while(|d| d.starts_with(&top) && **d != home) {
@@ -507,7 +507,7 @@ pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env)
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
         let mut f = Find { env, dir: d.into(), out: Vec::new() };
-        for p in packs.iter().filter(|p| p.isaretler.iter().any(|m| marker(&names, m))) {
+        for p in packs.iter().filter(|p| p.markers.iter().any(|m| marker(&names, m))) {
             pack(&mut f, p);
         }
         f.project(file, &top);
@@ -600,7 +600,7 @@ mod tests {
     }
 
     #[test]
-    fn projeler() {
+    fn projects() {
         let t = d(
             &[
                 ("rs/Cargo.toml", "[package]\nname = \"ana\"\n"),
@@ -666,7 +666,7 @@ mod tests {
         assert_eq!(t.at("dc/compose.yaml", &[]), ["docker compose up"]);
         assert_eq!(t.at("esp/CMakeLists.txt", &[])[1], "Derle: idf.py build");
         assert_eq!(t.at("pp/src/z.txt", &[]), ["python main.py"]);
-        assert_eq!(t.at("tek/a.py", &[]), ["python {dosya}"]);
+        assert_eq!(t.at("tek/a.py", &[]), ["python {file}"]);
         assert_eq!(t.at("tek/b.cpp", &[]).len(), 1);
         assert!(t.at("tek/c.txt", &[]).is_empty());
         // ROS paketi çalışma alanının kökünde derlenir.
@@ -686,7 +686,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn godot_surumu() {
+    fn godot_version() {
         let t = d(
             &[
                 ("o/project.godot", "config/features=PackedStringArray(\"4.7\", \"Mobile\")\n"),
@@ -710,28 +710,28 @@ mod tests {
             .unwrap();
         }
         let v = t.at("o/a.gd", &[]);
-        assert_eq!(v[0], "Oyunu çalıştır: Godot_v4.7.1-stable --path {proje}");
+        assert_eq!(v[0], "Oyunu çalıştır: Godot_v4.7.1-stable --path {project}");
         assert_eq!(v.len(), 6);
         assert!(v.iter().all(|x| !x.contains("Hub")));
     }
 
     #[test]
-    fn paketler_ve_komut() {
+    fn packs_and_command() {
         let p = Pack {
-            ad: "Balta".into(),
-            uzantilar: vec!["blt".into()],
-            isaretler: vec!["*.proje".into()],
+            name: "Balta".into(),
+            extensions: vec!["blt".into()],
+            markers: vec!["*.proje".into()],
             program: Some("balta".into()),
-            calistir: vec![crate::packs::Step {
-                ad: "Yont".into(),
-                komut: "{program} {dosya}".into(),
+            run: vec![crate::packs::Step {
+                name: "Yont".into(),
+                command: "{program} {file}".into(),
             }],
             ..Default::default()
         };
         let t = d(&[("x/a.proje", ""), ("x/src/b.blt", ""), ("tek/c.blt", "")], &["balta"]);
         let packs = std::slice::from_ref(&p);
-        assert_eq!(t.at("x/src/b.blt", packs), ["Yont: balta {dosya}"]);
-        assert_eq!(t.at("tek/c.blt", packs), ["Yont: balta {dosya}"]);
+        assert_eq!(t.at("x/src/b.blt", packs), ["Yont: balta {file}"]);
+        assert_eq!(t.at("tek/c.blt", packs), ["Yont: balta {file}"]);
         let r = t.root();
         let x = find(Some(&r.join("tek/c.blt")), Some(&r), packs, &t.1).unwrap();
         assert!(x.key.ends_with("*.blt") && x.choices[0].program.is_some());
@@ -740,10 +740,16 @@ mod tests {
             expand(c, Some(Path::new("/o p/b")), "b", f.map(Path::new), Path::new("/pr"))
         };
         if !cfg!(windows) {
-            assert_eq!(
-                e("{program} {dosya} {ad} {klasor} {proje} ${X}", Some("/a b/c'd.x")).unwrap(),
-                r"'/o p/b' '/a b/c'\''d.x' 'c'\''d' '/a b' /pr ${X}"
-            );
+            // Yer tutucuların 0.5 ve öncesindeki Türkçe adları da geçerlidir.
+            for c in [
+                "{program} {file} {name} {folder} {project} ${X}",
+                "{program} {dosya} {ad} {klasor} {proje} ${X}",
+            ] {
+                assert_eq!(
+                    e(c, Some("/a b/c'd.x")).unwrap(),
+                    r"'/o p/b' '/a b/c'\''d.x' 'c'\''d' '/a b' /pr ${X}"
+                );
+            }
         }
         assert_eq!(e("{file}", None), None);
         assert_eq!(e("make", None).unwrap(), "make");

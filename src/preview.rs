@@ -1108,7 +1108,7 @@ mod tests {
     }
 
     #[test]
-    fn html_gosterimi() {
+    fn html_rendering() {
         let h = r#"<!doctype html><html><head><title>Gizli</title><style>.k{color:#ff0000;font-weight:700} .yok{display:none} @media x{p{color:red}}</style></head>
 <body><h1>Baş &amp; son</h1>
 <p>Bir   <b>kalın</b>
@@ -1154,7 +1154,7 @@ ve <a href="b.html">bağ</a>.</p><script>if (a<b) {}</script>
     }
 
     #[test]
-    fn bozuk_html_cokmez() {
+    fn broken_html_does_not_crash() {
         for h in [
             "<",
             "<a",
@@ -1186,7 +1186,7 @@ ve <a href="b.html">bağ</a>.</p><script>if (a<b) {}</script>
     }
 
     #[test]
-    fn csv_ve_json() {
+    fn csv_and_json() {
         assert_eq!(
             parse_csv("a;b\n\"1;2\";\"x \"\"y\"\"\"\r\n", ','),
             [["a", "b"], ["1;2", "x \"y\""]]
@@ -1201,7 +1201,7 @@ ve <a href="b.html">bağ</a>.</p><script>if (a<b) {}</script>
     }
 
     #[test]
-    fn gorsel() {
+    fn image_file() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("a.png");
         RgbaImage::from_fn(200, 100, |x, _| image::Rgba([x as u8, 0, 0, 255])).save(&p).unwrap();

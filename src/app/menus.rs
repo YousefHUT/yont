@@ -212,11 +212,12 @@ impl App {
     }
 
     pub fn language_menu(&mut self) {
-        let cur = self.state.lang.clone().unwrap_or_else(|| self.cfg.dil.clone());
+        let cur = self.state.lang.clone().unwrap_or_else(|| self.cfg.language.clone());
+        let cur = if cur == "oto" { "auto".into() } else { cur };
         let items = crate::lang::ALL
             .iter()
             .copied()
-            .chain([("oto", s!("Sistem dili", "System language"))])
+            .chain([("auto", s!("Sistem dili", "System language"))])
             .map(|(k, n)| {
                 Item::new(n, if k == cur { s!("şu anki", "current") } else { "" }, Act::Lang(k))
             })

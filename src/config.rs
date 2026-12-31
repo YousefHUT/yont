@@ -10,101 +10,101 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
-    #[serde(alias = "theme")]
-    pub tema: String,
-    /// `oto` ya da `lang::ALL` içindeki bir kod.
-    #[serde(alias = "language")]
-    pub dil: String,
-    #[serde(alias = "line_numbers")]
-    pub satir_no: bool,
+    #[serde(alias = "tema")]
+    pub theme: String,
+    /// `auto` ya da `lang::ALL` içindeki bir kod.
+    #[serde(alias = "dil")]
+    pub language: String,
+    #[serde(alias = "satir_no")]
+    pub line_numbers: bool,
     pub minimap: bool,
     /// Dikey pencerede menü: sol üstten açılan tam ekran panel ya da alttaki Menü düğmesi.
-    #[serde(alias = "full_screen_menu")]
-    pub tam_ekran_menu: bool,
-    #[serde(alias = "auto_pair")]
-    pub otomatik_parantez: bool,
-    #[serde(alias = "format_on_save")]
-    pub kaydederken_duzenle: bool,
-    #[serde(alias = "indent_guides")]
-    pub girinti_cizgileri: bool,
+    #[serde(alias = "tam_ekran_menu")]
+    pub full_screen_menu: bool,
+    #[serde(alias = "otomatik_parantez")]
+    pub auto_pair: bool,
+    #[serde(alias = "kaydederken_duzenle")]
+    pub format_on_save: bool,
+    #[serde(alias = "girinti_cizgileri")]
+    pub indent_guides: bool,
     /// Backspace tuşu `Ctrl+H` gönderen eski terminaller için.
-    #[serde(alias = "legacy_backspace")]
-    pub eski_backspace: bool,
-    #[serde(alias = "shell")]
-    pub kabuk: Option<String>,
-    #[serde(alias = "context_limit")]
-    pub baglam_siniri: usize,
-    #[serde(alias = "languages")]
-    pub diller: BTreeMap<String, LangConfig>,
-    #[serde(alias = "keys")]
-    pub tuslar: BTreeMap<String, String>,
-    #[serde(alias = "servers")]
-    pub sunucular: BTreeMap<String, Vec<String>>,
+    #[serde(alias = "eski_backspace")]
+    pub legacy_backspace: bool,
+    #[serde(alias = "kabuk")]
+    pub shell: Option<String>,
+    #[serde(alias = "baglam_siniri")]
+    pub context_limit: usize,
+    #[serde(alias = "diller")]
+    pub languages: BTreeMap<String, LangConfig>,
+    #[serde(alias = "tuslar")]
+    pub keys: BTreeMap<String, String>,
+    #[serde(alias = "sunucular")]
+    pub servers: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LangConfig {
-    #[serde(alias = "indent")]
-    pub girinti: Option<usize>,
-    #[serde(alias = "tabs")]
-    pub sekme: Option<bool>,
+    #[serde(alias = "girinti")]
+    pub indent: Option<usize>,
+    #[serde(alias = "sekme")]
+    pub tabs: Option<bool>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
-            tema: "koyu".into(),
-            dil: "oto".into(),
+            theme: "dark".into(),
+            language: "auto".into(),
             minimap: true,
-            tam_ekran_menu: false,
-            satir_no: true,
-            otomatik_parantez: true,
-            kaydederken_duzenle: false,
-            girinti_cizgileri: true,
-            eski_backspace: false,
-            kabuk: None,
-            baglam_siniri: 4000,
-            diller: BTreeMap::new(),
-            tuslar: BTreeMap::new(),
-            sunucular: BTreeMap::new(),
+            full_screen_menu: false,
+            line_numbers: true,
+            auto_pair: true,
+            format_on_save: false,
+            indent_guides: true,
+            legacy_backspace: false,
+            shell: None,
+            context_limit: 4000,
+            languages: BTreeMap::new(),
+            keys: BTreeMap::new(),
+            servers: BTreeMap::new(),
         }
     }
 }
 
 pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başındaki # işaretini kaldır; kaydedince uygulanır.
 
-# tema = "catppuccin-macchiato"  # Bütün temalar: Görünüm > Tema
-# dil = "oto"                    # "oto", "tr", "en", "de", "es", "fr", "pt", "ru", "zh", "ja"
-# satir_no = true
+# theme = "catppuccin-macchiato" # Bütün temalar: Görünüm > Tema
+# language = "auto"              # "auto" (sistem), "tr", "en", "de", "es", "fr", "pt", "ru", "zh", "ja"
+# line_numbers = true            # Satır numaraları
 # minimap = true
-# tam_ekran_menu = false         # Dikey pencerede: false alt menü, true tam ekran menü
-# girinti_cizgileri = true
-# otomatik_parantez = true
-# kaydederken_duzenle = false    # Kaydederken yapıyı düzelt
-# eski_backspace = false         # Backspace kelime siliyorsa true yap
-# kabuk = "/usr/bin/fish"        # Terminal panelindeki kabuk
-# baglam_siniri = 4000           # AI bağlamı için yaklaşık token sınırı
+# full_screen_menu = false       # Dikey pencerede: false alt menü, true tam ekran menü
+# indent_guides = true           # Girinti çizgileri
+# auto_pair = true               # Parantez ve tırnağı kendisi kapatır
+# format_on_save = false         # Kaydederken yapıyı düzelt
+# legacy_backspace = false       # Backspace kelime siliyorsa true yap
+# shell = "/usr/bin/fish"        # Terminal panelindeki kabuk
+# context_limit = 4000           # AI bağlamı için yaklaşık token sınırı
 
 # Uzantıya göre varsayılan girinti (dosyada girinti yoksa kullanılır):
-# [diller.js]
-# girinti = 2
-# [diller.go]
-# sekme = true
+# [languages.js]
+# indent = 2
+# [languages.go]
+# tabs = true
 
-# Tuşlar: "tuş" = "komut". Komut adları F1 yardım ekranında yazar. "yok" tuşu boşa çıkarır.
-# [tuslar]
-# "ctrl+w" = "sekmeyi-kapat"
+# Tuşlar: "tuş" = "komut". Komut adları F1 yardım ekranında yazar. "none" tuşu boşa çıkarır.
+# [keys]
+# "ctrl+w" = "close-tab"
 
 # Dil sunucuları: uzantı = ["komut", "argüman"]
-# [sunucular]
+# [servers]
 # zig = ["zls"]
 "#;
 
 pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable a line; changes apply when you save.
 
 # theme = "catppuccin-macchiato" # All themes: View > Theme
-# language = "oto"               # "oto" (system), "en", "tr", "de", "es", "fr", "pt", "ru", "zh", "ja"
+# language = "auto"              # "auto" (system), "en", "tr", "de", "es", "fr", "pt", "ru", "zh", "ja"
 # line_numbers = true
 # minimap = true
 # full_screen_menu = false       # Tall window: false for the bottom menu, true for full screen
@@ -183,6 +183,28 @@ pub fn cache_dir() -> PathBuf {
     dir("cache", "XDG_CACHE_HOME", ".cache")
 }
 
+/// 0.5 ve öncesinin Türkçe adlı dosyalarını yeni adlarına taşır. Yeni adla dosya varsa eskisine dokunmaz.
+pub fn migrate() {
+    let (state, cache) = (state_dir(), cache_dir());
+    let files = |old: PathBuf, new: PathBuf| {
+        std::fs::read_dir(old)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(move |e| (e.path(), new.join(e.file_name())))
+    };
+    [("durum.json", "state.json"), ("oturumlar.json", "sessions.json")]
+        .map(|(a, b)| (state.join(a), state.join(b)))
+        .into_iter()
+        .chain(files(state.join("kurtarma"), state.join("recovery")))
+        .chain(files(cache.join("graf"), cache.join("graph")))
+        .filter(|(a, b)| a.is_file() && !b.exists())
+        .for_each(|(a, b)| {
+            let _ = std::fs::create_dir_all(b.parent().unwrap_or(&state));
+            let _ = std::fs::rename(a, b);
+        });
+}
+
 impl Config {
     pub fn load() -> (Self, Option<String>) {
         match std::fs::read_to_string(config_path()) {
@@ -206,8 +228,8 @@ impl Config {
     }
 
     pub fn indent_for(&self, ext: &str) -> Option<Indent> {
-        let l = self.diller.get(ext)?;
-        Some(Indent { tabs: l.sekme.unwrap_or(false), width: l.girinti.unwrap_or(4).clamp(1, 16) })
+        let l = self.languages.get(ext)?;
+        Some(Indent { tabs: l.tabs.unwrap_or(false), width: l.indent.unwrap_or(4).clamp(1, 16) })
     }
 }
 
@@ -287,7 +309,7 @@ pub struct State {
 
 impl State {
     pub fn load() -> Self {
-        std::fs::read(state_dir().join("durum.json"))
+        std::fs::read(state_dir().join("state.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default()
@@ -298,7 +320,7 @@ impl State {
         *self = Self::load();
         f(self);
         if let Ok(b) = serde_json::to_vec_pretty(self) {
-            let _ = write_atomic(&state_dir().join("durum.json"), &b);
+            let _ = write_atomic(&state_dir().join("state.json"), &b);
         }
     }
 }
@@ -362,9 +384,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bozuk_ayar_varsayilana_duser() {
+    fn broken_settings_use_defaults() {
         let (c, w) = Config::parse("tema = ");
-        assert_eq!(c.tema, "koyu");
+        assert_eq!(c.theme, "dark");
         assert!(w.is_some());
         let (c, w) = Config::parse(
             "tema = \"acik\"\n[diller.js]\ngirinti = 2\n[tuslar]\n\"ctrl+w\" = \"kaydet\"",
@@ -374,13 +396,47 @@ mod tests {
     }
 
     #[test]
-    fn sablon_gecerli() {
-        for t in [TEMPLATE, TEMPLATE_EN] {
-            sablon(t);
+    fn moves_old_files() {
+        let (s, c) = (state_dir(), cache_dir());
+        let w = |p: PathBuf, t: &str| write_atomic(&p, t.as_bytes()).unwrap();
+        w(s.join("durum.json"), "{\"lang\":\"tr\"}");
+        w(s.join("oturumlar.json"), "eski");
+        w(s.join("sessions.json"), "yeni");
+        w(s.join("kurtarma/a.json"), "metin");
+        w(c.join("graf/b.json"), "graf");
+        migrate();
+        assert_eq!(State::load().lang.as_deref(), Some("tr"));
+        // Yeni dosyanın üstüne yazılmaz, eskisi de silinmez.
+        let r = |p: PathBuf| std::fs::read_to_string(p).unwrap();
+        assert_eq!(r(s.join("sessions.json")), "yeni");
+        assert_eq!(r(s.join("oturumlar.json")), "eski");
+        assert_eq!(r(s.join("recovery/a.json")), "metin");
+        assert_eq!(r(c.join("graph/b.json")), "graf");
+        migrate();
+    }
+
+    #[test]
+    fn english_and_old_names() {
+        let new =
+            "theme = \"light\"\nshell = \"x\"\n[languages.js]\nindent = 2\n[servers]\na = [\"b\"]";
+        let old =
+            "tema = \"light\"\nkabuk = \"x\"\n[diller.js]\ngirinti = 2\n[sunucular]\na = [\"b\"]";
+        for t in [new, old] {
+            let (c, w) = Config::parse(t);
+            assert_eq!((w, c.theme.as_str(), c.shell.as_deref()), (None, "light", Some("x")));
+            assert_eq!(c.indent_for("js"), Some(Indent { tabs: false, width: 2 }));
+            assert_eq!(c.servers["a"], ["b"]);
         }
     }
 
-    fn sablon(template: &str) {
+    #[test]
+    fn templates_are_valid() {
+        for t in [TEMPLATE, TEMPLATE_EN] {
+            check_template(t);
+        }
+    }
+
+    fn check_template(template: &str) {
         assert!(Config::parse(template).1.is_none());
         // Açıklama satırları açıldığında da geçerli olmalı.
         let open: String = template

@@ -40,7 +40,7 @@ impl App {
 
     fn key(&mut self, mut k: KeyEvent) {
         // Eski terminalde düz Backspace Ctrl+H olarak gelir.
-        if self.cfg.eski_backspace
+        if self.cfg.legacy_backspace
             && k.code == KeyCode::Char('h')
             && k.modifiers == KeyModifiers::CONTROL
         {
@@ -215,7 +215,7 @@ impl App {
             return true;
         }
         // Metin değiştiren diğer komutlar arama alanındayken belgeye gitmez.
-        handled || self.overlay.is_some() || cmd.is_some_and(|c| c.title().starts_with("Düzen:"))
+        handled || self.overlay.is_some() || cmd.is_some_and(|c| c.title_en().0 == "Edit")
     }
 
     fn overlay_key(&mut self, k: KeyEvent, cmd: Option<Command>) {

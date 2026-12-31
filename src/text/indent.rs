@@ -287,7 +287,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn algilama() {
+    fn detection() {
         assert_eq!(detect("a\n  b\n    c\n  d".lines()), Some(Indent { tabs: false, width: 2 }));
         assert_eq!(detect("a\n    b\n        c".lines()), Some(Indent { tabs: false, width: 4 }));
         assert_eq!(detect("a\n\tb".lines()), Some(Indent { tabs: true, width: 4 }));
@@ -295,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn donusturme() {
+    fn conversion() {
         let f = Indent { tabs: false, width: 4 };
         assert_eq!(
             convert("a\n    b\n      c\n", f, Indent { tabs: false, width: 2 }),
@@ -305,21 +305,22 @@ mod tests {
     }
 
     #[test]
-    fn yapi_duzeltme() {
-        let bozuk = "fn a() {\nif x {\n        foo(1,\n2);\n} else {\nlet s = \"{\";\n}\n// }\n}\n";
-        let iyi = "fn a() {\n    if x {\n        foo(1,\n            2);\n    } else {\n        let s = \"{\";\n    }\n    // }\n}\n";
-        assert_eq!(reindent(bozuk, Indent::default(), 0).unwrap(), iyi);
-        assert_eq!(reindent(iyi, Indent::default(), 0).unwrap(), iyi);
+    fn structure_fix() {
+        let broken =
+            "fn a() {\nif x {\n        foo(1,\n2);\n} else {\nlet s = \"{\";\n}\n// }\n}\n";
+        let good = "fn a() {\n    if x {\n        foo(1,\n            2);\n    } else {\n        let s = \"{\";\n    }\n    // }\n}\n";
+        assert_eq!(reindent(broken, Indent::default(), 0).unwrap(), good);
+        assert_eq!(reindent(good, Indent::default(), 0).unwrap(), good);
     }
 
     #[test]
-    fn yapi_dengesiz_kodu_bozmaz() {
+    fn reindent_keeps_unbalanced_code() {
         assert_eq!(reindent("fn a() {\n x\n", Indent::default(), 0), None);
         assert_eq!(reindent("}\n", Indent::default(), 0), None);
     }
 
     #[test]
-    fn yapi_yorum_ve_cagri() {
+    fn reindents_comments_and_calls() {
         let s = "a(b, {\n/* x {\n   y */\nc: '}',\n});\n";
         assert_eq!(
             reindent(s, Indent { tabs: false, width: 2 }, 0).unwrap(),

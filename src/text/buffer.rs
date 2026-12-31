@@ -1137,7 +1137,7 @@ mod tests {
     }
 
     #[test]
-    fn silme() {
+    fn deletion() {
         let mut b = at("foo bar|");
         b.delete_word_left();
         assert_eq!(show(&b), "foo |");
@@ -1160,7 +1160,7 @@ mod tests {
     }
 
     #[test]
-    fn coklu_imlec() {
+    fn multiple_carets() {
         let mut b = at("a|\nb|\n");
         b.type_char('x', true);
         b.type_char('y', true);
@@ -1175,7 +1175,7 @@ mod tests {
     }
 
     #[test]
-    fn otomatik_yapi() {
+    fn automatic_structure() {
         let mut b = at("fn a() {|}");
         b.newline();
         assert_eq!(show(&b), "fn a() {\n    |\n}");
@@ -1199,7 +1199,7 @@ mod tests {
     }
 
     #[test]
-    fn yapistirma_yapiyi_korur() {
+    fn paste_keeps_structure() {
         let mut b = at("{\n    |\n}");
         b.paste("if a {\n  b\n}");
         assert_eq!(show(&b), "{\n    if a {\n      b\n    }|\n}");
@@ -1212,7 +1212,7 @@ mod tests {
     }
 
     #[test]
-    fn sekme_girinti() {
+    fn tab_indents() {
         let mut b = Buffer::from_text("a\nb\nc");
         b.select(0..3);
         b.indent();
@@ -1230,7 +1230,7 @@ mod tests {
     }
 
     #[test]
-    fn satir_isleri() {
+    fn line_actions() {
         let mut b = at("a\nb|\nc");
         b.duplicate_lines();
         assert_eq!(show(&b), "a\nb\nb|\nc");
@@ -1247,7 +1247,7 @@ mod tests {
     }
 
     #[test]
-    fn kirli_durumu() {
+    fn dirty_state() {
         let mut b = at("a|");
         assert!(!b.is_dirty());
         b.type_char('x', true);
@@ -1261,7 +1261,7 @@ mod tests {
     }
 
     #[test]
-    fn yenileme_imleci_korur() {
+    fn reload_keeps_caret() {
         let mut b = at("a\nb\nc|c\n");
         let ch = b.reload("yeni\na\nb\ncc\n");
         assert_eq!(show(&b), "yeni\na\nb\nc|c\n");
@@ -1273,7 +1273,7 @@ mod tests {
     }
 
     #[test]
-    fn rastgele_geri_al_yinele() {
+    fn random_undo_redo() {
         let mut seed = 42u64;
         let mut rnd = |n: usize| {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);

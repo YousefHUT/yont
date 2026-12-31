@@ -168,7 +168,7 @@ fn repo(files: &[(&str, &str)], w: u16, h: u16) -> T {
 }
 
 #[test]
-fn fareyle_ac_yaz_kaydet() {
+fn open_type_save_with_mouse() {
     let mut t = T::new(&[("src/main.rs", "fn main() {\n}\n"), ("not.md", "# A\n")], 120, 40);
     t.click_on("src");
     t.click_on("main.rs");
@@ -185,7 +185,7 @@ fn fareyle_ac_yaz_kaydet() {
 }
 
 #[test]
-fn kelime_tuslari_ve_sekme() {
+fn word_keys_and_tab() {
     let mut t = T::new(&[("a.txt", "bir iki uc dort")], 100, 30);
     t.a.open(&t.path("a.txt"), None);
     t.draw();
@@ -200,7 +200,7 @@ fn kelime_tuslari_ve_sekme() {
 }
 
 #[test]
-fn girinti_dosya_bazinda_hatirlanir() {
+fn remembers_indent_per_file() {
     let mut t = T::new(&[("a.rs", "fn a() {\n    b();\n}\n")], 120, 30);
     t.a.open(&t.path("a.rs"), None);
     t.draw();
@@ -214,7 +214,7 @@ fn girinti_dosya_bazinda_hatirlanir() {
 }
 
 #[test]
-fn bes_boyutta_cizilir_ve_durum_korunur() {
+fn draws_in_five_sizes_and_keeps_state() {
     let long: String = (0..200).map(|i| format!("satır {i}\n")).collect();
     let mut t = repo(&[("src/a.rs", &long), ("b.md", "# B\n- [ ] iş\n")], 200, 50);
     t.a.open(&t.path("src/a.rs"), Some((150, 3)));
@@ -279,7 +279,7 @@ fn alt_menu() {
 }
 
 #[test]
-fn tam_ekran_menu() {
+fn full_screen_menu_mode() {
     for (w, h) in [(96, 64), (45, 40), (40, 14)] {
         let mut t = repo(&[("a.rs", "fn a() {}\n"), ("b.rs", "fn b() {}\n")], w, h);
         t.a.state.update(|s| s.full_menu = Some(true));
@@ -307,7 +307,7 @@ fn tam_ekran_menu() {
 }
 
 #[test]
-fn menu_tipi_secilir() {
+fn menu_style_can_be_chosen() {
     let mut t = T::new(&[("a.rs", "")], 96, 64);
     t.click_on("Görünüm");
     t.click_on("Tam ekran menü");
@@ -324,7 +324,7 @@ fn menu_tipi_secilir() {
 }
 
 #[test]
-fn dikey_bolme_ve_surukleme() {
+fn tall_split_and_dragging() {
     let mut t = repo(&[("a.rs", "fn a() {}\n"), ("b.md", "# Başlık\n")], 96, 64);
     t.a.open(&t.path("a.rs"), None);
     t.a.open(&t.path("b.md"), None);
@@ -352,7 +352,7 @@ fn dikey_bolme_ve_surukleme() {
 }
 
 #[test]
-fn durum_satiri_dugmeleri() {
+fn status_bar_buttons() {
     let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 30);
     t.a.open(&t.path("a.rs"), None);
     t.draw();
@@ -366,7 +366,7 @@ fn durum_satiri_dugmeleri() {
 }
 
 #[test]
-fn kok_satiri_agaci_kapatir() {
+fn root_row_folds_tree() {
     let mut t = T::new(&[("a.rs", "")], 120, 30);
     let name = format!("▾ {}", shell::name(&t.a.root));
     t.a.spaces = vec![(0, shell::name(&t.a.root), t.a.root.clone())];
@@ -378,7 +378,7 @@ fn kok_satiri_agaci_kapatir() {
 }
 
 #[test]
-fn sekme_tasima() {
+fn moving_tabs() {
     let mut t = T::new(&[("a.rs", ""), ("b.rs", ""), ("c.rs", "")], 160, 30);
     for f in ["a.rs", "b.rs", "c.rs"] {
         t.a.open(&t.path(f), None);
@@ -441,7 +441,7 @@ fn sekme_tasima() {
 }
 
 #[test]
-fn dis_degisiklik_temiz_belgeyi_yeniler() {
+fn disk_change_reloads_clean_document() {
     let mut t = repo(&[("a.rs", "bir\niki\nüç\n"), ("b.rs", "x\n")], 120, 30);
     t.a.open(&t.path("a.rs"), Some((2, 1)));
     t.settle();
@@ -471,7 +471,7 @@ fn dis_degisiklik_temiz_belgeyi_yeniler() {
 }
 
 #[test]
-fn dis_degisiklik_kirli_belgeyi_ezmez() {
+fn disk_change_keeps_dirty_document() {
     let mut t = T::new(&[("a.rs", "bir\n")], 120, 30);
     t.a.open(&t.path("a.rs"), None);
     t.draw();
@@ -498,7 +498,7 @@ fn dis_degisiklik_kirli_belgeyi_ezmez() {
 }
 
 #[test]
-fn hizli_art_arda_yazma() {
+fn fast_repeated_writes() {
     let mut t = T::new(&[("a.txt", "0\n")], 100, 30);
     t.a.open(&t.path("a.txt"), None);
     t.settle();
@@ -514,7 +514,7 @@ fn hizli_art_arda_yazma() {
 }
 
 #[test]
-fn bul_degistir_ve_projede_ara() {
+fn find_replace_and_project_search() {
     let mut t = T::new(&[("a.txt", "elma armut elma\nElma\n"), ("d/b ğ.txt", "elma\n")], 120, 30);
     t.a.open(&t.path("a.txt"), None);
     t.draw();
@@ -542,7 +542,7 @@ fn bul_degistir_ve_projede_ara() {
 }
 
 #[test]
-fn palet_dosya_satir() {
+fn palette_file_line() {
     let mut t = T::new(&[("src/bir.rs", "a\nb\nc\n"), ("src/iki.rs", "x\n")], 100, 30);
     t.keys("ctrl+p").text("bir").keys("enter");
     assert_eq!(t.a.current_path().unwrap(), t.path("src/bir.rs"));
@@ -555,7 +555,7 @@ fn palet_dosya_satir() {
 }
 
 #[test]
-fn kapatma_ve_cikis_sorar() {
+fn asks_on_close_and_quit() {
     let mut t = T::new(&[("a.txt", "a")], 100, 30);
     t.a.open(&t.path("a.txt"), None);
     t.draw();
@@ -569,7 +569,7 @@ fn kapatma_ve_cikis_sorar() {
 }
 
 #[test]
-fn kurtarma() {
+fn recovery_round_trip() {
     let mut t = T::new(&[("a.txt", "eski")], 100, 30);
     t.a.open(&t.path("a.txt"), None);
     t.draw();
@@ -577,7 +577,7 @@ fn kurtarma() {
     let root = t.a.root.clone();
     t.a.docs[0].d.write_recovery(&root).unwrap();
     #[cfg(unix)]
-    for e in std::fs::read_dir(crate::config::state_dir().join("kurtarma")).unwrap() {
+    for e in std::fs::read_dir(crate::config::state_dir().join("recovery")).unwrap() {
         assert_eq!(
             std::os::unix::fs::PermissionsExt::mode(&e.unwrap().metadata().unwrap().permissions())
                 & 0o777,
@@ -597,7 +597,7 @@ fn kurtarma() {
 }
 
 #[test]
-fn markdown_isleri() {
+fn markdown_actions() {
     let mut t = T::new(
         &[
             ("a.md", "# Baş\n\n- [ ] iş\n\nbak [[Hedef Not#Alt]]\n"),
@@ -628,7 +628,7 @@ fn markdown_isleri() {
 }
 
 #[test]
-fn git_paneli() {
+fn git_panel() {
     let mut t = repo(&[("a b.rs", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")], 140, 40);
     std::fs::write(t.path("a b.rs"), "BİR\n2\n3\n4\n5\n6\n7\n8\nDOKUZ\n").unwrap();
     t.keys("alt+3");
@@ -648,7 +648,7 @@ fn git_paneli() {
 }
 
 #[test]
-fn graf_ve_baglam() {
+fn graph_and_context() {
     let mut t = T::new(
         &[
             ("src/main.rs", "mod yardim;\nfn main() { hesapla(); }\n"),
@@ -682,9 +682,9 @@ fn graf_ve_baglam() {
 
 #[cfg(unix)]
 #[test]
-fn terminal_paneli() {
+fn terminal_panel() {
     let mut t = T::new(&[("a.txt", "bir\n")], 120, 40);
-    t.a.cfg.kabuk = Some("/bin/sh".into());
+    t.a.cfg.shell = Some("/bin/sh".into());
     t.a.open(&t.path("a.txt"), None);
     t.keys("alt+t");
     assert_eq!(t.a.focus, Focus::Terminal);
@@ -713,7 +713,7 @@ impl T {
 }
 
 #[test]
-fn tek_satir_menu() {
+fn single_row_menu() {
     let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 40);
     t.a.open(&t.path("a.rs"), None);
     t.draw();
@@ -746,7 +746,7 @@ fn tek_satir_menu() {
 }
 
 #[test]
-fn tema_denenir_ve_vazgecilir() {
+fn theme_preview_and_cancel() {
     let mut t = T::new(&[], 120, 40);
     let first = t.a.theme.id;
     t.keys("ctrl+e").text("tema").keys("enter");
@@ -762,7 +762,7 @@ fn tema_denenir_ve_vazgecilir() {
 }
 
 #[test]
-fn fare_parlamasi() {
+fn mouse_glow() {
     let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 40);
     t.a.open(&t.path("a.rs"), None);
     t.draw();
@@ -781,7 +781,7 @@ fn fare_parlamasi() {
 }
 
 #[test]
-fn minimap_tiklama() {
+fn minimap_click() {
     let long: String = (0..1000).map(|i| format!("fn f{i}() {{}}\n")).collect();
     let mut t = T::new(&[("a.rs", &long)], 140, 40);
     t.a.open(&t.path("a.rs"), None);
@@ -797,7 +797,7 @@ fn minimap_tiklama() {
 }
 
 #[test]
-fn html_ve_gorsel_onizleme() {
+fn html_and_image_preview() {
     let mut t = T::new(
         &[
             ("a.html", "<h1>Baş</h1>\n<p>bir <a href='b.html'>bağ</a></p>\n"),
@@ -852,7 +852,7 @@ impl S {
 }
 
 #[test]
-fn calisma_alanlari() {
+fn workspaces() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (ra, rb) =
         (strip_unc(a.path().canonicalize().unwrap()), strip_unc(b.path().canonicalize().unwrap()));
@@ -915,7 +915,7 @@ fn calisma_alanlari() {
 }
 
 #[test]
-fn klasor_secici() {
+fn folder_picker() {
     let mut t = T::new(&[("alt/x", ""), ("diger/y", "")], 120, 40);
     let root = t.a.root.clone();
     t.a.browse(&root, false);
@@ -942,7 +942,7 @@ fn real(d: &tempfile::TempDir) -> PathBuf {
 }
 
 #[test]
-fn oturumlar() {
+fn sessions_flow() {
     use crate::sessions::Sessions;
     let (a, b, c) =
         (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -1026,7 +1026,7 @@ fn oturumlar() {
 }
 
 #[test]
-fn eski_oturum_bicimi() {
+fn old_session_format() {
     let mut t = T::new(&[("a.rs", "bir\n"), ("b.rs", "iki\n")], 120, 30);
     let old = serde_json::json!({
         "files": [[t.path("a.rs"), 2], [t.path("b.rs"), 1], [t.path("yok.rs"), 0]],
@@ -1051,7 +1051,7 @@ fn eski_oturum_bicimi() {
 }
 
 #[test]
-fn tek_dosya() {
+fn single_file_window() {
     let d = tempfile::tempdir().unwrap();
     let r = real(&d);
     std::fs::write(r.join("a.rs"), "fn a() {}\n").unwrap();
@@ -1102,7 +1102,7 @@ fn tek_dosya() {
 }
 
 #[test]
-fn graf_istenince_kurulur() {
+fn graph_builds_on_request() {
     let files = [("a.rs", "fn a() { hesapla_iki(); }\n"), ("b.rs", "pub fn hesapla_iki() {}\n")];
     let mut t = T::new(&files, 120, 30);
     t.a.open(&t.path("a.rs"), Some((0, 12)));
@@ -1135,7 +1135,7 @@ fn graf_istenince_kurulur() {
 }
 
 #[test]
-fn commit_sayfasi() {
+fn commit_page() {
     let body: String = (1..40).map(|i| format!("satır {i}\n")).collect();
     let mut t = repo(&[("src/a.rs", &body), ("b.txt", "1\n"), ("sil.txt", "x\n")], 140, 40);
     std::fs::write(t.path("src/a.rs"), body.replace("satır 20\n", "yirmi\nek\n")).unwrap();
@@ -1178,7 +1178,7 @@ fn commit_sayfasi() {
 }
 
 #[test]
-fn ozet_paneli() {
+fn outline_panel() {
     let code =
         "struct Kutu;\nimpl Kutu {\n    fn aç(&self) {}\n    fn kapat(&self) {}\n}\nfn son() {}\n";
     let md = "# Giriş\nmetin\n## Kurulum\nmetin\n";
@@ -1221,7 +1221,7 @@ fn ozet_paneli() {
 }
 
 #[test]
-fn panel_adlari_sigmazsa_toplanir() {
+fn panel_names_collapse_when_narrow() {
     let mut t = T::new(&[("a.rs", "")], 120, 30);
     let head = |t: &T| t.screen().lines().nth(1).unwrap().to_string();
     assert!(head(&t).contains("Proje Özet Ara Git Graf Değişim"), "{}", t.screen());
@@ -1245,7 +1245,7 @@ fn panel_adlari_sigmazsa_toplanir() {
 
 #[cfg(unix)]
 #[test]
-fn calistir() {
+fn run_button_flow() {
     let mut t = T::new(
         &[
             (
@@ -1309,7 +1309,7 @@ fn calistir() {
 
 #[cfg(unix)]
 #[test]
-fn dil_paketi_ve_program_yolu() {
+fn language_pack_and_program_path() {
     let mut t = T::new(&[("x.blt", "tip A\n  islev b\n")], 140, 40);
     // Araç kendi betiğimiz: aldığı dosyanın adını yazar.
     let tool = t.path("benim balta.sh");
@@ -1352,7 +1352,7 @@ fn dil_paketi_ve_program_yolu() {
 }
 
 #[test]
-fn calistir_her_sistemde() {
+fn runs_on_every_system() {
     let mut t = T::new(&[("iki söz/a.txt", "x")], 120, 30);
     t.a.open(&t.path("iki söz/a.txt"), None);
     t.keys("f4").text("echo merhaba && exit 5").keys("enter");
@@ -1374,7 +1374,7 @@ fn hexed(name: &str, b: &[u8], w: u16, h: u16) -> T {
 }
 
 #[test]
-fn hex_duzenleme() {
+fn hex_editing() {
     let body: Vec<u8> = (0..=255).cycle().take(4096).collect();
     let mut t = hexed("v.bin", &body, 130, 30);
     let raw = |t: &T| std::fs::read(t.path("v.bin")).unwrap();
@@ -1433,7 +1433,7 @@ fn hex_duzenleme() {
 }
 
 #[test]
-fn hex_kapatma_ve_oturum() {
+fn hex_close_and_session() {
     let mut t = hexed("v.bin", b"\0\x01\x02\x03", 60, 24);
     // Dar pencerede satır 8 ya da 4 bayta iner.
     t.keys("down down end pagedown up").text("7");
@@ -1497,7 +1497,7 @@ fn hex_kapatma_ve_oturum() {
 }
 
 #[test]
-fn hex_metinler_ve_bilgi() {
+fn hex_strings_and_info() {
     let exe = std::env::current_exe().unwrap();
     let mut b = std::fs::read(&exe).unwrap();
     // Aranan yazı dosyanın sonunda bir kez geçer.

@@ -1047,10 +1047,10 @@ fn clean_cache(used: &Path) {
 pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
     let (tx, rx) = channel::<Cmd>();
     std::thread::Builder::new()
-        .name("graf".into())
+        .name("graph".into())
         .spawn(move || {
             let file = config::cache_dir()
-                .join("graf")
+                .join("graph")
                 .join(format!("{:016x}.json", config::hash(root.as_os_str().as_encoded_bytes())));
             let mut cache: Cache = std::fs::read(&file)
                 .ok()
@@ -1196,7 +1196,7 @@ mod tests {
     }
 
     #[test]
-    fn dokuz_dil() {
+    fn nine_languages() {
         let g = graph(&[
             (
                 "src/main.rs",
@@ -1278,7 +1278,7 @@ mod tests {
     }
 
     #[test]
-    fn tahmin_ve_baglam() {
+    fn guess_and_context() {
         let g = graph(&[
             ("a.rs", "fn ana() { hesapla_iki(1); ortak(); topla(); }\n"),
             ("b.rs", "pub fn hesapla_iki(x: i32) -> i32 {\n x }\nfn ortak() {}\n"),
@@ -1301,7 +1301,7 @@ mod tests {
     }
 
     #[test]
-    fn butce_asilmaz_ve_gizli_dosya_girmez() {
+    fn context_respects_budget_and_secrets() {
         let many: Vec<(String, String)> = (0..200)
             .map(|i| {
                 (
@@ -1322,7 +1322,7 @@ mod tests {
     }
 
     #[test]
-    fn graphify_okunur() {
+    fn reads_graphify() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("graph.json");
         std::fs::write(

@@ -1081,7 +1081,7 @@ mod tests {
     }
 
     #[test]
-    fn bicim_uzunlugu_korur() {
+    fn styling_keeps_length() {
         for l in [
             "# Başlık **k**",
             "- [x] iş `kod`",
@@ -1107,7 +1107,7 @@ mod tests {
     }
 
     #[test]
-    fn baglantilar() {
+    fn links() {
         let l = "bak [[Not#Alt Başlık|ad]] ve [m](../a/b%20c.md#x) https://a.b/c.";
         assert_eq!(
             link_at(l, 7),
@@ -1130,7 +1130,7 @@ mod tests {
     }
 
     #[test]
-    fn gorev_liste_tablo() {
+    fn tasks_lists_tables() {
         assert_eq!(toggle_task("  - [ ] iş"), Some((5, 'x')));
         assert_eq!(toggle_task("1. [x] iş"), Some((4, ' ')));
         assert_eq!(toggle_task("- iş"), None);
@@ -1148,7 +1148,7 @@ mod tests {
     }
 
     #[test]
-    fn onizleme() {
+    fn preview_tab() {
         let md = "# Ad\n\nBir **iki** üç dört beş altı\n\n- [ ] iş\n- b\n  1. c\n\n> al\n\n```rust\nfn a() {}\n```\n\n| x | y |\n|---|---|\n| 1 | 2 |\n";
         let p = render_preview(md, 20, &DARK);
         assert_eq!(
@@ -1182,7 +1182,7 @@ mod tests {
     }
 
     #[test]
-    fn html_etiketleri() {
+    fn html_tags() {
         let show = |md: &str| plain(&render_preview(md, 30, &DARK));
         // Logo: etiket görünmez, ortalanır, tıklanınca görsel açılır.
         let md = "<p align=\"center\">\n  <img src=\"assets/y.svg\" alt=\"yont logosu\" width=\"96\">\n</p>\n\nmetin\n";
@@ -1233,7 +1233,7 @@ mod tests {
     }
 
     #[test]
-    fn html_bozukken_cokmez() {
+    fn malformed_html_does_not_crash() {
         let parts = [
             "<div align=center>",
             "</div>",

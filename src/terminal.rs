@@ -479,7 +479,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn calisir_ve_sorgulari_yanitlar() {
+    fn runs_and_answers_queries() {
         let (tx, rx) = crate::test_channel();
         let script = r#"printf 'merhaba ğ'; stty raw -echo; printf '\033[6n\033[c'; a=$(dd bs=1 count=16 2>/dev/null | tr '\033' E); stty sane; echo; echo "yanit:$a"; read x; echo "girdi:$x""#;
         let mut t =
@@ -493,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn tuslar() {
+    fn key_encoding() {
         let k = |c, m| encode_key(&KeyEvent::new(c, m), false);
         assert_eq!(k(KeyCode::Char('c'), KeyModifiers::CONTROL), [3]);
         assert_eq!(k(KeyCode::Left, KeyModifiers::CONTROL), b"\x1b[1;5D");
@@ -503,7 +503,7 @@ mod tests {
     }
 
     #[test]
-    fn base64_gidis_donus() {
+    fn base64_round_trip() {
         for s in ["", "a", "ab", "abc", "ığdır 🙂"] {
             assert_eq!(unbase64(base64(s.as_bytes()).as_bytes()).unwrap(), s.as_bytes());
         }

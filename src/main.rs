@@ -136,7 +136,8 @@ fn desktop(add: bool) -> std::process::ExitCode {
 
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    yont::lang::set(&State::load().lang.unwrap_or_else(|| Config::load().0.dil));
+    yont::config::migrate();
+    yont::lang::set(&State::load().lang.unwrap_or_else(|| Config::load().0.language));
     let known = |n: &str| Sessions::load().find(n).is_some();
     let c = match cli::parse(&args, known) {
         Ok(c) => c,

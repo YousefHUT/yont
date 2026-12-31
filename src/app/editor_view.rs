@@ -600,7 +600,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn minimap_kaydirma_ve_nokta() {
+    fn minimap_scroll_and_dots() {
         let area = Rect::new(0, 0, 10, 5);
         let mut c = Cells::empty(area);
         let t = &crate::theme::DARK;
@@ -616,7 +616,7 @@ mod tests {
     }
 
     #[test]
-    fn bolme() {
+    fn wrapping() {
         assert_eq!(wrap_starts("bir iki üç dört", 8, 4), [0, 8]);
         assert_eq!(wrap_starts("bir iki üç dört", 7, 4), [0, 8]);
         assert_eq!(wrap_starts("bir iki üç dört", 6, 4), [0, 4, 11]);
@@ -625,7 +625,7 @@ mod tests {
     }
 
     #[test]
-    fn ekran_metin_gidis_donus() {
+    fn screen_text_round_trip() {
         for (text, wrap) in [
             ("fn a() {\n\tş漢字 👩‍💻 x\n}\n", false),
             ("çok uzun bir satır daha uzun 漢字 kelime\nikinci satır da böyle uzun\n", true),
@@ -649,7 +649,7 @@ mod tests {
     }
 
     #[test]
-    fn imlec_gorunur_kalir() {
+    fn caret_stays_visible() {
         let text: String =
             (0..300).map(|i| format!("satır {i} uzunca bir yazı burada\n")).collect();
         let mut b = Buffer::from_text(&text);
@@ -667,7 +667,7 @@ mod tests {
     }
 
     #[test]
-    fn gorsel_hareket() {
+    fn visual_movement() {
         let mut b = Buffer::from_text("bir iki üç dört\nx");
         b.set_caret(1, false);
         visual_move(&mut b, 8, true, false);

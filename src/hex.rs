@@ -595,7 +595,7 @@ mod tests {
     }
 
     #[test]
-    fn duzenle_geri_al_kaydet() {
+    fn edit_undo_save() {
         let (_d, p) = tmp(b"\0ABCDEF");
         let mut h = HexFile::open(&p).unwrap();
         assert_eq!((h.len, h.byte(1), h.byte(7)), (7, Some(b'A'), None));
@@ -633,7 +633,7 @@ mod tests {
     }
 
     #[test]
-    fn arama_ve_adres() {
+    fn search_and_address() {
         // Eşleşme parça sınırına denk gelir.
         let mut b = vec![0u8; 3 * PAGE as usize];
         let edge = PAGE as usize - 2;
@@ -661,7 +661,7 @@ mod tests {
     }
 
     #[test]
-    fn yazilar() {
+    fn text_strings() {
         let mut b = b"\0\x01merhaba dunya\0abc\0".to_vec();
         b.extend("Işık şişe".as_bytes());
         b.push(0xff);
@@ -685,7 +685,7 @@ mod tests {
     }
 
     #[test]
-    fn program_bilgisi() {
+    fn program_info() {
         // Testin kendisi her sistemde gerçek bir programdır (ELF, PE ya da Mach-O).
         let exe = std::env::current_exe().unwrap();
         assert!(is_binary(&exe));

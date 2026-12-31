@@ -382,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn artimli_sonuc_sifirdan_hesapla_ayni() {
+    fn incremental_matches_full_highlight() {
         let base: String =
             (0..400).map(|i| format!("fn f{i}() {{ let s = \"x\"; }} // y\n")).collect();
         let edits = [(300, "/* aç\n"), (130, "*/ let a = 1;\n"), (305, "kapa */\n")];
@@ -401,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    fn diller() {
+    fn languages() {
         for e in [
             "rs", "ino", "shader", "py", "ts", "tsx", "go", "gd", "dart", "kt", "cs", "md", "toml",
             "yaml", "fish", "vue", "zig", "lua",

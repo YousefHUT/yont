@@ -262,7 +262,7 @@ pub fn to_256(c: Color) -> Color {
 mod tests {
     use super::*;
     #[test]
-    fn temalar_okunur() {
+    fn themes_are_readable() {
         let lum = |c| {
             if let Color::Rgb(r, g, b) = c {
                 0.3 * r as f32 + 0.59 * g as f32 + 0.11 * b as f32
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn renk_dusurme() {
+    fn color_downgrade() {
         assert_eq!(to_256(Color::Rgb(255, 0, 0)), Color::Indexed(196));
         assert_eq!(to_256(Color::Rgb(8, 8, 8)), Color::Indexed(232));
         assert_eq!(to_256(Color::Reset), Color::Reset);

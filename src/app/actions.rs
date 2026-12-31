@@ -316,7 +316,7 @@ impl App {
             C::ToggleComment => {
                 let ext =
                     self.current_path().map(|p| crate::document::ext_of(&p)).unwrap_or_default();
-                let own = self.pack_for(&ext).and_then(|p| p.yorum.clone());
+                let own = self.pack_for(&ext).and_then(|p| p.comment.clone());
                 let token = own.unwrap_or_else(|| comment_token(&ext).into());
                 if let Some(d) = self.editable() {
                     d.d.buffer.toggle_comment(&token);
@@ -569,13 +569,13 @@ impl App {
     fn edit(&mut self, c: Command) {
         use Command as C;
         let page = self.page();
-        let pair = self.cfg.otomatik_parantez;
+        let pair = self.cfg.auto_pair;
         let width = self.panes[self.pane].geom.text.width as usize;
         if self.view_command(c) {
             return;
         }
-        let moves = matches!(c.title().split(':').next(), Some("İmleç" | "Seçim" | "Çoklu imleç"))
-            || c == C::SelectAll;
+        let moves =
+            matches!(c.title_en().0, "Cursor" | "Select" | "Multi-cursor") || c == C::SelectAll;
         let Some(d) = (if moves { self.current_doc() } else { self.editable() }) else { return };
         let md = matches!(d.d.ext().as_str(), "md" | "markdown");
         let vertical = match c {
@@ -637,7 +637,7 @@ impl App {
     }
 
     pub fn type_char(&mut self, ch: char) {
-        let pair = self.cfg.otomatik_parantez;
+        let pair = self.cfg.auto_pair;
         let Some(d) = self.editable() else { return };
         let md = matches!(d.d.ext().as_str(), "md" | "markdown" | "txt" | "");
         // Düz yazıda kesme işareti ve tırnak çiftlenmez.
@@ -792,7 +792,7 @@ impl App {
     // ---- kaydetme ve kapatma ----
 
     pub fn save(&mut self, id: u64, force: bool) -> bool {
-        let auto = self.cfg.kaydederken_duzenle;
+        let auto = self.cfg.format_on_save;
         let Some(d) = self.doc_mut(id) else { return false };
         if auto {
             let ext = d.d.ext();
@@ -1382,7 +1382,7 @@ impl App {
     }
 
     pub fn new_terminal(&mut self, cmd: Option<&str>) {
-        let shell = self.cfg.kabuk.clone().unwrap_or_else(terminal::default_shell);
+        let shell = self.cfg.shell.clone().unwrap_or_else(terminal::default_shell);
         let id = self.id();
         let size = if self.term_area.width > 0 {
             (self.term_area.height, self.term_area.width)
@@ -1833,7 +1833,7 @@ impl App {
         if !self.need_graph(move |a| a.context(&again, send)) {
             return;
         }
-        let s = self.graph.context(file, self.cfg.baglam_siniri);
+        let s = self.graph.context(file, self.cfg.context_limit);
         let n = graph::tokens(&s);
         if !send {
             self.copy(&s);
@@ -2031,7 +2031,7 @@ impl App {
     // ---- dil sunucusu ----
 
     fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
-        let (lang, cmd) = lsp::server_for(&crate::document::ext_of(p), &self.cfg.sunucular)?;
+        let (lang, cmd) = lsp::server_for(&crate::document::ext_of(p), &self.cfg.servers)?;
         const MARK: &[&str] = &[
             "Cargo.toml",
             "package.json",
@@ -3167,7 +3167,7 @@ impl App {
                 group = g;
                 s.push_str(&format!("\n{g}\n"));
             }
-            let name = if crate::lang::en() { c.name_en() } else { c.name().into() };
+            let name = c.name();
             s.push_str(&format!("  {}{}{name}\n", pad(self.keys.label(*c), 18), pad(t, 44)));
         }
         s.push_str(&format!("\n{}\n", s!("Fare", "Mouse")));

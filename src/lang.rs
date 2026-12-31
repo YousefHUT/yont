@@ -33,7 +33,7 @@ pub fn en() -> bool {
     get() != 0
 }
 
-/// Dil kodu ya da sistem dili için `oto`.
+/// Dil kodu ya da sistem dili için `auto`.
 pub fn set(name: &str) {
     let find = |n: &str| ALL.iter().position(|l| n.starts_with(l.0));
     let i = find(name).unwrap_or_else(|| {
@@ -191,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn ceviri_tablosu_eksiksiz() {
+    fn translation_table_is_complete() {
         let t = table();
         let keys = keys();
         assert!(keys.len() > 300);
@@ -210,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn doldurma() {
+    fn filling() {
         let (a, n) = ("x".to_string(), 3);
         assert_eq!(fill("{1}/{0} {n} {", &[&a, &n], &[("n", &7)]), "3/x 7 {");
         assert_eq!(fill("{} {}", &[&1, &2], &[]), "1 2");

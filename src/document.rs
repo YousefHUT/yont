@@ -209,7 +209,7 @@ fn pid_alive(pid: u32) -> bool {
 
 impl Recovery {
     fn dir() -> PathBuf {
-        config::state_dir().join("kurtarma")
+        config::state_dir().join("recovery")
     }
 
     /// Bu projede çökmüş oturumlardan kalan metinler; tek başına açılmış dosyaları da kapsar.
@@ -484,7 +484,7 @@ mod tests {
     }
 
     #[test]
-    fn bayt_bayt_gidis_donus() {
+    fn byte_exact_round_trip() {
         let t = tempfile::tempdir().unwrap();
         let tr = encoding_rs::WINDOWS_1254
             .encode("Işık ağacın gölgesinde şöyle düştü; çığlık attı.\r\nİğne\r\n")
@@ -514,7 +514,7 @@ mod tests {
     }
 
     #[test]
-    fn karisik_satir_sonu_dokunulmayani_degistirmez() {
+    fn mixed_line_endings_stay_untouched() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("f");
         std::fs::write(&p, b"a\r\nb\nc\r\n").unwrap();
@@ -526,7 +526,7 @@ mod tests {
     }
 
     #[test]
-    fn cakisma_ve_silinme() {
+    fn conflict_and_deletion() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("çalışma dosyası.txt");
         std::fs::write(&p, "a").unwrap();
@@ -545,7 +545,7 @@ mod tests {
     }
 
     #[test]
-    fn ikili_ve_yazilamayan() {
+    fn binary_and_unwritable() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("b");
         std::fs::write(&p, b"\x7fELF\0\0").unwrap();
@@ -562,7 +562,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn bag_ve_izin_korunur() {
+    fn keeps_links_and_permissions() {
         use std::os::unix::fs::PermissionsExt;
         let t = tempfile::tempdir().unwrap();
         let (real, link) = (t.path().join("asil.sh"), t.path().join("bag"));
@@ -579,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn girinti_donusumu() {
+    fn indent_conversion() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("a.js");
         std::fs::write(&p, "a {\n    b\n}\n").unwrap();

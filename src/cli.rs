@@ -74,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn secenekler() {
+    fn options() {
         assert_eq!(p(&[]).unwrap(), Cli::default());
         assert!(p(&["--continue"]).unwrap().last && p(&["-c"]).unwrap().last);
         let c = p(&["-s", "kaptan", "a", "b"]).unwrap();

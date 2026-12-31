@@ -182,7 +182,7 @@ mod tests {
     }
 
     #[test]
-    fn kurallarla() {
+    fn with_rules() {
         let rust = "pub enum Mode {\n    A,\n}\nstruct S;\nimpl S {\n    pub fn yap(&self) {}\n}\nfn son() {}\nmod tests {\n    fn t() {}\n}\n";
         assert_eq!(
             show("a.rs", rust),
@@ -213,7 +213,7 @@ mod tests {
     }
 
     #[test]
-    fn sunucudan() {
+    fn from_server() {
         let r = |l: u64| serde_json::json!({"start": {"line": l, "character": 0}});
         let v = serde_json::json!([
             {"name": "impl S", "kind": 19, "range": r(4), "children": [

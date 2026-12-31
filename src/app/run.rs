@@ -247,7 +247,7 @@ impl App {
         if let Some(r) = self.running.take() {
             self.drop_term(r.term);
         }
-        let shell = self.cfg.kabuk.clone().unwrap_or_else(terminal::default_shell);
+        let shell = self.cfg.shell.clone().unwrap_or_else(terminal::default_shell);
         let id = self.id();
         let size = if self.term_area.width > 0 {
             (self.term_area.height, self.term_area.width)
@@ -257,7 +257,7 @@ impl App {
         let _ = std::fs::create_dir_all(config::cache_dir());
         let r = if cfg!(windows) {
             // cmd'nin tırnak kuralları iç içe komutta bozulur; betik dosyası bundan etkilenmez.
-            let bat = config::cache_dir().join("calistir.bat");
+            let bat = config::cache_dir().join("run.bat");
             let text = format!("@echo off\r\nchcp 65001 >nul\r\n{}\r\n", cmd.replace('%', "%%"));
             std::fs::write(&bat, text).map_err(|e| e.to_string()).and_then(|()| {
                 let b = bat.to_string_lossy().into_owned();

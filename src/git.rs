@@ -467,7 +467,7 @@ mod tests {
     }
 
     #[test]
-    fn durum_hazirlama_commit_dal() {
+    fn status_stage_commit_branch() {
         let (_t, p) = repo();
         // Windows dosya adında tırnağa izin vermez.
         let f = if cfg!(windows) {
@@ -517,7 +517,7 @@ mod tests {
     }
 
     #[test]
-    fn yeniden_adlandirma_ve_depo_disi() {
+    fn rename_and_outside_repo() {
         let (_t, p) = repo();
         std::fs::write(p.join("a"), "bir\niki\nüç\n").unwrap();
         stage(&p, &["a"]).unwrap();
@@ -534,7 +534,7 @@ mod tests {
     }
 
     #[test]
-    fn commit_bilgisi() {
+    fn commit_details() {
         let (_t, p) = repo();
         let w = |f: &str, s: &[u8]| {
             std::fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();

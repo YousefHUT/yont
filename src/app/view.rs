@@ -773,8 +773,8 @@ impl App {
             return None;
         }
         let t = self.theme;
-        let numbers = self.cfg.satir_no && r.width >= 30;
-        let guides = self.cfg.girinti_cizgileri;
+        let numbers = self.cfg.line_numbers && r.width >= 30;
+        let guides = self.cfg.indent_guides;
         let di = self.docs.iter().position(|d| d.d.id == id)?;
         // Minimap yalnızca metne yer kaldığında görünür.
         let full = r;

@@ -195,7 +195,7 @@ impl App {
     pub fn command_items(&self) -> Vec<Item> {
         Command::ALL
             .iter()
-            .filter(|c| !c.title().starts_with("İmleç") && !c.title().starts_with("Seçim"))
+            .filter(|c| !matches!(c.title_en().0, "Cursor" | "Select"))
             .map(|c| Item::new(c.text(), self.keys.label(*c), Act::Cmd(*c)))
             .collect()
     }

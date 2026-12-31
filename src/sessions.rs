@@ -1,6 +1,6 @@
-//! Adlı oturumlar ve son pencere: `oturumlar.json`.
+//! Adlı oturumlar ve son pencere: `sessions.json`.
 //!
-//! `durum.json`'dan ayrıdır; o dosya bozulunca sıfırlanır, kullanıcının adlandırdığı oturumlar onunla gitmez.
+//! `state.json`'dan ayrıdır; o dosya bozulunca sıfırlanır, kullanıcının adlandırdığı oturumlar onunla gitmez.
 
 use crate::app::menus::short;
 use crate::config::{self, Session};
@@ -32,7 +32,7 @@ pub struct Sessions {
 }
 
 pub fn path() -> PathBuf {
-    config::state_dir().join("oturumlar.json")
+    config::state_dir().join("sessions.json")
 }
 
 pub fn now() -> u64 {
@@ -40,12 +40,12 @@ pub fn now() -> u64 {
 }
 
 impl Sessions {
-    /// Okunamayan dosya `.bozuk` adıyla saklanır; üstüne yazılıp kaybolmaz.
+    /// Okunamayan dosya `.broken` adıyla saklanır; üstüne yazılıp kaybolmaz.
     pub fn load() -> Self {
         let p = path();
         match std::fs::read(&p) {
             Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|_| {
-                let _ = std::fs::rename(&p, p.with_extension("json.bozuk"));
+                let _ = std::fs::rename(&p, p.with_extension("json.broken"));
                 Self::default()
             }),
             Err(_) => Self::default(),
@@ -82,11 +82,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bozuk_dosya_saklanir_ve_ad_bulunur() {
+    fn keeps_broken_file_and_finds_names() {
         std::fs::create_dir_all(config::state_dir()).unwrap();
         std::fs::write(path(), "{ yarım").unwrap();
         assert!(Sessions::load().named.is_empty());
-        let old = path().with_extension("json.bozuk");
+        let old = path().with_extension("json.broken");
         assert_eq!(std::fs::read_to_string(old).unwrap(), "{ yarım");
         Sessions::update(|s| {
             s.named.insert("Kaptan".into(), Saved { used: 1, ..Default::default() });

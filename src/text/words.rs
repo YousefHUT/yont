@@ -176,7 +176,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn grafem_sinirlari() {
+    fn grapheme_boundaries() {
         let r = Rope::from_str("a👩‍💻i̇b");
         let e = next_grapheme(&r, 1);
         assert_eq!(e, 4);
@@ -185,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn kelime_sinirlari() {
+    fn word_boundaries() {
         let r = Rope::from_str("let şöyle_bir = x;\n  son");
         assert_eq!(word_right(&r, 0), 3);
         assert_eq!(word_right(&r, 3), 13);
@@ -196,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    fn gorsel_sutun_gidis_donus() {
+    fn visual_column_round_trip() {
         let s = "\tağ漢字x";
         assert_eq!(visual_col(s, 1, 4), 4);
         assert_eq!(visual_col(s, 5, 4), 10);

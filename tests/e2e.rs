@@ -27,13 +27,13 @@ fn start_in(home: tempfile::TempDir, root: &Path, args: &[&str], w: u16, h: u16)
         .unwrap();
     // Dil sunucusu sorusu testlere karışmasın.
     let real = root.canonicalize().unwrap();
-    if !home.path().join("state/durum.json").exists() {
+    if !home.path().join("state/state.json").exists() {
         std::fs::create_dir_all(home.path().join("state")).unwrap();
         std::fs::write(
-            home.path().join("state/durum.json"),
+            home.path().join("state/state.json"),
             format!(
                 "{{\"lang\":{:?},\"trusted\":{{{:?}:false}}}}",
-                std::env::var("YONT_TEST_DIL").unwrap_or("tr".into()),
+                std::env::var("YONT_TEST_LANG").unwrap_or("tr".into()),
                 real.to_str().unwrap()
             ),
         )
@@ -112,7 +112,7 @@ impl Drop for Yont {
 }
 
 #[test]
-fn ac_yaz_kaydet_cik() {
+fn open_type_save_quit() {
     let t = tempfile::tempdir().unwrap();
     std::fs::write(t.path().join("merhaba.rs"), "fn main() {}\n").unwrap();
     let mut y = start(t.path(), &["."], 110, 32);
@@ -144,7 +144,7 @@ fn ac_yaz_kaydet_cik() {
 }
 
 #[test]
-fn boyut_degisir_ve_cokme_sonrasi_kurtarir() {
+fn resizes_and_recovers_after_crash() {
     let t = tempfile::tempdir().unwrap();
     std::fs::write(t.path().join("a.txt"), "eski\n").unwrap();
     let mut y = start(t.path(), &["a.txt"], 120, 40);
@@ -172,7 +172,7 @@ fn boyut_degisir_ve_cokme_sonrasi_kurtarir() {
 }
 
 #[test]
-fn terminaldeki_program_dosyayi_degistirir() {
+fn terminal_program_edits_file() {
     let t = tempfile::tempdir().unwrap();
     std::fs::write(t.path().join("a.txt"), "bir\n").unwrap();
     let mut y = start(t.path(), &["a.txt"], 120, 36);
@@ -190,12 +190,12 @@ fn terminaldeki_program_dosyayi_degistirir() {
 }
 
 #[test]
-fn ingilizce_arayuz() {
+fn english_interface() {
     let t = tempfile::tempdir().unwrap();
     std::fs::write(t.path().join("a.md"), "# Title\n").unwrap();
     let home = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(home.path().join("state")).unwrap();
-    std::fs::write(home.path().join("state/durum.json"), "{\"lang\":\"en\"}").unwrap();
+    std::fs::write(home.path().join("state/state.json"), "{\"lang\":\"en\"}").unwrap();
     let mut y = start_in(home, t.path(), &["a.md"], 130, 40);
     y.wait("File  Edit  View");
     let turkish = |s: &str| s.chars().filter(|c| "çğıöşüÇĞİÖŞÜ".contains(*c)).collect::<String>();
@@ -212,7 +212,7 @@ fn ingilizce_arayuz() {
 }
 
 #[test]
-fn butun_diller() {
+fn all_languages() {
     // Her dilde menü adı görünmeli, menüler ve paneller geniş ve dar ekranda çizilebilmeli.
     let langs = [
         ("de", "Bearbeiten"),
@@ -231,7 +231,7 @@ fn butun_diller() {
             let home = tempfile::tempdir().unwrap();
             std::fs::create_dir_all(home.path().join("state")).unwrap();
             std::fs::write(
-                home.path().join("state/durum.json"),
+                home.path().join("state/state.json"),
                 format!("{{\"lang\":\"{code}\"}}"),
             )
             .unwrap();
@@ -259,7 +259,7 @@ fn butun_diller() {
 }
 
 #[test]
-fn oturum_secenekleri() {
+fn session_options() {
     let t = tempfile::tempdir().unwrap();
     for (d, f) in [("bir", "ilk.txt"), ("iki", "son.txt")] {
         std::fs::create_dir_all(t.path().join(d)).unwrap();
@@ -277,7 +277,7 @@ fn oturum_secenekleri() {
         (o.status.code().unwrap(), s(&o.stdout) + &s(&o.stderr))
     };
     std::fs::create_dir_all(home.path().join("state")).unwrap();
-    std::fs::write(home.path().join("state/durum.json"), "{\"lang\":\"tr\"}").unwrap();
+    std::fs::write(home.path().join("state/state.json"), "{\"lang\":\"tr\"}").unwrap();
     assert_eq!(run(&home, &["-s", "yok"]).0, 2);
     assert_eq!(run(&home, &["-c", "-s", "x"]).0, 2);
     // Yanlış yazılmış ad, kalanını dosya sanıp yeni oturum açmaz.
@@ -309,7 +309,7 @@ fn oturum_secenekleri() {
     for args in [&["-c"][..], &["-s", "TAŞ EV"], &["-s", "taş", "ev"]] {
         let copy = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(copy.path().join("state")).unwrap();
-        for f in ["durum.json", "oturumlar.json"] {
+        for f in ["state.json", "sessions.json"] {
             std::fs::copy(home.path().join("state").join(f), copy.path().join("state").join(f))
                 .unwrap();
         }
@@ -321,7 +321,7 @@ fn oturum_secenekleri() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn terminalsiz_baslatma() {
+fn start_without_terminal() {
     // Dosya yöneticisi yont'u terminalsiz çalıştırınca seçili terminalde yeniden açılır.
     let t = tempfile::tempdir().unwrap();
     let (log, term) = (t.path().join("log"), t.path().join("terminal"));
@@ -333,7 +333,7 @@ fn terminalsiz_baslatma() {
         c.arg("bir dosya.txt").env("YONT_HOME", t.path()).env("TERMINAL", &term);
         c.env("DISPLAY", ":99").stdin(std::process::Stdio::null());
         if guard {
-            c.env("YONT_PENCERE", "1");
+            c.env("YONT_WINDOW", "1");
         }
         c.output().unwrap().status.code().unwrap()
     };

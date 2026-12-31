@@ -188,7 +188,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn kurar_korur_kaldirir() {
+    fn installs_keeps_removes() {
         let d = tempfile::tempdir().unwrap();
         let (data, exe) = (d.path(), Path::new("/ev/iki söz/yont"));
         let app = data.join("applications/yont.desktop");

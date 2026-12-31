@@ -424,7 +424,7 @@ mod tests {
     }
 
     #[test]
-    fn tek_basina_izlenen_klasor() {
+    fn folder_watched_alone() {
         // Klasör için gelen "silindi/oluştu" olayı izlemeyi düşürür; klasör duruyorsa yeniden kurulmalı.
         let t = tempfile::tempdir().unwrap();
         let dir = crate::app::strip_unc(t.path().canonicalize().unwrap()).join("k");
@@ -449,7 +449,7 @@ mod tests {
     }
 
     #[test]
-    fn agac() {
+    fn tree() {
         let t = project();
         let mut tree = Tree::new(t.path());
         let names = |t: &Tree| t.rows.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
@@ -461,14 +461,14 @@ mod tests {
     }
 
     #[test]
-    fn bulanik() {
+    fn fuzzy_match() {
         let v = ["src/app/mod.rs", "src/main.rs", "README.md"];
         assert_eq!(fuzzy(v.into_iter(), "main", true, 9)[0].0, 1);
         assert_eq!(fuzzy(v.into_iter(), "", true, 9).len(), 3);
     }
 
     #[test]
-    fn dizin_arama_izleme() {
+    fn index_search_watch() {
         let t = project();
         let root = crate::app::strip_unc(t.path().canonicalize().unwrap());
         let (tx, rx) = crate::test_channel();

@@ -655,13 +655,13 @@ mod tests {
     }
 
     #[test]
-    fn parcacik() {
+    fn snippet() {
         assert_eq!(plain_snippet("f(${1:a}, $2)$0"), "f(a, )");
     }
 
     #[cfg(unix)]
     #[test]
-    fn sahte_sunucu() {
+    fn fake_server() {
         // Yanıtları sabit bir betik; el sıkışma ve hata bildirimi akışını sınar.
         let t = tempfile::tempdir().unwrap();
         let s = t.path().join("s.sh");
