@@ -269,6 +269,70 @@ impl App {
         );
     }
 
+    /// Gradle komutunu uygun JDK ile başlatır. Program açan görevde, kaydedilen değişikliği
+    /// aktaracak yardımcıyı da ekler.
+    fn gradle_start(&mut self, cmd: String, dir: PathBuf) {
+        // Uygun kit yoksa Gradle anlaşılmaz bir hatayla düşerdi.
+        match crate::java::for_gradle(&dir) {
+            Ok(j) => {
+                let home = j.map(|j| ("JAVA_HOME".to_string(), j.home.into()));
+                self.run_env = home.into_iter().collect();
+            }
+            Err(e) => return self.say(Level::Bad, e),
+        }
+        let task = cmd.split_whitespace().next_back().unwrap_or("").to_string();
+        if !crate::debug::java_task(&task) || task == "test" {
+            return self.run_start(&cmd, &dir);
+        }
+        self.mixin_warn(&dir, &cmd);
+        let at = dir.clone();
+        let make = move || crate::hotswap::prepare(&crate::java::tools(&at).ok_or("JDK")?);
+        self.job(make, move |a, swap| {
+            let mut cmd = cmd;
+            let swap = swap.ok();
+            if let Some((more, var)) = swap.as_ref().map(crate::hotswap::Swap::gradle) {
+                more.iter().for_each(|m| cmd += &format!(" {}", run::quote(m)));
+                a.run_env.push(var);
+            }
+            a.run_start(&cmd, &dir);
+            a.hot_begin(swap);
+        });
+    }
+
+    /// Başlayan programa kaydedilen sınıfların aktarılacağını hatırlar.
+    pub fn hot_begin(&mut self, swap: Option<crate::hotswap::Swap>) {
+        self.hot = swap.filter(|_| self.running.is_some()).map(std::sync::Arc::new);
+    }
+
+    /// Kaydedilen Java dosyasını çalışan programa aktarır.
+    pub fn hot_saved(&mut self, file: &Path) {
+        let java = file.extension().is_some_and(|e| e == "java");
+        let Some(swap) = self.hot.clone().filter(|_| java) else { return };
+        let file = file.to_path_buf();
+        self.job(
+            move || crate::hotswap::apply(&swap.dir, &file),
+            move |a, r| match r {
+                Some(Ok(crate::hotswap::Done::Applied)) => {
+                    a.java_changed();
+                    let m = s!(
+                        "Değişiklik çalışan programa aktarıldı",
+                        "The change was applied to the running program"
+                    );
+                    a.say(Level::Good, m);
+                }
+                Some(Ok(crate::hotswap::Done::Later)) => a.say(
+                    Level::Good,
+                    s!(
+                        "Derlendi; sınıf ilk kullanıldığında yeni hâliyle yüklenecek",
+                        "Compiled; the class will load with the change when it is first used"
+                    ),
+                ),
+                Some(Err(e)) => a.say(Level::Bad, e),
+                None => {}
+            },
+        );
+    }
+
     /// Mod açılmadan önce mixin listesindeki uyuşmazlığı söyler.
     pub fn mixin_warn(&mut self, dir: &Path, cmd: &str) {
         if !cmd.contains("run") {
@@ -323,12 +387,7 @@ impl App {
         match run::expand(&cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
             Some(c) => {
                 if s.tool == "gradle" {
-                    // Uygun kit yoksa Gradle anlaşılmaz bir hatayla düşerdi.
-                    match crate::java::for_gradle(&s.dir) {
-                        Ok(j) => self.java_home = j.map(|j| j.home),
-                        Err(e) => return self.say(Level::Bad, e),
-                    }
-                    self.mixin_warn(&s.dir, &s.cmd);
+                    return self.gradle_start(c, s.dir);
                 }
                 self.run_start(&c, &s.dir);
             }
@@ -343,7 +402,7 @@ impl App {
     pub fn run_start(&mut self, cmd: &str, dir: &Path) {
         let _ = std::fs::create_dir_all(config::cache_dir());
         let mut env = self.python_vars();
-        env.extend(self.java_home.take().map(|h| ("JAVA_HOME".to_string(), h.into())));
+        env.append(&mut self.run_env);
         let title = format!("▶ {}", super::shell::name(dir));
         let r = if cfg!(windows) {
             // cmd'nin tırnak kuralları iç içe komutta bozulur; betik dosyası bundan etkilenmez.

@@ -3432,7 +3432,7 @@ fn complete_godot_old() {
 #[ignore]
 fn java_program() {
     let single = "import java.util.*;\n\npublic class Tek {\n    static int topla(List<Integer> v) {\n        int s = 0;\n        for (int x : v) s += x;\n        return s;\n    }\n    public static void main(String[] a) {\n        String ad = new Scanner(System.in).nextLine();\n        System.out.println(\"sonuc \" + topla(List.of(1, 2, 3)) + \" \" + ad);\n        System.exit(3);\n    }\n}\n";
-    let game = "package a;\n\npublic class Ana {\n    static int adim(int i) {\n        int s = i * 0 + 6;\n        b.Kutu.ekle(i);\n        return s;\n    }\n\n    public static void main(String[] args) throws Exception {\n        for (int i = 0; i < 600; i++) {\n            System.out.println(\"deger \" + adim(i));\n            Thread.sleep(100);\n        }\n    }\n}\n";
+    let game = "package a;\n\npublic class Ana {\n    static int adim(int i) {\n        int s = i * 0 + 6;\n        b.Kutu.ekle(i);\n        return s;\n    }\n\n    public static void main(String[] args) throws Exception {\n        for (int i = 0; i < 600; i++) {\n            System.out.println(\"deger \" + F.applyAsInt(i));\n            Thread.sleep(100);\n        }\n    }\n\n    // Lambda'nın adını derleyici verir.\n    static final java.util.function.IntUnaryOperator F = x -> adim(x);\n}\n";
     let gradle = "plugins { id 'java' }\ndependencies { implementation files('lib/kutu.jar') }\ntasks.register('runClient', JavaExec) {\n    classpath = sourceSets.main.runtimeClasspath\n    mainClass = 'a.Ana'\n}\nif (false) apply plugin: 'net.neoforged.moddev'\n";
     let wrapper = "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
     let files = [
@@ -3560,6 +3560,8 @@ fn java_program() {
     // Kaynağı olmayan kütüphanenin içine adım atılır ve breakpoint konur.
     t.a.toggle_breakpoint(&p, 5);
     stopped_at(&mut t, 6);
+    shows(&mut t, "s = 77");
+    t.settle();
     t.keys("f11");
     t.within(20, "kütüphane", |t| t.a.current_path().is_some_and(|p| p.ends_with("Kutu.java")));
     let lib = t.a.current_path().unwrap();
@@ -3572,8 +3574,47 @@ fn java_program() {
     t.within(20, "kütüphane breakpoint'i", |t| {
         t.a.debug_stopped() && t.a.debug_signs(&lib).contains(&(line, 2))
     });
+    // Sınıf değişince breakpoint yerinde kalır.
+    t.a.toggle_breakpoint(&lib, line);
+    t.a.open(&p, None);
+    t.a.toggle_breakpoint(&p, 5);
+    t.keys("f5");
+    stopped_at(&mut t, 6);
+    t.a.toast = None;
+    t.a.goto_line(5, 1);
+    t.keys("home shift+end").text("        int s = 78;").keys("ctrl+s");
+    t.within(30, "aktarma", |t| t.toast().contains("aktarıldı"));
+    t.settle();
+    t.keys("f5");
+    t.within(20, "yeniden durma", |t| t.a.debug_stopped());
+    shows(&mut t, "s = 78");
     t.keys("shift+f5");
     t.within(30, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+    // Hata ayıklamadan çalışan oyunda da işler.
+    t.a.breakpoints.clear();
+    t.keys("f5");
+    t.settle();
+    if t.a.overlay.is_some() {
+        t.keys("enter");
+    }
+    t.within(60, "oyun", |t| t.a.is_running() && !t.a.debugging() && out(t).contains("deger 78"));
+    t.a.goto_line(5, 1);
+    t.keys("home shift+end").text("        int s = 79;").keys("ctrl+s");
+    t.within(30, "yeni değer", |t| out(t).contains("deger 79"));
+    // Yöntem eklenemez: neden yazılır, oyun sürer.
+    t.a.toast = None;
+    t.a.goto_line(9, 1);
+    t.text("static void yeni() {}").keys("ctrl+s");
+    t.within(30, "neden", |t| t.toast().contains("yeniden başlat"));
+    assert!(t.a.is_running());
+    t.keys("shift+f5");
+    t.within(30, "durdurma", |t| {
+        if t.a.overlay.is_some() {
+            t.keys("esc");
+            t.a.run_stop();
+        }
+        !t.a.is_running()
+    });
     t.a.lsp.clear();
     for d in crate::servers::downloads() {
         crate::servers::remove(&d).unwrap();

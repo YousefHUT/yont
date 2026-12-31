@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · **简体中文** · [日本語](README.ja.md)
 
-一款在终端中运行的代码编辑器,鼠标和键盘都能使用。它把标签页、Git、预览、语言服务器和内置终端集成在一个没有依赖的文件中。
+一款在终端中运行的代码编辑器,鼠标和键盘都能使用。它把标签页、Git、预览、调试器、语言服务器和内置终端集成在一个没有依赖的文件中。
 
 *Yontmak* 是土耳其语,意为雕琢石头或木材。
 
@@ -17,7 +17,7 @@
 | **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | 解压后运行 `install -Dm755 yont ~/.local/bin/yont` |
 | **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | 解压到文件夹,在 Windows Terminal 中运行 `.\yont.exe` |
 | **macOS** (实验性) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | 解压后运行 `xattr -d com.apple.quarantine yont`,再将 `yont` 移到 PATH 中的文件夹 |
-| **Android / Termux** (实验性) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | 在 Termux 中解压并运行 `install -m755 yont $PREFIX/bin/yont` |
+| **Android / Termux** | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | 在 Termux 中解压并运行 `install -m755 yont $PREFIX/bin/yont` |
 
 **Arch Linux:** 软件包配方在本仓库中,可用 pacman 安装和卸载。
 
@@ -33,7 +33,7 @@ makepkg -si
 
 **从源码安装:** 使用 Rust 1.92 或更高版本运行 `cargo install --git https://github.com/YousefHUT/yont`。
 
-**Windows 和 macOS:** 软件包未签名,系统可能会发出警告。请用 [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) 核对下载文件的校验和。在这两个系统和 Android 上,发布版本仅通过自动构建和测试验证。
+**Windows 和 macOS:** 软件包未签名,系统可能会发出警告。请用 [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) 核对下载文件的校验和。在这两个系统上,发布版本仅通过自动构建和测试验证;Android 已在 Termux 中手动试用。
 
 ## 使用
 
@@ -98,7 +98,7 @@ yont -s work            # 打开名为“work”的会话
 - **预览:** Markdown、HTML、CSV 和 JSON;PNG、JPEG、GIF、WebP 和 BMP 图片。
 - **Markdown:** 边写边显示格式、可点击的任务框、`[[链接]]`、表格对齐。
 - **语言服务器:** 为 Rust、C、C++、Python、TypeScript、JavaScript、Go、Lua、C#、汇编、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig、Java 和 GDScript 提供补全与错误提示。点击状态栏中的语言名称即可安装、重启或移除服务器。Python、TypeScript、JavaScript、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig 和 Java 的服务器由 Yont 安装,其他的会显示安装方法。优先使用项目或系统中的副本。三分钟内没有打开相关文件时,服务器会关闭。GDScript 的补全来自您已打开的 Godot 编辑器,或由 Yont 无窗口启动的编辑器。
-- **Java 与 Minecraft 模组:** Fabric、NeoForge 和 Forge 项目按加载器分别提供运行选项。调试时,保存的方法无需关闭游戏即可生效,还可以单步进入 Minecraft 自身的代码并设置断点。`F12` 可打开 `fabric.mod.json`、mixin 列表和访问权限文件中的类名。Yont 会选择项目的 Gradle 能够运行的 JDK,并提示未列入列表的 mixin。
+- **Java 与 Minecraft 模组:** Fabric、NeoForge 和 Forge 项目按加载器分别提供运行选项。保存的方法无需关闭游戏即可生效。调试时还可以单步进入 Minecraft 自身的代码并设置断点。`F12` 可打开 `fabric.mod.json`、mixin 列表和访问权限文件中的类名。Yont 会选择项目的 Gradle 能够运行的 JDK,并提示未列入列表的 mixin。
 - **AI 兼容性:** `claude`、`opencode` 等命令行工具可在内置终端中运行。其他程序修改的行会被标记,并可逐块还原。未保存的文本不会被覆盖。
 - **上下文关系图:** 显示文件之间为何相关。`Alt+B` 复制当前文件及其相邻文件的摘要。如有 [graphify](https://github.com/Graphify-Labs/graphify) 输出,也会读取。
 - **外观:** 16 种主题、用小型 TOML 文件制作的自定义主题(**文件 → 主题和语言**),以及 9 种界面语言(**视图 → 语言**)。竖向窗口有两种菜单:底部的 **菜单** 按钮在编辑器下方打开面板;启用 **视图 → 全屏菜单** 后,由左上角的按钮全屏打开。打开或切换标签页时两者都会自动关闭。
@@ -114,7 +114,7 @@ yont -s work            # 打开名为“work”的会话
 
 - HTML 预览较简单:仅支持基本颜色和布局,不支持 JavaScript 和高级 CSS。查看完整页面请使用**在浏览器中打开**。
 - 关系图中的虚线是根据名称匹配作出的推测。
-- 没有调试器和插件系统。
+- 正在运行的 Java 程序只接受现有方法内部的更改。新增方法或字段以及修改 mixin 需要重新启动。
 - 如果 Backspace 会删除整个单词,说明终端发送的是旧按键码。请在设置中写入 `legacy_backspace = true`。
 - 此翻译未经母语者审校,欢迎修正 [`src/translations.tsv`](../../src/translations.tsv)。
 

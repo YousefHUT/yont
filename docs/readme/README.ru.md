@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md) · **Русский** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-Редактор кода для терминала, которым можно управлять и мышью, и клавиатурой. Вкладки, Git, предпросмотр, языковые серверы и встроенный терминал собраны в одном файле без зависимостей.
+Редактор кода для терминала, которым можно управлять и мышью, и клавиатурой. Вкладки, Git, предпросмотр, отладчик, языковые серверы и встроенный терминал собраны в одном файле без зависимостей.
 
 *Yontmak* по-турецки значит «обтёсывать камень или дерево».
 
@@ -17,7 +17,7 @@
 | **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Распакуйте и выполните `install -Dm755 yont ~/.local/bin/yont` |
 | **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Распакуйте в папку и запустите `.\yont.exe` в Windows Terminal |
 | **macOS** (экспериментально) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Распакуйте, выполните `xattr -d com.apple.quarantine yont`, переместите `yont` в папку из PATH |
-| **Android / Termux** (экспериментально) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | В Termux распакуйте и выполните `install -m755 yont $PREFIX/bin/yont` |
+| **Android / Termux** | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | В Termux распакуйте и выполните `install -m755 yont $PREFIX/bin/yont` |
 
 **Arch Linux:** Рецепт пакета лежит в этом репозитории; установка и удаление — через pacman.
 
@@ -33,7 +33,7 @@ makepkg -si
 
 **Из исходников:** с Rust 1.92 или новее — `cargo install --git https://github.com/YousefHUT/yont`.
 
-**Windows и macOS:** пакеты не подписаны, система может предупредить. Сверьте контрольную сумму с [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). На этих системах и на Android выпуски проверяются только автоматической сборкой и тестами.
+**Windows и macOS:** пакеты не подписаны, система может предупредить. Сверьте контрольную сумму с [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). На этих двух системах выпуски проверяются только автоматической сборкой и тестами; Android проверен и вручную в Termux.
 
 ## Использование
 
@@ -98,7 +98,7 @@ yont -s work            # открыть сеанс «work»
 - **Просмотр:** Markdown, HTML, CSV и JSON; изображения PNG, JPEG, GIF, WebP и BMP.
 - **Markdown:** оформление во время набора, флажки задач по щелчку, `[[ссылки]]`, выравнивание таблиц.
 - **Языковые серверы:** автодополнение и ошибки для Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, ассемблера, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig, Java и GDScript. Щёлкните имя языка в строке состояния, чтобы установить, перезапустить или удалить сервер. Серверы для Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig и Java Yont ставит сам, для остальных показывает, как установить. Сначала используется копия из проекта или системы. Сервер закрывается, если его файлы не открыты три минуты. Автодополнение GDScript берётся из открытого редактора Godot или из редактора, который Yont запускает без окна.
-- **Java и моды Minecraft:** у проектов Fabric, NeoForge и Forge свои варианты запуска, по одному на загрузчик. При отладке сохранённый метод применяется без закрытия игры, а по коду самого Minecraft можно идти по шагам и ставить в нём точки останова. `F12` открывает классы из `fabric.mod.json`, списков mixin и файлов доступа. Yont выбирает JDK, на котором работает Gradle проекта, и предупреждает о mixin, которых нет в списке.
+- **Java и моды Minecraft:** у проектов Fabric, NeoForge и Forge свои варианты запуска, по одному на загрузчик. Сохранённый метод применяется без закрытия игры. При отладке по коду самого Minecraft можно идти по шагам и ставить в нём точки останова. `F12` открывает классы из `fabric.mod.json`, списков mixin и файлов доступа. Yont выбирает JDK, на котором работает Gradle проекта, и предупреждает о mixin, которых нет в списке.
 - **Совместимость с ИИ:** консольные инструменты вроде `claude` и `opencode` работают во встроенном терминале. Строки, изменённые другой программой, помечаются, и их можно вернуть по частям. Несохранённый текст никогда не перезаписывается.
 - **Граф контекста:** показывает, почему файлы связаны. `Alt+B` копирует сводку текущего файла и его соседей. Если есть вывод [graphify](https://github.com/Graphify-Labs/graphify), он тоже читается.
 - **Внешний вид:** 16 тем, собственные темы в виде небольших файлов TOML (**Файл → Темы и языки**) и 9 языков интерфейса (**Вид → Язык**). В высоком окне есть два вида меню: кнопка **Меню** внизу открывает панели под редактором, а с **Вид → Меню на весь экран** их открывает на весь экран кнопка слева вверху. Оба закрываются, когда вы открываете или меняете вкладку.
@@ -114,7 +114,7 @@ yont -s work            # открыть сеанс «work»
 
 - Просмотр HTML простой: основные цвета и разметка, без JavaScript и сложного CSS. Для полной страницы есть кнопка **Открыть в браузере**.
 - Пунктирные линии графа — предположения по совпадению имён.
-- Отладчика и системы расширений нет.
+- В работающую Java-программу попадают только изменения внутри существующих методов. Новый метод или поле и изменённый mixin требуют перезапуска.
 - Если Backspace удаляет целые слова, терминал отправляет старый код клавиши. Добавьте в настройки `legacy_backspace = true`.
 - Этот перевод не проверялся носителями языка; исправления в [`src/translations.tsv`](../../src/translations.tsv) приветствуются.
 

@@ -4,7 +4,7 @@
 
 [English](../../README.md) · **Türkçe** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-Terminalde çalışan, klavyenin yanında fareyle de kullanılan kod editörü. Sekmeleri, Git'i, önizlemeyi, dil sunucularını ve yerleşik terminali bağımlılığı olmayan tek dosyada toplar.
+Terminalde çalışan, klavyenin yanında fareyle de kullanılan kod editörü. Sekmeleri, Git'i, önizlemeyi, hata ayıklayıcıyı, dil sunucularını ve yerleşik terminali bağımlılığı olmayan tek dosyada toplar.
 
 *Yontmak: taşı, ağacı keserek biçim vermek.*
 
@@ -17,7 +17,7 @@ Terminalde çalışan, klavyenin yanında fareyle de kullanılan kod editörü. 
 | **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Arşivi aç, `install -Dm755 yont ~/.local/bin/yont` çalıştır |
 | **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Klasöre çıkar, Windows Terminal'de `.\yont.exe` çalıştır |
 | **macOS** (deneysel) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Arşivi aç, `xattr -d com.apple.quarantine yont` çalıştır, `yont`'u PATH'teki bir klasöre koy |
-| **Android / Termux** (deneysel) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Termux'ta arşivi aç, `install -m755 yont $PREFIX/bin/yont` çalıştır |
+| **Android / Termux** | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Termux'ta arşivi aç, `install -m755 yont $PREFIX/bin/yont` çalıştır |
 
 **Arch Linux:** Paket tarifi bu depodadır; pacman ile kurulur ve kaldırılır.
 
@@ -33,7 +33,7 @@ Güncellemek için klasörde `git pull` ve `makepkg -si`, kaldırmak için `sudo
 
 **Kaynaktan:** Rust 1.92 veya üstüyle `cargo install --git https://github.com/YousefHUT/yont`.
 
-**Windows ve macOS:** Paketler imzalı değildir, sistem uyarabilir. İndirdiğin dosyanın özetini [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) ile karşılaştır. Bu iki sistemde ve Android'de sürümler yalnızca otomatik derleme ve testlerle denetlenir.
+**Windows ve macOS:** Paketler imzalı değildir, sistem uyarabilir. İndirdiğin dosyanın özetini [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) ile karşılaştır. Bu iki sistemde sürümler yalnızca otomatik derleme ve testlerle denetlenir; Android, Termux'ta elle de denendi.
 
 ## Kullanım
 
@@ -98,7 +98,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
 - **Markdown:** yazarken biçim, tıklanan görev kutuları, `[[bağlantılar]]`, tablo hizalama.
 - **Dil sunucuları:** Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, assembly, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig, Java ve GDScript için tamamlama ve hata gösterme. Durum satırında dilin adına tıklayınca kurar, yeniden başlatır ya da kaldırırsın. Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig ve Java sunucularını yont kurar, ötekilerin nasıl kurulacağını gösterir. Önce projedeki, sonra sistemdeki kopya kullanılır. Üç dakika boyunca dosyası açık olmayan sunucu kapanır. GDScript tamamlaması açık Godot düzenleyicinden, yoksa yont'un penceresiz açtığından gelir.
-- **Java ve Minecraft modları:** Fabric, NeoForge ve Forge projelerinde her yükleyicinin kendi çalıştırma seçeneği vardır. Hata ayıklarken kaydettiğin yöntem oyun kapanmadan işler; Minecraft'ın kendi kodunda da adım atabilir, breakpoint koyabilirsin. `F12`, `fabric.mod.json`, mixin listesi ve erişim dosyalarındaki sınıf adlarını açar. yont, projenin Gradle'ının çalışabildiği JDK'yı seçer ve listede unutulan mixin'leri söyler.
+- **Java ve Minecraft modları:** Fabric, NeoForge ve Forge projelerinde her yükleyicinin kendi çalıştırma seçeneği vardır. Kaydettiğin yöntem oyun kapanmadan işler. Hata ayıklarken Minecraft'ın kendi kodunda da adım atabilir, breakpoint koyabilirsin. `F12`, `fabric.mod.json`, mixin listesi ve erişim dosyalarındaki sınıf adlarını açar. yont, projenin Gradle'ının çalışabildiği JDK'yı seçer ve listede unutulan mixin'leri söyler.
 - **AI uyumluluğu:** `claude` ve `opencode` gibi komut satırı araçları yerleşik terminalde çalışır. Başka bir programın değiştirdiği satırlar işaretlenir ve parça parça geri alınabilir. Kaydetmediğin metnin üzerine yazılmaz.
 - **Bağlam grafı:** dosyaların birbirine neden bağlı olduğunu gösterir. `Alt+B` açık dosyanın ve komşularının özetini kopyalar. Varsa [graphify](https://github.com/Graphify-Labs/graphify) çıktısı da okunur.
 - **Görünüm:** 16 tema, küçük TOML dosyalarıyla kendi temaların (**Dosya → Temalar ve diller**) ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
@@ -114,7 +114,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 
 - HTML önizlemesi sadedir: temel renkler ve düzen gösterilir, JavaScript ve gelişmiş CSS çalışmaz. Tam sayfa için **Tarayıcıda aç** düğmesi vardır.
 - Graftaki kesikli çizgiler ad benzerliğine dayanan tahminlerdir.
-- Hata ayıklayıcı ve eklenti sistemi yoktur.
+- Çalışan Java programına yalnızca var olan yöntemlerin içindeki değişiklik geçer. Yeni yöntem ya da alan ve mixin değişikliği yeniden başlatma ister.
 - Backspace kelime siliyorsa terminalin eski tuş kodu gönderiyordur; ayara `eski_backspace = true` yaz.
 - Türkçe ve İngilizce dışındaki çeviriler ana dili o dil olan biri tarafından gözden geçirilmedi; [`src/translations.tsv`](../../src/translations.tsv) için düzeltmeler memnuniyetle karşılanır.
 

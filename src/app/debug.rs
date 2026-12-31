@@ -83,6 +83,14 @@ pub struct Session {
     pub port: Option<u16>,
     /// Hazırlık bitince terminalde başlatılacak program.
     after: Option<debug::Start>,
+    /// Java programının hata ayıklama kapısı.
+    jdwp: Option<u16>,
+    /// Program dururken sınıf değişti; sürdürülünce yeniden bağlanılacak.
+    stale: bool,
+    /// Bağlantı yenileniyor; eskisinden gelenler sayılmaz.
+    moving: bool,
+    /// Yeniden bağlanma denemeleri.
+    tries: u8,
     /// Başlatma tarifi; Godot'ta açık düzenleyici uygun değilse yenisi denenir.
     plan: Plan,
     /// Kullanıcının açık Godot düzenleyicisi değil, yont'un açtığı kullanılıyor.
@@ -715,11 +723,54 @@ impl App {
         if let Kind::Java { args, gradle: true, .. } = &plan.kind {
             self.mixin_warn(&plan.dir, &args.join(" "));
         }
-        let r = debug::java(&plan).and_then(|start| self.debug_program(&start, &plan.dir));
-        match r {
-            Ok(()) => self.debug.java = Some((plan, None)),
-            Err(e) => self.say(Level::Bad, e),
+        // Yardımcı ilk kullanımda derlenir.
+        let dir = plan.dir.clone();
+        let make = move || crate::hotswap::prepare(&crate::java::tools(&dir).ok_or("JDK")?);
+        self.job(make, move |a, swap| {
+            let swap = swap.ok();
+            let start = debug::java(&plan, swap.as_ref());
+            match start.and_then(|s| a.debug_program(&s, &plan.dir)) {
+                Ok(()) => {
+                    a.hot_begin(swap);
+                    a.debug.java = Some((plan, None));
+                }
+                Err(e) => a.say(Level::Bad, e),
+            }
+        });
+    }
+
+    /// Sınıf değişti: hata ayıklayıcı eski satırları hatırladığı için programa yeniden bağlanılır.
+    /// Program duruyorsa sürdürülmesi beklenir; bağlantı kopunca program kendiliğinden sürer.
+    pub fn java_changed(&mut self) {
+        let Some(d) = self.debug.session.as_mut().filter(|d| d.jdwp.is_some()) else { return };
+        match d.status {
+            Status::Stopped => d.stale = true,
+            Status::Running => self.java_reattach(),
+            Status::Starting => {}
         }
+    }
+
+    /// Oturumu kapatmadan hata ayıklayıcının bağlantısını yeniler.
+    fn java_reattach(&mut self) {
+        let Some(d) = self.debug.session.as_mut() else { return };
+        let Some(port) = d.jdwp else { return };
+        if !d.moving {
+            d.client.ask(Ask::Other, "disconnect", json!({"terminateDebuggee": false}));
+        }
+        (d.moving, d.stale, d.status) = (true, false, Status::Starting);
+        d.frames.clear();
+        d.vars.clear();
+        self.debug.java = Some((d.plan.clone(), Some(port)));
+        let dir = d.plan.dir.clone();
+        // Program, bağlantı kopunca kısa süre sonra yeniden dinlemeye başlar.
+        self.job(
+            || std::thread::sleep(Duration::from_millis(150)),
+            move |a, ()| {
+                if let Some(c) = a.java_client(&dir) {
+                    c.debug_port();
+                }
+            },
+        );
     }
 
     /// Kütüphane kaynağı geldi: durulan satır o dosyada işaretlenir.
@@ -765,7 +816,20 @@ impl App {
         match adapter {
             Some(a) => {
                 let l = debug::java_attach(&plan, a, port);
-                self.debug_open(plan, l, false);
+                let id = self.id();
+                let moving = self.debug.session.as_mut().filter(|d| d.moving);
+                let Some(d) = moving else {
+                    self.debug_open(plan, l, false);
+                    if let Some(d) = self.debug.session.as_mut() {
+                        d.jdwp = Some(port);
+                    }
+                    return;
+                };
+                if let Ok(mut c) = Client::start(id, &l.adapter, self.tx.clone()) {
+                    c.ask(Ask::Init, "initialize", debug::hello(l.name));
+                    d.launch = HashMap::from([(id, ("attach".to_string(), l.args))]);
+                    (d.client, d.moving) = (c, false);
+                }
             }
             None => self.say(Level::Bad, debug::failed("java-debug", "")),
         }
@@ -811,6 +875,10 @@ impl App {
             waiting: Vec::new(),
             port: l.adapter.port,
             after: None,
+            jdwp: None,
+            stale: false,
+            moving: false,
+            tries: 0,
             plan,
             own,
             status: Status::Starting,
@@ -837,6 +905,9 @@ impl App {
         let Some(d) = self.debug.session.as_mut() else { return };
         if d.client.id != id {
             return self.dap_other(id, m);
+        }
+        if d.moving {
+            return;
         }
         let Some(m) = m else {
             // Ötekilerden biri sürüyorsa oturum onunla devam eder.
@@ -988,6 +1059,12 @@ impl App {
                     }
                     return;
                 }
+                // Yeniden bağlanırken program daha dinlemeye başlamamış olabilir.
+                if d.jdwp.is_some() && d.tries < 20 {
+                    d.tries += 1;
+                    d.moving = true;
+                    return self.java_reattach();
+                }
                 let name = d.name;
                 self.debug_end(1);
                 self.say(Level::Bad, debug::failed(name, &e));
@@ -1104,19 +1181,6 @@ impl App {
                     },
                 );
             }
-            (Ask::Redefine, Ok(b)) => {
-                let n = b["changedClasses"].as_array().map_or(0, Vec::len);
-                if let Some(e) = b["errorMessage"].as_str().filter(|e| !e.is_empty()) {
-                    let e = e.to_string();
-                    self.say(Level::Bad, e);
-                } else if n > 0 {
-                    let m = s!(
-                        "Değişiklik çalışan programa aktarıldı",
-                        "The change was applied to the running program"
-                    );
-                    self.say(Level::Good, m);
-                }
-            }
             (Ask::Eval(word), Ok(b)) => {
                 let kind = b["type"].as_str().filter(|t| !t.is_empty());
                 let head = kind.map_or(word.clone(), |k| format!("{word}: {k}"));
@@ -1212,17 +1276,6 @@ impl App {
                 d.exit = Some(b["exitCode"].as_i64().unwrap_or(0) as u32);
             }
             // Son çıktı terminale ayrı yoldan, bitiş haberinden sonra ulaşabilir; kısa süre beklenir.
-            // Kaydedilen Java dosyası derlendi: çalışan programa aktarılır.
-            "hotcodereplace" => match b["changeType"].as_str() {
-                Some("BUILD_COMPLETE") => {
-                    d.client.ask(Ask::Redefine, "redefineClasses", json!({}));
-                }
-                Some("ERROR" | "WARNING") => {
-                    let m = b["message"].as_str().unwrap_or("").to_string();
-                    self.say(Level::Bad, m);
-                }
-                _ => {}
-            },
             // Tek süreç bitti; program terminaldeki ilk süreçle birlikte biter.
             "terminated" if d.name == "js-debug" && !d.others.is_empty() => self.debug_leave(),
             // Program terminalde kapanıyordur; gerçek çıkış kodu terminalden gelir.
@@ -1370,6 +1423,10 @@ impl App {
     pub fn debug_continue(&mut self) {
         let Some(d) = self.debug.session.as_mut() else { return };
         match d.status {
+            Status::Stopped if d.stale => {
+                self.java_reattach();
+                self.debug_next_stop();
+            }
             Status::Stopped => {
                 self.debug_step("continue");
                 self.debug_next_stop();
@@ -1447,6 +1504,7 @@ impl App {
         let own = self.running.as_ref().is_some_and(|r| r.term == id);
         if own {
             self.debug.java = None;
+            self.hot = None;
         }
         // Python ve Node.js'te terminaldeki süreç programın kendisidir.
         let ends = |d: &Session| {

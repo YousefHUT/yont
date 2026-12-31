@@ -4,7 +4,7 @@
 
 **English** · [Türkçe](docs/readme/README.tr.md) · [Deutsch](docs/readme/README.de.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Русский](docs/readme/README.ru.md) · [简体中文](docs/readme/README.zh-CN.md) · [日本語](docs/readme/README.ja.md)
 
-A code editor that runs in your terminal and works with the mouse as well as the keyboard. It brings tabs, Git, previews, language servers and an embedded terminal together in a single file with no dependencies.
+A code editor that runs in your terminal and works with the mouse as well as the keyboard. It brings tabs, Git, previews, a debugger, language servers and an embedded terminal together in a single file with no dependencies.
 
 *Yontmak* is Turkish for carving stone or wood into shape.
 
@@ -17,7 +17,7 @@ A code editor that runs in your terminal and works with the mouse as well as the
 | **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Extract, then run `install -Dm755 yont ~/.local/bin/yont` |
 | **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Extract to a folder, run `.\yont.exe` in Windows Terminal |
 | **macOS** (experimental) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Extract, run `xattr -d com.apple.quarantine yont`, move `yont` to a folder in your PATH |
-| **Android / Termux** (experimental) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | In Termux, extract and run `install -m755 yont $PREFIX/bin/yont` |
+| **Android / Termux** | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | In Termux, extract and run `install -m755 yont $PREFIX/bin/yont` |
 
 **Arch Linux:** The package recipe is in this repository, so pacman installs and removes it.
 
@@ -33,7 +33,7 @@ To update, run `git pull` and `makepkg -si` in that folder. To remove it, run `s
 
 **From source:** with Rust 1.92 or newer, run `cargo install --git https://github.com/YousefHUT/yont`.
 
-**Windows and macOS:** the packages are not signed, so the system may warn you. Compare the checksum of your download with [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). On these two systems and on Android, releases are checked only by automated builds and tests.
+**Windows and macOS:** the packages are not signed, so the system may warn you. Compare the checksum of your download with [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). On these two systems, releases are checked only by automated builds and tests; Android has also been tried by hand in Termux.
 
 ## Usage
 
@@ -98,7 +98,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images.
 - **Markdown:** formatting while you type, clickable task boxes, `[[links]]`, table alignment.
 - **Language servers:** completion and errors for Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, assembly, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig, Java and GDScript. Click the language name in the status bar to install, restart or remove a server. Yont installs the servers for Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig and Java itself and shows how to install the others. A copy inside the project or on your system is used first. A server closes when none of its files has been open for three minutes. GDScript completion comes from your open Godot editor, or from one Yont runs without a window.
-- **Java and Minecraft mods:** Fabric, NeoForge and Forge projects get their own run options, one per loader. While debugging, a saved method applies without closing the game, and you can step into and set breakpoints in Minecraft's own code. `F12` follows class names in `fabric.mod.json`, mixin lists and access files. Yont picks a JDK that the project's Gradle can run on and warns about mixins missing from the list.
+- **Java and Minecraft mods:** Fabric, NeoForge and Forge projects get their own run options, one per loader. A saved method applies without closing the game. While debugging you can step into and set breakpoints in Minecraft's own code. `F12` follows class names in `fabric.mod.json`, mixin lists and access files. Yont picks a JDK that the project's Gradle can run on and warns about mixins missing from the list.
 - **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
 - **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
 - **Look:** 16 themes, your own themes as small TOML files (**File → Themes and languages**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
@@ -114,7 +114,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 
 - The HTML preview is simple: basic colors and layout, no JavaScript or advanced CSS. Use **Open in browser** for the full page.
 - Dashed lines in the graph are guesses based on matching names.
-- There is no debugger and no plugin system.
+- While a Java program runs, only changes inside existing methods apply. A new method or field, or a changed mixin, needs a restart.
 - If Backspace deletes whole words, your terminal sends an old key code. Set `legacy_backspace = true` in the settings.
 - Turkish and English are maintained by the author. The other translations have not been reviewed by native speakers; corrections to [`src/translations.tsv`](src/translations.tsv) are welcome.
 

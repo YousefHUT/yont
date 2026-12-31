@@ -34,6 +34,7 @@ impl App {
                 if let Some(p) = path {
                     self.mark_own(&p);
                     self.breakpoints_saved(&p);
+                    self.hot_saved(&p);
                     for c in self.lsp.values_mut() {
                         c.saved(&p, &text);
                     }

@@ -569,7 +569,7 @@ impl Client {
     pub fn debug_port(&mut self) {
         // Kaynağı olmayan kütüphanelerde de satırlar eşlenir, içlerine breakpoint konabilir.
         let set = json!({
-            "debugSupportOnDecompiledSource": "on", "hotCodeReplace": "auto", "logLevel": "WARNING",
+            "debugSupportOnDecompiledSource": "on", "hotCodeReplace": "never", "logLevel": "WARNING",
         });
         let params = json!({
             "command": "vscode.java.updateDebugSettings", "arguments": [set.to_string()],

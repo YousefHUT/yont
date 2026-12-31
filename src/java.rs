@@ -157,6 +157,12 @@ pub fn language(file: &Path) -> Option<String> {
     own.or_else(|| default_jdk().map(|j| j.version)).map(|v| v.to_string())
 }
 
+/// Projenin araçlarını çalıştırmaya uygun bir kit: Gradle'ınki, yoksa en yenisi.
+pub fn tools(dir: &Path) -> Option<PathBuf> {
+    let own = for_gradle(dir).ok().flatten().or_else(default_jdk);
+    own.or_else(|| jdks().first().cloned()).map(|j| j.home)
+}
+
 /// Gradle'ı çalıştıracak kit. Varsayılan uygunsa `Ok(None)`; hiçbiri uymuyorsa nedeni.
 pub fn for_gradle(dir: &Path) -> Result<Option<Jdk>, String> {
     // Projenin ya da kullanıcının yazdığı kit değiştirilmez.
@@ -281,7 +287,8 @@ pub fn server_settings(root: &Path) -> (Value, Value) {
     let mut java = json!({
         "autobuild": {"enabled": true},
         "configuration": {"runtimes": runtimes, "updateBuildConfiguration": "automatic"},
-        "debug": {"settings": {"hotCodeReplace": "auto"}},
+        // Değişikliği yont aktarır: sunucunun derleyicisi lambda'lara başka ad verir.
+        "debug": {"settings": {"hotCodeReplace": "never"}},
         "import": {"gradle": {"enabled": true, "wrapper": {"enabled": true}}},
     });
     if let Ok(Some(j)) = for_gradle(root) {

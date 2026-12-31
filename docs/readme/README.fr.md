@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Français** · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-Un éditeur de code pour le terminal, utilisable à la souris comme au clavier. Il réunit onglets, Git, aperçus, serveurs de langage et terminal intégré dans un seul fichier sans dépendance.
+Un éditeur de code pour le terminal, utilisable à la souris comme au clavier. Il réunit onglets, Git, aperçus, débogueur, serveurs de langage et terminal intégré dans un seul fichier sans dépendance.
 
 *Yontmak* signifie en turc tailler la pierre ou le bois.
 
@@ -17,7 +17,7 @@ Un éditeur de code pour le terminal, utilisable à la souris comme au clavier. 
 | **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Extraire puis lancer `install -Dm755 yont ~/.local/bin/yont` |
 | **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | Extraire dans un dossier et lancer `.\yont.exe` dans Windows Terminal |
 | **macOS** (expérimental) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Extraire, lancer `xattr -d com.apple.quarantine yont`, placer `yont` dans un dossier du PATH |
-| **Android / Termux** (expérimental) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Dans Termux, extraire puis lancer `install -m755 yont $PREFIX/bin/yont` |
+| **Android / Termux** | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Dans Termux, extraire puis lancer `install -m755 yont $PREFIX/bin/yont` |
 
 **Arch Linux:** La recette du paquet est dans ce dépôt ; pacman l'installe et le retire.
 
@@ -33,7 +33,7 @@ Pour mettre à jour, lancez `git pull` et `makepkg -si` dans ce dossier ; pour l
 
 **Depuis les sources :** avec Rust 1.92 ou plus récent, `cargo install --git https://github.com/YousefHUT/yont`.
 
-**Windows et macOS :** les paquets ne sont pas signés, le système peut vous avertir. Comparez la somme de contrôle avec [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). Sur ces systèmes et sur Android, les versions ne sont vérifiées que par des compilations et tests automatiques.
+**Windows et macOS :** les paquets ne sont pas signés, le système peut vous avertir. Comparez la somme de contrôle avec [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). Sur ces deux systèmes, les versions ne sont vérifiées que par des compilations et tests automatiques ; Android a aussi été essayé à la main dans Termux.
 
 ## Utilisation
 
@@ -98,7 +98,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Aperçus :** Markdown, HTML, CSV et JSON ; images PNG, JPEG, GIF, WebP et BMP.
 - **Markdown :** mise en forme pendant la frappe, cases à cocher cliquables, `[[liens]]`, alignement des tableaux.
 - **Serveurs de langage :** complétion et erreurs pour Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, assembleur, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig, Java et GDScript. Cliquez sur le nom du langage dans la barre d'état pour installer, redémarrer ou supprimer un serveur. Yont installe ceux de Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig et Java et indique comment installer les autres. La copie du projet ou du système est utilisée en premier. Un serveur se ferme après trois minutes sans fichier ouvert. La complétion GDScript vient de votre éditeur Godot ouvert, ou d'un éditeur que Yont lance sans fenêtre.
-- **Java et mods Minecraft :** les projets Fabric, NeoForge et Forge ont leurs propres options de lancement, une par chargeur. Pendant le débogage, une méthode enregistrée s'applique sans fermer le jeu, et vous pouvez avancer pas à pas et poser des points d'arrêt dans le code de Minecraft. `F12` suit les noms de classe dans `fabric.mod.json`, les listes de mixins et les fichiers d'accès. Yont choisit un JDK compatible avec le Gradle du projet et signale les mixins absents de la liste.
+- **Java et mods Minecraft :** les projets Fabric, NeoForge et Forge ont leurs propres options de lancement, une par chargeur. Une méthode enregistrée s'applique sans fermer le jeu. Pendant le débogage, vous pouvez avancer pas à pas et poser des points d'arrêt dans le code de Minecraft. `F12` suit les noms de classe dans `fabric.mod.json`, les listes de mixins et les fichiers d'accès. Yont choisit un JDK compatible avec le Gradle du projet et signale les mixins absents de la liste.
 - **Compatibilité IA :** les outils en ligne de commande comme `claude` et `opencode` fonctionnent dans le terminal intégré. Les lignes modifiées par un autre programme sont signalées et peuvent être annulées bloc par bloc. Votre texte non enregistré n'est jamais écrasé.
 - **Graphe de contexte :** montre pourquoi les fichiers sont liés. `Alt+B` copie un résumé du fichier courant et de ses voisins. La sortie de [graphify](https://github.com/Graphify-Labs/graphify) est lue si elle existe.
 - **Apparence :** 16 thèmes, vos propres thèmes sous forme de petits fichiers TOML (**Fichier → Thèmes et langages**) et 9 langues (**Affichage → Langue**). Une fenêtre verticale propose deux types de menu : le bouton **Menu** en bas ouvre les panneaux sous l'éditeur ; avec **Affichage → Menu plein écran**, le bouton en haut à gauche les ouvre en plein écran. Les deux se ferment quand vous ouvrez ou changez d'onglet.
@@ -114,7 +114,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 
 - L'aperçu HTML est simple : couleurs et mise en page de base, sans JavaScript ni CSS avancé. Pour la page complète, utilisez **Ouvrir dans le navigateur**.
 - Les lignes pointillées du graphe sont des suppositions fondées sur des noms identiques.
-- Il n'y a ni débogueur ni système d'extensions.
+- Dans un programme Java en cours, seules les modifications à l'intérieur de méthodes existantes s'appliquent. Une méthode ou un champ ajouté, ou un mixin modifié, demande un redémarrage.
 - Si Retour arrière efface des mots entiers, votre terminal envoie un ancien code. Mettez `legacy_backspace = true` dans les réglages.
 - Cette traduction n'a pas été relue par des locuteurs natifs ; les corrections de [`src/translations.tsv`](../../src/translations.tsv) sont bienvenues.
 

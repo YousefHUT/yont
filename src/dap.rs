@@ -54,8 +54,6 @@ pub enum Ask {
     Init,
     /// Programı başlatma.
     Launch,
-    /// Değişen sınıfları çalışan Java programına aktarma.
-    Redefine,
     /// Hazırlık bitti; bekleyen program şimdi başlatılabilir.
     Configured,
     /// Dosyanın breakpoint'leri.

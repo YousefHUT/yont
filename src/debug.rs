@@ -654,13 +654,13 @@ pub fn ruby(p: &Plan) -> Result<(Start, Launch), String> {
 }
 
 /// Gradle görevi bir Java programı başlatıyor: `run`, `runClient`, `:fabric:runServer`, `test`.
-fn java_task(task: &str) -> bool {
+pub fn java_task(task: &str) -> bool {
     let name = task.rsplit(':').next().unwrap_or(task);
     name.starts_with("run") || matches!(name, "bootRun" | "test")
 }
 
 /// Hata ayıklayıcıyı bekleyerek açılan Java programı. Kapısını kendisi yazar.
-pub fn java(p: &Plan) -> Result<Start, String> {
+pub fn java(p: &Plan, swap: Option<&crate::hotswap::Swap>) -> Result<Start, String> {
     let Kind::Java { exe, args, gradle } = &p.kind else { return Err(String::new()) };
     let mut list = args.clone();
     let mut env = Vec::new();
@@ -669,9 +669,19 @@ pub fn java(p: &Plan) -> Result<Start, String> {
         if let Some(j) = crate::java::for_gradle(&p.dir)? {
             env.push(("JAVA_HOME".to_string(), j.home.into()));
         }
+        if let Some((more, var)) = swap.map(crate::hotswap::Swap::gradle) {
+            list.extend(more);
+            env.push(var);
+        }
     } else {
-        let agent = "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0";
-        list.insert(0, agent.into());
+        // Kapı bellidir: sınıf değişince yont aynı kapıdan yeniden bağlanır.
+        let port = free_port().ok_or("127.0.0.1")?;
+        let agent = "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:";
+        list.insert(0, format!("{agent}{port}"));
+        let file = args.first().map(|a| p.dir.join(a)).filter(|f| f.is_file());
+        if let Some(a) = swap.zip(file).and_then(|(s, f)| s.single(&f)) {
+            list.insert(0, a);
+        }
     }
     Ok((exe.to_string_lossy().into_owned(), list, env))
 }

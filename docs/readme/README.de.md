@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [Türkçe](README.tr.md) · **Deutsch** · [Español](README.es.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-Ein Code-Editor für das Terminal, der sich mit Maus und Tastatur bedienen lässt. Er vereint Tabs, Git, Vorschauen, Sprachserver und ein eingebautes Terminal in einer einzigen Datei ohne Abhängigkeiten.
+Ein Code-Editor für das Terminal, der sich mit Maus und Tastatur bedienen lässt. Er vereint Tabs, Git, Vorschauen, Debugger, Sprachserver und ein eingebautes Terminal in einer einzigen Datei ohne Abhängigkeiten.
 
 *Yontmak* ist Türkisch und bedeutet, Stein oder Holz in Form zu hauen.
 
@@ -17,7 +17,7 @@ Ein Code-Editor für das Terminal, der sich mit Maus und Tastatur bedienen läss
 | **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | Entpacken, dann `install -Dm755 yont ~/.local/bin/yont` ausführen |
 | **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | In einen Ordner entpacken, `.\yont.exe` im Windows Terminal starten |
 | **macOS** (experimentell) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | Entpacken, `xattr -d com.apple.quarantine yont` ausführen, `yont` in einen Ordner im PATH verschieben |
-| **Android / Termux** (experimentell) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | In Termux entpacken und `install -m755 yont $PREFIX/bin/yont` ausführen |
+| **Android / Termux** | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | In Termux entpacken und `install -m755 yont $PREFIX/bin/yont` ausführen |
 
 **Arch Linux:** Das Paketrezept liegt in diesem Repository; installiert und entfernt wird mit pacman.
 
@@ -33,7 +33,7 @@ Zum Aktualisieren im Ordner `git pull` und `makepkg -si` ausführen, zum Entfern
 
 **Aus dem Quellcode:** mit Rust 1.92 oder neuer `cargo install --git https://github.com/YousefHUT/yont`.
 
-**Windows und macOS:** Die Pakete sind nicht signiert, das System kann warnen. Vergleiche die Prüfsumme mit [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). Auf diesen Systemen und unter Android werden Versionen nur durch automatische Builds und Tests geprüft.
+**Windows und macOS:** Die Pakete sind nicht signiert, das System kann warnen. Vergleiche die Prüfsumme mit [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). Auf diesen beiden Systemen werden Versionen nur durch automatische Builds und Tests geprüft; Android wurde in Termux auch von Hand ausprobiert.
 
 ## Verwendung
 
@@ -98,7 +98,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Vorschau:** Markdown, HTML, CSV und JSON; Bilder in PNG, JPEG, GIF, WebP und BMP.
 - **Markdown:** Formatierung beim Tippen, anklickbare Aufgaben, `[[Links]]`, Tabellenausrichtung.
 - **Sprachserver:** Vervollständigung und Fehler für Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, Assembler, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig, Java und GDScript. Ein Klick auf den Sprachnamen in der Statusleiste installiert, startet neu oder entfernt einen Server. Die Server für Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig und Java installiert Yont selbst, für die anderen zeigt es den Weg. Eine Kopie im Projekt oder im System hat Vorrang. Ist drei Minuten keine passende Datei offen, wird der Server beendet. Die Vervollständigung für GDScript kommt aus deinem geöffneten Godot-Editor oder aus einem, den Yont ohne Fenster startet.
-- **Java und Minecraft-Mods:** Projekte für Fabric, NeoForge und Forge bekommen eigene Startoptionen, je Loader eine. Beim Debuggen wirkt eine gespeicherte Methode, ohne das Spiel zu schließen; auch im Code von Minecraft kannst du Schritte ausführen und Haltepunkte setzen. `F12` folgt Klassennamen in `fabric.mod.json`, Mixin-Listen und Access-Dateien. Yont wählt ein JDK, mit dem das Gradle des Projekts läuft, und warnt vor Mixins, die in der Liste fehlen.
+- **Java und Minecraft-Mods:** Projekte für Fabric, NeoForge und Forge bekommen eigene Startoptionen, je Loader eine. Eine gespeicherte Methode wirkt, ohne das Spiel zu schließen. Beim Debuggen kannst du auch im Code von Minecraft Schritte ausführen und Haltepunkte setzen. `F12` folgt Klassennamen in `fabric.mod.json`, Mixin-Listen und Access-Dateien. Yont wählt ein JDK, mit dem das Gradle des Projekts läuft, und warnt vor Mixins, die in der Liste fehlen.
 - **KI-Kompatibilität:** Kommandozeilenwerkzeuge wie `claude` und `opencode` laufen im eingebauten Terminal. Von anderen Programmen geänderte Zeilen werden markiert und lassen sich abschnittsweise zurücksetzen. Ungespeicherter Text wird nie überschrieben.
 - **Kontextgraph:** zeigt, warum Dateien zusammenhängen. `Alt+B` kopiert eine Zusammenfassung der aktuellen Datei und ihrer Nachbarn. Vorhandene Ausgaben von [graphify](https://github.com/Graphify-Labs/graphify) werden gelesen.
 - **Aussehen:** 16 Designs, eigene Designs als kleine TOML-Dateien (**Datei → Designs und Sprachen**) und 9 Oberflächensprachen (**Ansicht → Sprache**). Hohe Fenster haben zwei Menüarten: Die Schaltfläche **Menü** unten öffnet die Panels unter dem Editor; mit **Ansicht → Vollbildmenü** öffnet sie der Knopf oben links im Vollbild. Beide schließen sich, wenn du einen Tab öffnest oder wechselst.
@@ -114,7 +114,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 
 - Die HTML-Vorschau ist einfach: Grundfarben und Layout, kein JavaScript oder komplexes CSS. Für die ganze Seite gibt es **Im Browser öffnen**.
 - Gestrichelte Linien im Graphen sind Vermutungen anhand gleicher Namen.
-- Es gibt weder Debugger noch Plugin-System.
+- In ein laufendes Java-Programm gelangen nur Änderungen innerhalb vorhandener Methoden. Neue Methoden oder Felder und geänderte Mixins brauchen einen Neustart.
 - Löscht die Rücktaste ganze Wörter, sendet dein Terminal einen alten Tastencode. Setze `legacy_backspace = true` in den Einstellungen.
 - Diese Übersetzung wurde nicht von Muttersprachlern geprüft; Korrekturen an [`src/translations.tsv`](../../src/translations.tsv) sind willkommen.
 

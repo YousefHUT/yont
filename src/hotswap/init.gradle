@@ -1,0 +1,37 @@
+// yont'un geçici betiği: oyunun içine sınıf değiştiren yardımcıyı ekler, derleme ayarlarını yazar.
+// Projenin dosyalarına dokunmaz.
+def dir = new File(System.getenv("YONT_HOTSWAP"))
+
+allprojects { p ->
+    p.tasks.withType(JavaExec).configureEach { t ->
+        t.jvmArgumentProviders.add({
+            ["-javaagent:" + new File(dir, "agent.jar") + "=" + dir]
+        } as org.gradle.process.CommandLineArgumentProvider)
+        t.doFirst {
+            def out = new StringBuilder()
+            gradle.taskGraph.allTasks.findAll { it instanceof JavaCompile }.each { c ->
+                def sets = c.project.extensions.findByName("sourceSets")
+                def set = sets?.find { it.compileJavaTaskName == c.name }
+                if (set == null) return
+                def put = { k, v -> if (v != null) out << k << "\t" << v << "\n" }
+                put("task", c.path)
+                put("dest", c.destinationDirectory.get().asFile)
+                set.java.srcDirs.each { put("src", it) }
+                c.classpath.files.each { put("cp", it) }
+                put("home", c.javaCompiler.orNull?.metadata?.installationPath)
+                def release = c.options.release.orNull
+                if (release != null) {
+                    put("arg", "--release"); put("arg", release)
+                } else {
+                    put("arg", "-source"); put("arg", c.sourceCompatibility)
+                    put("arg", "-target"); put("arg", c.targetCompatibility)
+                }
+                put("arg", "-encoding"); put("arg", c.options.encoding ?: "UTF-8")
+                c.options.compilerArgs.each { put("arg", it) }
+            }
+            def tmp = new File(dir, "compile.tmp")
+            tmp.setText(out.toString(), "UTF-8")
+            tmp.renameTo(new File(dir, "compile"))
+        }
+    }
+}

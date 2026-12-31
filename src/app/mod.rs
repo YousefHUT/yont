@@ -765,8 +765,10 @@ pub struct App {
     godot_at: Option<Instant>,
     /// Kullanıcının içe aktarılmasına izin verdiği Godot projesi.
     godot_import: Option<PathBuf>,
-    /// Sıradaki Gradle komutunun kullanacağı JDK.
-    java_home: Option<PathBuf>,
+    /// Sıradaki komutun ek ortam değişkenleri.
+    run_env: Vec<(String, std::ffi::OsString)>,
+    /// Çalışan Java programına değişiklik aktarma.
+    hot: Option<Arc<crate::hotswap::Swap>>,
     /// Kurulmakta olan sunucular.
     installing: Vec<String>,
     /// Sunucunun bildirdiği süren iş.
@@ -965,7 +967,8 @@ impl App {
             godot_other: false,
             godot_at: None,
             godot_import: None,
-            java_home: None,
+            run_env: Vec::new(),
+            hot: None,
             installing: Vec::new(),
             lsp_busy: None,
             lsp_error: None,

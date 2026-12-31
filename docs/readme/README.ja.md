@@ -4,7 +4,7 @@
 
 [English](../../README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · **日本語**
 
-ターミナルで動くコードエディターです。キーボードだけでなくマウスでも操作できます。タブ、Git、プレビュー、言語サーバー、内蔵ターミナルを、依存関係のない 1 つのファイルにまとめました。
+ターミナルで動くコードエディターです。キーボードだけでなくマウスでも操作できます。タブ、Git、プレビュー、デバッガー、言語サーバー、内蔵ターミナルを、依存関係のない 1 つのファイルにまとめました。
 
 *Yontmak* はトルコ語で「石や木を削って形づくる」という意味です。
 
@@ -17,7 +17,7 @@
 | **Linux** | [x86_64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-x86_64.tar.gz) · [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-linux-aarch64.tar.gz) | 展開して `install -Dm755 yont ~/.local/bin/yont` を実行 |
 | **Windows 10/11** | [Zip](https://github.com/YousefHUT/yont/releases/latest/download/yont-windows-x86_64.zip) | フォルダーに展開し、Windows Terminal で `.\yont.exe` を実行 |
 | **macOS** (試験的) | [Apple Silicon](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-arm64.tar.gz) · [Intel](https://github.com/YousefHUT/yont/releases/latest/download/yont-macos-x86_64.tar.gz) | 展開して `xattr -d com.apple.quarantine yont` を実行し、`yont` を PATH のフォルダーへ移動 |
-| **Android / Termux** (試験的) | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Termux で展開し、`install -m755 yont $PREFIX/bin/yont` を実行 |
+| **Android / Termux** | [aarch64](https://github.com/YousefHUT/yont/releases/latest/download/yont-android-aarch64.tar.gz) | Termux で展開し、`install -m755 yont $PREFIX/bin/yont` を実行 |
 
 **Arch Linux:** パッケージのレシピはこのリポジトリにあり、pacman でインストールと削除ができます。
 
@@ -33,7 +33,7 @@ makepkg -si
 
 **ソースから:** Rust 1.92 以降で `cargo install --git https://github.com/YousefHUT/yont` を実行します。
 
-**Windows と macOS:** パッケージは署名されていないため、警告が出ることがあります。ダウンロードしたファイルを [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) と照合してください。この 2 つと Android では、リリースは自動ビルドとテストでのみ確認しています。
+**Windows と macOS:** パッケージは署名されていないため、警告が出ることがあります。ダウンロードしたファイルを [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt) と照合してください。この 2 つのシステムでは、リリースは自動ビルドとテストでのみ確認しています。Android は Termux で実際に動作を確認しました。
 
 ## 使い方
 
@@ -98,7 +98,7 @@ yont -s work            # 「work」というセッションを開く
 - **プレビュー:** Markdown、HTML、CSV、JSON と、PNG、JPEG、GIF、WebP、BMP 画像。
 - **Markdown:** 入力中の書式表示、クリックできるタスク、`[[リンク]]`、表の整列。
 - **言語サーバー:** Rust、C、C++、Python、TypeScript、JavaScript、Go、Lua、C#、アセンブリ、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig、Java、GDScript の補完とエラー表示。ステータスバーの言語名をクリックすると、サーバーのインストール、再起動、削除ができます。Python、TypeScript、JavaScript、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig、Java のサーバーは Yont がインストールし、ほかは方法を表示します。プロジェクトやシステムにあるコピーを優先します。3 分間ファイルが開かれていないサーバーは終了します。GDScript の補完には、開いている Godot エディターか、Yont がウィンドウなしで起動したエディターを使います。
-- **Java と Minecraft mod:** Fabric、NeoForge、Forge のプロジェクトでは、ローダーごとに実行項目が用意されます。デバッグ中に保存したメソッドはゲームを閉じずに反映され、Minecraft 自体のコードにもステップインやブレークポイントを使えます。`F12` で `fabric.mod.json`、mixin の一覧、アクセス設定ファイルのクラス名を開きます。Yont はプロジェクトの Gradle が動く JDK を選び、一覧から漏れた mixin を知らせます。
+- **Java と Minecraft mod:** Fabric、NeoForge、Forge のプロジェクトでは、ローダーごとに実行項目が用意されます。保存したメソッドはゲームを閉じずに反映されます。デバッグ中は Minecraft 自体のコードにもステップインやブレークポイントを使えます。`F12` で `fabric.mod.json`、mixin の一覧、アクセス設定ファイルのクラス名を開きます。Yont はプロジェクトの Gradle が動く JDK を選び、一覧から漏れた mixin を知らせます。
 - **AI との互換性:** `claude` や `opencode` などのコマンドラインツールを内蔵ターミナルで使えます。他のプログラムが変更した行には印が付き、部分ごとに元へ戻せます。未保存の文章は上書きされません。
 - **コンテキストグラフ:** ファイル同士が関係する理由を表示します。`Alt+B` で現在のファイルと隣接ファイルの要約をコピーします。[graphify](https://github.com/Graphify-Labs/graphify) の出力があれば読み込みます。
 - **外観:** 16 種のテーマ、小さな TOML ファイルで作る自分のテーマ(**ファイル → テーマと言語**)、9 つの表示言語(**表示 → 言語**)。縦長のウィンドウには 2 種類のメニューがあります。下の **メニュー** ボタンはパネルをエディターの下に開きます。**表示 → 全画面メニュー** を選ぶと、左上のボタンで全画面に開きます。どちらもタブを開くか切り替えると閉じます。
@@ -114,7 +114,7 @@ yont -s work            # 「work」というセッションを開く
 
 - HTML プレビューは簡易的です。基本的な色と配置のみで、JavaScript や高度な CSS には対応しません。完全な表示には**ブラウザーで開く**を使ってください。
 - グラフの破線は、名前の一致に基づく推測です。
-- デバッガーとプラグイン機能はありません。
+- 実行中の Java プログラムに反映できるのは、既存のメソッド内の変更だけです。メソッドやフィールドの追加、mixin の変更には再起動が必要です。
 - Backspace で単語ごと消える場合、ターミナルが古いキーコードを送っています。設定に `legacy_backspace = true` を追加してください。
 - この翻訳は母語話者の確認を受けていません。[`src/translations.tsv`](../../src/translations.tsv) の修正を歓迎します。
 
