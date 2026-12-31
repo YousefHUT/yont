@@ -316,6 +316,7 @@ pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
             let git = root.join(".git");
             let mut rescan = true;
             let mut changed: BTreeSet<PathBuf> = BTreeSet::new();
+            let mut lost: Vec<PathBuf> = Vec::new();
             loop {
                 if std::mem::take(&mut rescan) && !bare {
                     let (files, dirs) = scan(&root);
@@ -352,6 +353,10 @@ pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
                                     | EventKind::Remove(_)
                                     | EventKind::Modify(notify::event::ModifyKind::Name(_))
                             );
+                            // macOS, izleme başlayınca klasörün eski "oluşturuldu" olayını da gönderir;
+                            // orada izleme yola bağlıdır ve yeniden kurulmaz.
+                            let drops =
+                                structural && (per_dir || !matches!(e.kind, EventKind::Create(_)));
                             for p in e.paths {
                                 let in_git = p.starts_with(&git);
                                 if in_git && p.extension().is_some_and(|e| e == "lock") {
@@ -361,11 +366,12 @@ pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
                                     rescan = true;
                                 }
                                 // Silinip yeniden oluşan klasörün izlemesi düşer; tekrar kurulmalı.
-                                if structural
+                                if drops
                                     && watched.remove(&p)
                                     && let Some(w) = &mut watcher
                                 {
                                     let _ = w.unwatch(&p);
+                                    lost.push(p.clone());
                                 }
                                 changed.insert(p);
                             }
@@ -377,6 +383,11 @@ pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
                         Ok(_) | Err(RecvTimeoutError::Timeout) => break,
                         Err(RecvTimeoutError::Disconnected) => return,
                     }
+                }
+                // Silinip hemen yeniden oluşan klasör izlenmeyi sürdürür.
+                for p in lost.drain(..).filter(|p| p.is_dir()) {
+                    let rec = !per_dir && p == root && !crate::app::shallow(&root);
+                    watch(&p, &mut watched, &mut watcher, rec);
                 }
                 if !changed.is_empty()
                     && out
@@ -410,6 +421,31 @@ mod tests {
             std::fs::write(p, s).unwrap();
         }
         t
+    }
+
+    #[test]
+    fn tek_basina_izlenen_klasor() {
+        // Klasör için gelen "silindi/oluştu" olayı izlemeyi düşürür; klasör duruyorsa yeniden kurulmalı.
+        let t = tempfile::tempdir().unwrap();
+        let dir = crate::app::strip_unc(t.path().canonicalize().unwrap()).join("k");
+        std::fs::create_dir(&dir).unwrap();
+        let (tx, rx) = crate::test_channel();
+        let cmd = spawn(None, tx);
+        cmd.send(ProjectCmd::Watch(dir.clone())).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        std::fs::remove_dir(&dir).unwrap();
+        std::fs::create_dir(&dir).unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        std::fs::write(dir.join("a"), "1").unwrap();
+        let end = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < end {
+            if let Ok(Msg::FsChanged(p)) = rx.recv_timeout(Duration::from_millis(100))
+                && p.contains(&dir.join("a"))
+            {
+                return;
+            }
+        }
+        panic!("değişiklik görülmedi");
     }
 
     #[test]
