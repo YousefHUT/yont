@@ -7,14 +7,25 @@ use serde::{Deserialize, Serialize};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+/// Dosyanın karakter kodlaması.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Encoding {
-    Utf8 { bom: bool },
-    Utf16 { be: bool },
+    /// UTF-8.
+    Utf8 {
+        /// Dosya başında bayt sırası işareti (BOM) var.
+        bom: bool,
+    },
+    /// UTF-16.
+    Utf16 {
+        /// Büyük uç (big endian) sıralı.
+        be: bool,
+    },
+    /// Eski kodlamalar, ör. Windows-1254.
     Other(&'static encoding_rs::Encoding),
 }
 
 impl Encoding {
+    /// Durum satırında görünen ad.
     pub fn name(self) -> &'static str {
         match self {
             Self::Utf8 { bom: false } => "UTF-8",
@@ -26,40 +37,56 @@ impl Encoding {
     }
 }
 
+/// Satır sonu biçimi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Eol {
+    /// `\n`
     Lf,
+    /// `\r\n`
     Crlf,
     /// Karışık satır sonları metinde olduğu gibi tutulur; dokunulmayan satır değişmez.
     Mixed,
 }
 
+/// Açık belgenin diskteki dosyaya göre durumu.
 #[derive(Debug, PartialEq, Eq)]
 pub enum DiskState {
+    /// Diskteki içerik aynı.
     Same,
+    /// Dosya dışarıdan değişti.
     Changed,
+    /// Dosya silindi.
     Deleted,
 }
 
+/// Kaydetmenin başarısız olma nedeni.
 #[derive(Debug)]
 pub enum SaveError {
     /// Dosya son okumadan beri başka bir program tarafından değiştirilmiş.
     Conflict,
     /// Metinde bu kodlamada yazılamayan karakter var.
     Unmappable(&'static str),
+    /// Belgenin henüz bir yolu yok.
     NoPath,
+    /// Belge salt okunur açıldı.
     ReadOnly,
+    /// Sistem hatası.
     Io(std::io::Error),
 }
 
+/// Açmanın başarısız olma nedeni.
 #[derive(Debug)]
 pub enum OpenError {
+    /// Dosya metin değil.
     Binary,
+    /// Dosya 512 MB'tan büyük.
     TooLarge,
+    /// Sistem hatası.
     Io(std::io::Error),
 }
 
 impl std::fmt::Display for OpenError {
+    /// Kullanıcıya gösterilen açıklama.
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             Self::Binary => f.write_str(s!(
@@ -75,6 +102,7 @@ impl std::fmt::Display for OpenError {
     }
 }
 
+/// Sistem hatasının kullanıcıya gösterilen kısa açıklaması.
 pub fn io_text(e: &std::io::Error) -> String {
     use std::io::ErrorKind::*;
     match e.kind() {
@@ -90,14 +118,21 @@ pub fn io_text(e: &std::io::Error) -> String {
     }
 }
 
+/// Açık metin dosyası: içerik, kodlama ve diskle ilişkisi.
 pub struct Document {
+    /// Belgenin pencere içindeki kimliği.
     pub id: u64,
+    /// Diskteki yeri; adsız belgede yoktur.
     pub path: Option<PathBuf>,
+    /// Metin ve imleçler.
     pub buffer: Buffer,
+    /// Okunduğu ve yazılacağı kodlama.
     pub encoding: Encoding,
+    /// Kaydederken kullanılacak satır sonu.
     pub eol: Eol,
     /// Kodlaması bayt bayt geri yazılamayan dosya bozulmasın diye salt okunur açılır.
     pub read_only: bool,
+    /// Diskteki içeriğin son bilinen özeti.
     disk_hash: Option<u64>,
     /// Kullanıcı kararı bekleyen dış değişiklik.
     pub conflict: bool,
@@ -105,17 +140,25 @@ pub struct Document {
     pub marks: Vec<Range<usize>>,
     /// Yenilemenin kendi satır kaymaları işlendikten sonra geçerli olacak işaretler.
     pub new_marks: Option<Vec<Range<usize>>>,
+    /// Kurtarma kopyası yazılmış son sürüm.
     recovery_version: u64,
+    /// Uzun satırlar kaydırılarak gösterilir.
     pub wrap: bool,
 }
 
+/// Çözülmüş dosya içeriği.
 struct Decoded {
+    /// Satır sonları `\n` yapılmış metin.
     text: String,
+    /// Algılanan kodlama.
     encoding: Encoding,
+    /// Dosyada baskın olan satır sonu.
     eol: Eol,
+    /// Metin geri yazılınca aynı baytlar çıkar; çıkmıyorsa belge salt okunur açılır.
     exact: bool,
 }
 
+/// Baytların kodlamasını bulup metne çevirir.
 fn decode(bytes: &[u8]) -> Result<Decoded, OpenError> {
     let (text, encoding) = if let Some(r) = bytes.strip_prefix(b"\xef\xbb\xbf") {
         (String::from_utf8_lossy(r).into_owned(), Encoding::Utf8 { bom: true })
@@ -161,6 +204,7 @@ fn decode(bytes: &[u8]) -> Result<Decoded, OpenError> {
     Ok(Decoded { text, encoding, eol, exact })
 }
 
+/// Metni istenen kodlama ve satır sonuyla bayta çevirir.
 fn encode(text: &str, enc: Encoding, eol: Eol) -> Result<Vec<u8>, SaveError> {
     let t = if eol == Eol::Crlf {
         std::borrow::Cow::Owned(text.replace('\n', "\r\n"))
@@ -184,16 +228,23 @@ fn encode(text: &str, enc: Encoding, eol: Eol) -> Result<Vec<u8>, SaveError> {
     }
 }
 
+/// Kaydedilmemiş metnin çökme sonrası için saklanan kopyası.
 #[derive(Serialize, Deserialize)]
 pub struct Recovery {
+    /// Belgenin yolu; adsız belgede yoktur.
     pub path: Option<PathBuf>,
+    /// Belgenin açık olduğu çalışma alanı.
     pub root: PathBuf,
+    /// Kaydedilmemiş metin.
     pub text: String,
+    /// Kopyayı yazan yont'un süreç numarası.
     pid: u32,
+    /// Kopyanın kendi dosyası.
     #[serde(skip)]
     pub file: PathBuf,
 }
 
+/// Kopyanın sahibi hâlâ çalışıyorsa metin kayıp değildir.
 fn pid_alive(pid: u32) -> bool {
     #[cfg(unix)]
     // SAFETY: 0 numaralı sinyal yalnızca sürecin varlığını sorgular.
@@ -208,6 +259,7 @@ fn pid_alive(pid: u32) -> bool {
 }
 
 impl Recovery {
+    /// Kurtarma kopyalarının klasörü.
     fn dir() -> PathBuf {
         config::state_dir().join("recovery")
     }
@@ -218,6 +270,7 @@ impl Recovery {
         Self::find(|r| r.root == root || r.path.as_ref().is_some_and(inside))
     }
 
+    /// Sahibi kapanmış kopyalardan `keep` koşuluna uyanlar.
     pub fn find(keep: impl Fn(&Recovery) -> bool) -> Vec<Recovery> {
         let Ok(rd) = std::fs::read_dir(Self::dir()) else { return Vec::new() };
         rd.flatten()
@@ -230,12 +283,14 @@ impl Recovery {
             .collect()
     }
 
+    /// Kopyayı siler.
     pub fn remove(&self) {
         let _ = std::fs::remove_file(&self.file);
     }
 }
 
 impl Document {
+    /// Adsız, boş belge.
     pub fn new_empty(id: u64) -> Self {
         Self {
             id,
@@ -280,10 +335,12 @@ impl Document {
         Ok(d)
     }
 
+    /// Küçük harfli uzantı.
     pub fn ext(&self) -> String {
         self.path.as_deref().map(ext_of).unwrap_or_default()
     }
 
+    /// Sekmede görünen ad.
     pub fn name(&self) -> String {
         self.path
             .as_ref()
@@ -291,10 +348,12 @@ impl Document {
             .map_or_else(|| s!("adsız", "untitled").into(), |n| n.to_string_lossy().into_owned())
     }
 
+    /// Kaydedilmemiş değişiklik var.
     pub fn is_dirty(&self) -> bool {
         self.buffer.is_dirty()
     }
 
+    /// Girinti ayarını değiştirir; `convert` var olan satırları da dönüştürür.
     pub fn set_indent(&mut self, i: Indent, convert: bool) {
         if convert {
             let old = self.buffer.text();
@@ -318,6 +377,7 @@ impl Document {
         self.buffer.indent = i;
     }
 
+    /// Diskteki dosyayı son bilinen hâliyle karşılaştırır.
     pub fn check_disk(&self) -> DiskState {
         let (Some(p), Some(h)) = (&self.path, self.disk_hash) else {
             // Hiç kaydedilmemiş belge: o adda dosya belirmişse değişmiş sayılır.
@@ -335,11 +395,13 @@ impl Document {
         }
     }
 
+    /// Dosyanın şu an diskte duran metni.
     pub fn disk_text(&self) -> Result<String, OpenError> {
         let p = self.path.as_ref().ok_or(OpenError::Io(std::io::ErrorKind::NotFound.into()))?;
         Ok(decode(&std::fs::read(p).map_err(OpenError::Io)?)?.text)
     }
 
+    /// Belgeyi kaydeder. `force` yoksa dışarıdan değişmiş dosyanın üstüne yazmaz.
     pub fn save(&mut self, force: bool) -> Result<(), SaveError> {
         let path = self.path.clone().ok_or(SaveError::NoPath)?;
         if self.read_only {
@@ -380,6 +442,7 @@ impl Document {
         self.buffer.mark_unsaved();
     }
 
+    /// Bu belgenin kurtarma kopyasının yolu.
     fn recovery_file(&self) -> PathBuf {
         let key = match &self.path {
             Some(p) => format!("{:016x}", hash(p.as_os_str().as_encoded_bytes())),
@@ -388,10 +451,12 @@ impl Document {
         Recovery::dir().join(key + ".json")
     }
 
+    /// Son kopyadan sonra değişiklik yapılmış.
     pub fn needs_recovery(&self) -> bool {
         self.is_dirty() && self.buffer.version() != self.recovery_version
     }
 
+    /// Kurtarma kopyasını yazar.
     pub fn write_recovery(&mut self, root: &Path) -> std::io::Result<()> {
         let r = Recovery {
             path: self.path.clone(),
@@ -405,6 +470,7 @@ impl Document {
         Ok(())
     }
 
+    /// Kurtarma kopyasını siler.
     pub fn remove_recovery(&self) {
         let _ = std::fs::remove_file(self.recovery_file());
     }
@@ -426,6 +492,7 @@ impl Document {
     }
 }
 
+/// Yolun küçük harfli uzantısı; uzantısızda dosya adının kendisi (ör. `makefile`).
 pub fn ext_of(p: &Path) -> String {
     p.extension()
         .or_else(|| p.file_name())
@@ -433,6 +500,7 @@ pub fn ext_of(p: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// İzinleri ve sembolik bağı koruyarak yazar.
 fn write_keeping_meta(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // Sembolik bağın kendisi değil hedefi yazılır.
     let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -479,10 +547,12 @@ mod tests {
     use super::*;
     use crate::config::Config;
 
+    /// Dosyayı varsayılan ayarlarla açar.
     fn open(p: &Path) -> Document {
         Document::open(1, p, &Config::default()).unwrap()
     }
 
+    /// Açıp kaydetmek hiçbir kodlamada baytları değiştirmez.
     #[test]
     fn byte_exact_round_trip() {
         let t = tempfile::tempdir().unwrap();
@@ -513,6 +583,7 @@ mod tests {
         }
     }
 
+    /// Karışık satır sonlu dosyada yalnızca değişen satır etkilenir.
     #[test]
     fn mixed_line_endings_stay_untouched() {
         let t = tempfile::tempdir().unwrap();
@@ -525,6 +596,7 @@ mod tests {
         assert_eq!(std::fs::read(&p).unwrap(), b"a\r\nbX\nc\r\n");
     }
 
+    /// Dışarıdan değişen ve silinen dosya fark edilir.
     #[test]
     fn conflict_and_deletion() {
         let t = tempfile::tempdir().unwrap();
@@ -544,6 +616,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "benim a");
     }
 
+    /// Metin olmayan dosya açılmaz, kodlanamayan karakter kaydedilmez.
     #[test]
     fn binary_and_unwritable() {
         let t = tempfile::tempdir().unwrap();
@@ -560,6 +633,7 @@ mod tests {
         assert!(std::fs::read_to_string(&p).unwrap().starts_with("🙂güneş"));
     }
 
+    /// Kaydetmek sembolik bağı ve izinleri bozmaz.
     #[cfg(unix)]
     #[test]
     fn keeps_links_and_permissions() {
@@ -578,6 +652,7 @@ mod tests {
         assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 2);
     }
 
+    /// Girinti değişince var olan satırlar da dönüşür.
     #[test]
     fn indent_conversion() {
         let t = tempfile::tempdir().unwrap();

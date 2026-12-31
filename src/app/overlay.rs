@@ -7,28 +7,36 @@ use crate::text::Buffer;
 use crate::{f, s};
 use std::path::{Path, PathBuf};
 
+/// Açık listenin satırı.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
+    /// Görünen metin.
     pub label: String,
+    /// Sağdaki soluk açıklama ya da kısayol.
     pub detail: String,
+    /// Seçilince yapılacak iş.
     pub act: Act,
 }
 
 impl Item {
+    /// Yeni satır.
     pub fn new(label: impl Into<String>, detail: impl Into<String>, act: Act) -> Self {
         Self { label: label.into(), detail: detail.into(), act }
     }
 }
 
+/// Listenin türü; süzme ve tuşlar buna göre değişir.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// Dosya bulma; `>` ile komut, `:` ile satır moduna geçer.
     Files,
+    /// Düz liste.
     List,
     /// Listede olmayan ad yazılırsa yeni dal oluşturur.
     Branches,
     /// Gezinirken uygulanır; vazgeçilirse bu temaya dönülür.
     Themes(&'static str),
+    /// Klasör seçici.
     Folders,
     /// Delete tuşu seçili oturumu siler.
     Sessions,
@@ -36,13 +44,21 @@ pub enum Kind {
     Run,
 }
 
+/// Aranabilir liste kutusu.
 pub struct Picker {
+    /// Listenin türü.
     pub kind: Kind,
+    /// Başlık.
     pub title: String,
+    /// Süzme alanı.
     pub query: Buffer,
+    /// Bütün satırlar.
     pub items: Vec<Item>,
+    /// Süzgeçten geçenler ve eşleşen harflerin yerleri.
     pub shown: Vec<(Item, Vec<u32>)>,
+    /// Seçili satır.
     pub sel: usize,
+    /// Üstteki satır.
     pub scroll: usize,
     /// Sağ tık menüsünün konumu.
     pub at: Option<(u16, u16)>,
@@ -50,43 +66,69 @@ pub struct Picker {
     pub menu: Option<usize>,
 }
 
+/// Giriş kutusunun neyi sorduğu.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask {
+    /// Açılacak dosyanın yolu.
     OpenPath,
+    /// Kaydedilecek yol: (belge, sonra kapat).
     SaveAs(u64, bool),
+    /// Satır numarası.
     Line,
+    /// Klasördeki yeni dosyanın adı.
     NewFile(PathBuf),
+    /// Klasördeki yeni klasörün adı.
     NewDir(PathBuf),
+    /// Dosyanın yeni adı.
     RenamePath(PathBuf),
+    /// Koddaki adın yenisi.
     RenameSymbol,
+    /// Oturumun adı.
     SessionName,
     /// Aracın yolu; seçenek sırasıyla.
     Program(usize),
+    /// Yeni dil paketinin adı.
     PackName,
+    /// Hex'te aranacak metin ya da baytlar.
     HexFind,
+    /// Hex'te gidilecek adres.
     HexGoto,
 }
 
+/// Tek satırlık giriş kutusu.
 pub struct Prompt {
+    /// Başlık.
     pub title: String,
+    /// Yazı alanı.
     pub input: Buffer,
+    /// Ne sorulduğu.
     pub ask: Ask,
+    /// Alttaki açıklama.
     pub hint: String,
 }
 
+/// Düğmeli soru kutusu.
 pub struct Confirm {
+    /// Soru.
     pub text: String,
+    /// Düğmeler ve yaptıkları iş.
     pub buttons: Vec<(String, Act)>,
+    /// Seçili düğme.
     pub sel: usize,
 }
 
+/// Ekranın üstünde açılan kutu.
 pub enum Overlay {
+    /// Liste.
     Pick(Picker),
+    /// Giriş.
     Prompt(Prompt),
+    /// Soru.
     Confirm(Confirm),
 }
 
 impl Picker {
+    /// Düz liste kurar.
     pub fn list(title: &str, items: Vec<Item>) -> Self {
         let mut p = Self {
             kind: Kind::List,
@@ -103,6 +145,7 @@ impl Picker {
         p
     }
 
+    /// Satırları yazılan metne göre süzer.
     pub fn filter(&mut self, files: &[String], commands: &[Item]) {
         let q = self.query.text();
         let pick = |items: &[Item], q: &str| {
@@ -192,6 +235,7 @@ impl Picker {
 }
 
 impl App {
+    /// Komut paletinin satırları; imleç ve seçim komutları gösterilmez.
     pub fn command_items(&self) -> Vec<Item> {
         Command::ALL
             .iter()
@@ -200,6 +244,7 @@ impl App {
             .collect()
     }
 
+    /// Dosya bulma kutusunu açar; `>` ile komut paleti olur.
     pub fn open_finder(&mut self, prefix: &str) {
         let mut items = Vec::new();
         for d in self.docs.iter().rev() {
@@ -227,6 +272,7 @@ impl App {
         self.overlay = Some(Overlay::Pick(p));
     }
 
+    /// Açık listeyi yeniden süzer.
     pub fn refilter(&mut self) {
         let cmds = self.command_items();
         let files = self.files.clone();
@@ -235,12 +281,14 @@ impl App {
         }
     }
 
+    /// Ekrandaki noktada açılan menü.
     pub fn menu(&mut self, at: (u16, u16), items: Vec<Item>) {
         let mut p = Picker::list("", items);
         p.at = Some(at);
         self.overlay = Some(Overlay::Pick(p));
     }
 
+    /// Giriş kutusu açar; ad değiştirirken uzantı seçilmez.
     pub fn prompt(&mut self, title: &str, value: &str, ask: Ask, hint: &str) {
         let mut input = Buffer::from_text(value);
         // Ad değiştirirken uzantı seçim dışında kalır.
@@ -254,6 +302,7 @@ impl App {
             Some(Overlay::Prompt(Prompt { title: title.into(), input, ask, hint: hint.into() }));
     }
 
+    /// Soru kutusu açar.
     pub fn confirm(&mut self, text: impl Into<String>, buttons: Vec<(&str, Act)>) {
         self.overlay = Some(Overlay::Confirm(Confirm {
             text: text.into(),
@@ -262,6 +311,7 @@ impl App {
         }));
     }
 
+    /// Çökmeden kalan metinleri geri yüklemeyi sorar.
     pub fn ask_recovery(&mut self) {
         let names: Vec<String> = self
             .recoveries

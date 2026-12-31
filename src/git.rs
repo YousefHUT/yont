@@ -6,28 +6,37 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// `git status` çıktısındaki bir dosya.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
+    /// Depo köküne göre yol.
     pub path: String,
     /// Dizindeki (hazırlanan) durum harfi; boşluk değişiklik yok demektir.
     pub index: char,
+    /// Çalışma klasöründeki değişikliğin harfi.
     pub work: char,
+    /// Yeniden adlandırıldıysa eski yolu.
     pub from: Option<String>,
 }
 
 impl Entry {
+    /// Commit'e hazırlanmış değişikliği var.
     pub fn staged(&self) -> bool {
         !matches!(self.index, ' ' | '?' | '!') && !self.conflict()
     }
+    /// Hazırlanmamış değişikliği var.
     pub fn unstaged(&self) -> bool {
         self.work != ' ' || self.conflict()
     }
+    /// Git'in henüz izlemediği dosya.
     pub fn untracked(&self) -> bool {
         self.index == '?'
     }
+    /// Birleştirme çakışması var.
     pub fn conflict(&self) -> bool {
         matches!((self.index, self.work), ('U', _) | (_, 'U') | ('A', 'A') | ('D', 'D'))
     }
+    /// Dosya listesinde görünen tek harf.
     pub fn letter(&self) -> char {
         if self.conflict() {
             '!'
@@ -41,19 +50,27 @@ impl Entry {
     }
 }
 
+/// Deponun anlık durumu.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Status {
+    /// Bulunulan dal.
     pub branch: String,
+    /// Dalın uzak karşılığı var.
     pub upstream: bool,
+    /// Gönderilmemiş commit sayısı.
     pub ahead: usize,
+    /// Alınmamış commit sayısı.
     pub behind: usize,
+    /// Değişen dosyalar.
     pub entries: Vec<Entry>,
+    /// Son commitler: (kısa kimlik, başlık, Unix saniyesi).
     pub log: Vec<(String, String, String)>,
     /// Git deposunun kökü; proje klasörü deponun alt klasörü olabilir.
     pub top: PathBuf,
 }
 
 impl Status {
+    /// Tam yoldan durum harfine tablo.
     pub fn letters(&self) -> HashMap<PathBuf, char> {
         self.entries.iter().map(|e| (self.top.join(&e.path), e.letter())).collect()
     }
@@ -75,6 +92,7 @@ pub fn ago(unix: &str) -> String {
     }
 }
 
+/// Ayarları sabitlenmiş, soru sormayan `git` komutu.
 fn cmd(dir: &Path) -> Command {
     let mut c = Command::new("git");
     c.arg("-C").arg(dir).args(["-c", "core.quotepath=off", "-c", "color.ui=false"]);
@@ -87,10 +105,12 @@ fn cmd(dir: &Path) -> Command {
     c
 }
 
+/// `git` komutunu çalıştırıp çıktısını döndürür.
 fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     finish(cmd(dir).args(args).output())
 }
 
+/// Biten sürecin çıktısı ya da okunur hata metni.
 fn finish(o: std::io::Result<std::process::Output>) -> Result<Vec<u8>, String> {
     match o {
         Ok(o) if o.status.success() => Ok(o.stdout),
@@ -106,10 +126,12 @@ fn finish(o: std::io::Result<std::process::Output>) -> Result<Vec<u8>, String> {
     }
 }
 
+/// Çıktı baytlarını metne çevirir.
 fn text(b: Vec<u8>) -> String {
     String::from_utf8_lossy(&b).into_owned()
 }
 
+/// Klasörün bağlı olduğu deponun kökü.
 pub fn top(dir: &Path) -> Result<PathBuf, String> {
     Ok(PathBuf::from(text(run(dir, &["rev-parse", "--show-toplevel"])?).trim_end()))
 }
@@ -161,6 +183,7 @@ pub fn head_text(top: &Path, path: &str) -> Option<String> {
     run(top, &["show", &format!("HEAD:{path}")]).ok().map(text)
 }
 
+/// Dosyanın commit'e hazırlanmış hâli.
 pub fn index_text(top: &Path, path: &str) -> Option<String> {
     run(top, &["show", &format!(":{path}")]).ok().map(text)
 }
@@ -168,27 +191,38 @@ pub fn index_text(top: &Path, path: &str) -> Option<String> {
 /// Commit'in dokunduğu dosya.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommitFile {
+    /// Değişikliğin türü: `A`, `M`, `D`, `R`…
     pub letter: char,
+    /// Depo köküne göre yol.
     pub path: String,
+    /// Yeniden adlandırıldıysa eski yolu.
     pub from: Option<String>,
     /// Eklenen ve silinen satır; ikili dosyada yok.
     pub count: Option<(usize, usize)>,
 }
 
+/// Commit sayfasında gösterilen bilgiler.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Commit {
+    /// Tam kimlik.
     pub id: String,
+    /// Kısa kimlik.
     pub short: String,
+    /// Yazarın adı.
     pub author: String,
+    /// Yerel saatle tarih.
     pub date: String,
     /// Unix saniyesi.
     pub time: String,
     /// İlk ebeveyn; ilk commit'te yok.
     pub parent: Option<String>,
+    /// Mesajın tamamı.
     pub message: String,
+    /// Değişen dosyalar.
     pub files: Vec<CommitFile>,
 }
 
+/// Commit'in bilgilerini ve değişen dosyalarını okur.
 pub fn commit_info(top: &Path, id: &str) -> Result<Commit, String> {
     let head = text(run(
         top,
@@ -257,23 +291,28 @@ pub fn commit_texts(top: &Path, c: &Commit, f: &CommitFile) -> (String, String) 
     (old, if f.letter == 'D' { String::new() } else { at(&c.id, &f.path) })
 }
 
+/// Yolları git'in desen saymayacağı biçime çevirir.
 fn literal(paths: &[&str]) -> Vec<String> {
     // Köşeli parantez veya yıldız içeren adlar desen sayılmasın.
     paths.iter().map(|p| format!(":(top,literal){p}")).collect()
 }
 
+/// Komutu verilen yollarla çalıştırır.
 fn with_paths(top: &Path, args: &[&str], paths: &[&str]) -> Result<(), String> {
     finish(cmd(top).args(args).arg("--").args(literal(paths)).output()).map(drop)
 }
 
+/// Depoda en az bir commit var.
 pub fn has_head(top: &Path) -> bool {
     run(top, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok()
 }
 
+/// Dosyaları commit'e hazırlar.
 pub fn stage(top: &Path, paths: &[&str]) -> Result<(), String> {
     with_paths(top, &["add", "-A"], paths)
 }
 
+/// Dosyaları hazırlananlardan çıkarır.
 pub fn unstage(top: &Path, paths: &[&str]) -> Result<(), String> {
     if has_head(top) {
         with_paths(top, &["reset", "-q", "HEAD"], paths)
@@ -287,6 +326,7 @@ pub fn discard(top: &Path, path: &str) -> Result<(), String> {
     with_paths(top, &["checkout", "-q"], &[path])
 }
 
+/// Hazırlananları commit'ler, kısa bir özet döndürür.
 pub fn commit(top: &Path, message: &str) -> Result<String, String> {
     let mut c = cmd(top)
         .args(["commit", "-q", "-F", "-"])
@@ -300,6 +340,7 @@ pub fn commit(top: &Path, message: &str) -> Result<String, String> {
     Ok(text(run(top, &["log", "-1", "--pretty=%h %s"])?).trim().into())
 }
 
+/// Yerel dallar, son kullanılan başta.
 pub fn branches(top: &Path) -> Result<Vec<String>, String> {
     Ok(text(run(top, &["branch", "--sort=-committerdate", "--format=%(refname:short)"])?)
         .lines()
@@ -307,6 +348,7 @@ pub fn branches(top: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// Dala geçer; `create` ise önce oluşturur.
 pub fn switch(top: &Path, name: &str, create: bool) -> Result<(), String> {
     let a: &[&str] = if create { &["switch", "-q", "-c", name] } else { &["switch", "-q", name] };
     run(top, a).map(drop)
@@ -323,6 +365,7 @@ pub fn remote(top: &Path, op: &str, st: &Status) -> Result<String, String> {
     run(top, &args).map(text)
 }
 
+/// Hata kullanıcı adı ya da parola istendiği için mi çıktı.
 pub fn needs_auth(err: &str) -> bool {
     [
         "Authentication failed",
@@ -366,13 +409,16 @@ pub fn cochanges(top: &Path) -> Vec<(String, String, u32)> {
 
 // ---- satır farkı ----
 
+/// İki metin arasındaki tek değişiklik parçası.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hunk {
     /// 0 tabanlı satır aralıkları.
     pub old: std::ops::Range<usize>,
+    /// Yeni metindeki satır aralığı.
     pub new: std::ops::Range<usize>,
 }
 
+/// İki metnin satır satır farkı.
 pub fn hunks(old: &str, new: &str) -> Vec<Hunk> {
     let a: Vec<&str> = old.split_inclusive('\n').collect();
     let b: Vec<&str> = new.split_inclusive('\n').collect();
@@ -450,6 +496,7 @@ pub fn set_index(top: &Path, path: &str, content: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Ayarları sabit, boş geçici depo.
     fn repo() -> (tempfile::TempDir, PathBuf) {
         let t = tempfile::tempdir().unwrap();
         let p = crate::app::strip_unc(t.path().canonicalize().unwrap());
@@ -466,6 +513,7 @@ mod tests {
         (t, p)
     }
 
+    /// Durum, hazırlama, commit ve dal işlemleri.
     #[test]
     fn status_stage_commit_branch() {
         let (_t, p) = repo();
@@ -516,6 +564,7 @@ mod tests {
         assert_eq!(status(&p, 30).unwrap().log.len(), 1);
     }
 
+    /// Yeniden adlandırma tanınır; depo dışında hata döner.
     #[test]
     fn rename_and_outside_repo() {
         let (_t, p) = repo();
@@ -533,6 +582,7 @@ mod tests {
         assert!(status(t.path(), 30).is_err());
     }
 
+    /// Commit bilgileri: ekleme, silme, ad değiştirme ve ikili dosya.
     #[test]
     fn commit_details() {
         let (_t, p) = repo();

@@ -24,6 +24,7 @@ const SERVERS: &[(&[&str], &str, &[&str])] = &[
     (&["lua"], "lua", &["lua-language-server"]),
 ];
 
+/// Uzantının dili ve sunucu komutu; kullanıcının ayarı önce gelir.
 pub fn server_for(
     ext: &str,
     user: &std::collections::BTreeMap<String, Vec<String>>,
@@ -38,6 +39,7 @@ pub fn server_for(
     installed(&cmd[0]).then_some((lang, cmd))
 }
 
+/// Program kurulu.
 fn installed(bin: &str) -> bool {
     if bin.contains(['/', '\\']) {
         return Path::new(bin).is_file();
@@ -55,6 +57,7 @@ fn installed(bin: &str) -> bool {
 pub fn to_utf16(line: &str, col: usize) -> usize {
     line.chars().take(col).map(char::len_utf16).sum()
 }
+/// UTF-16 konumunu karakter sırasına çevirir.
 pub fn from_utf16(line: &str, units: usize) -> usize {
     let mut n = 0;
     line.chars()
@@ -66,6 +69,7 @@ pub fn from_utf16(line: &str, units: usize) -> usize {
         .count()
 }
 
+/// Yolu `file://` adresine çevirir.
 pub fn uri(p: &Path) -> String {
     let s = p.to_string_lossy().replace('\\', "/");
     let mut out = String::from(if s.starts_with('/') { "file://" } else { "file:///" });
@@ -80,6 +84,7 @@ pub fn uri(p: &Path) -> String {
     out
 }
 
+/// `file://` adresini yola çevirir.
 pub fn from_uri(u: &str) -> Option<PathBuf> {
     let s = u.strip_prefix("file://")?;
     let mut b = Vec::new();
@@ -100,12 +105,16 @@ pub fn from_uri(u: &str) -> Option<PathBuf> {
     Some(PathBuf::from(if cfg!(windows) { s.trim_start_matches('/').to_string() } else { s }))
 }
 
+/// Sunucunun kullandığı konum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pos {
+    /// Satır, sıfırdan başlar.
     pub line: usize,
+    /// UTF-16 birimiyle sütun.
     pub utf16: usize,
 }
 
+/// JSON'daki konumu okur.
 fn pos(v: &Value) -> Pos {
     Pos {
         line: v["line"].as_u64().unwrap_or(0) as usize,
@@ -113,80 +122,131 @@ fn pos(v: &Value) -> Pos {
     }
 }
 
+/// Sunucunun bildirdiği sorun.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Diagnostic {
+    /// Başladığı yer.
     pub start: Pos,
+    /// Bittiği yer.
     pub end: Pos,
     /// 1 hata, 2 uyarı, 3 bilgi, 4 ipucu.
     pub severity: u8,
+    /// Açıklama.
     pub message: String,
 }
 
+/// Metinde yapılacak değişiklik.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextEdit {
+    /// Başladığı yer.
     pub start: Pos,
+    /// Bittiği yer.
     pub end: Pos,
+    /// Yerine yazılacak metin.
     pub text: String,
 }
 
+/// Tamamlama önerisi.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
+    /// Listede görünen ad.
     pub label: String,
+    /// Türü ya da imzası.
     pub detail: String,
+    /// Yazılacak metin.
     pub insert: String,
+    /// Süzerken karşılaştırılan metin.
     pub filter: String,
+    /// Sunucunun verdiği kesin değişiklik.
     pub edit: Option<TextEdit>,
+    /// Ek değişiklikler, ör. otomatik içe aktarma.
     pub extra: Vec<TextEdit>,
+    /// Protokoldeki tür numarası.
     pub kind: u8,
 }
 
+/// Dosyada bir yer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Location {
+    /// Dosya.
     pub path: PathBuf,
+    /// Başladığı konum.
     pub start: Pos,
 }
 
+/// Sunucuya gönderilen isteğin türü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ask {
+    /// Tanışma ve yetenekler.
     Init,
+    /// Tamamlama önerileri.
     Completion,
+    /// İmlecin altındaki adın açıklaması.
     Hover,
+    /// Tanımın yeri.
     Definition,
+    /// Kullanıldığı yerler.
     References,
+    /// Yeniden adlandırma.
     Rename,
+    /// Biçimlendirme.
     Format,
+    /// Dosyadaki tanımlar.
     Symbols,
 }
 
+/// Sunucudan gelen, arayüzü ilgilendiren olay.
 #[derive(Debug)]
 pub enum Event {
+    /// Sunucu kullanıma hazır.
     Ready,
+    /// Dosyanın sorunları.
     Diagnostics(PathBuf, Vec<Diagnostic>),
+    /// Tamamlama önerileri.
     Completion(Vec<Item>),
+    /// Açıklama metni.
     Hover(String),
+    /// Tanım ya da kullanım yerleri.
     Locations(Ask, Vec<Location>),
+    /// Dosyalara uygulanacak değişiklikler.
     Edits(Ask, Vec<(PathBuf, Vec<TextEdit>)>),
+    /// İstek başarısız oldu.
     Failed(Ask, String),
+    /// Süren iş; `None` ise bitti.
     Busy(Option<String>),
+    /// Dosyadaki tanımlar.
     Symbols(PathBuf, Vec<crate::outline::Entry>),
 }
 
+/// Çalışan bir dil sunucusuyla bağlantı.
 pub struct Client {
+    /// Mesajları ayıran kimlik.
     pub id: u64,
+    /// Programın adı.
     pub name: String,
+    /// Başlatma komutu.
     pub cmd: Vec<String>,
+    /// Tanışma tamamlandı.
     pub ready: bool,
+    /// Sunucunun bildirdiği yetenekler.
     caps: Value,
+    /// Sunucuya yazan iş parçacığının kuyruğu.
     tx: Sender<Value>,
+    /// Sunucu süreci.
     child: Child,
+    /// Sıradaki istek numarası.
     next: u64,
+    /// Yanıt bekleyen istekler.
     asked: HashMap<u64, (Ask, Option<PathBuf>)>,
     /// Hazır olmadan gönderilen bildirimler sırada bekler.
     queue: Vec<Value>,
+    /// Sunucuda açık belgeler ve sürümleri.
     versions: HashMap<PathBuf, i64>,
+    /// Sunucunun hata çıktısının sonu.
     errors: Arc<Mutex<String>>,
 }
 
+/// `Content-Length` başlıklı bir mesajı okur; bağlantı kapandıysa `None`.
 fn read_msg(r: &mut impl BufRead) -> Option<Value> {
     let mut len = 0usize;
     loop {
@@ -213,6 +273,7 @@ fn read_msg(r: &mut impl BufRead) -> Option<Value> {
 }
 
 impl Client {
+    /// Sunucuyu başlatır ve tanışma isteğini gönderir.
     pub fn start(id: u64, cmd: &[String], root: &Path, out: Tx) -> Result<Self, String> {
         let mut child = Command::new(&cmd[0])
             .args(&cmd[1..])
@@ -288,6 +349,7 @@ impl Client {
         Ok(c)
     }
 
+    /// İsteği gönderir ve yanıtını beklemeye alır.
     fn request(&mut self, a: Ask, method: &str, params: Value, path: Option<PathBuf>) {
         let id = self.next;
         self.next += 1;
@@ -298,10 +360,12 @@ impl Client {
         );
     }
 
+    /// Yanıt beklemeyen bildirim gönderir.
     fn notify(&mut self, method: &str, params: Value) {
         self.post(json!({"jsonrpc": "2.0", "method": method, "params": params}), false);
     }
 
+    /// Mesajı yazar; sunucu hazır değilse sıraya koyar.
     fn post(&mut self, v: Value, now: bool) {
         if self.ready || now {
             let _ = self.tx.send(v);
@@ -327,6 +391,7 @@ impl Client {
             if e.is_empty() { "" } else { ": " }; e)
     }
 
+    /// Sunucu bu isteği destekliyor.
     pub fn supports(&self, a: Ask) -> bool {
         let k = match a {
             Ask::Init => return true,
@@ -349,12 +414,14 @@ impl Client {
             .unwrap_or_default()
     }
 
+    /// Belgenin açıldığını bildirir.
     pub fn open(&mut self, p: &Path, lang: &str, text: &str) {
         if self.versions.insert(p.into(), 1).is_none() {
             self.notify("textDocument/didOpen", json!({"textDocument": {"uri": uri(p), "languageId": lang, "version": 1, "text": text}}));
         }
     }
 
+    /// Belgenin yeni metnini gönderir.
     pub fn change(&mut self, p: &Path, text: &str) {
         let Some(v) = self.versions.get_mut(p) else { return };
         *v += 1;
@@ -362,12 +429,14 @@ impl Client {
         self.notify("textDocument/didChange", json!({"textDocument": {"uri": uri(p), "version": v}, "contentChanges": [{"text": text}]}));
     }
 
+    /// Belgenin kaydedildiğini bildirir.
     pub fn saved(&mut self, p: &Path) {
         if self.versions.contains_key(p) {
             self.notify("textDocument/didSave", json!({"textDocument": {"uri": uri(p)}}));
         }
     }
 
+    /// Belgenin kapandığını bildirir.
     pub fn close(&mut self, p: &Path) {
         if self.versions.remove(p).is_some() {
             self.notify("textDocument/didClose", json!({"textDocument": {"uri": uri(p)}}));
@@ -383,6 +452,7 @@ impl Client {
         self.notify("workspace/didChangeWatchedFiles", json!({"changes": v}));
     }
 
+    /// Belge ve konum için istek gönderir.
     pub fn ask(&mut self, a: Ask, p: &Path, at: Pos, arg: Value) {
         let mut v = json!({"textDocument": {"uri": uri(p)}});
         if !matches!(a, Ask::Format | Ask::Symbols) {
@@ -410,6 +480,7 @@ impl Client {
         self.request(a, &format!("textDocument/{m}"), v, Some(p.into()));
     }
 
+    /// Gelen mesajı işler, arayüz olaylarına çevirir.
     pub fn handle(&mut self, v: Value) -> Vec<Event> {
         let method = v["method"].as_str().unwrap_or("");
         if !method.is_empty() {
@@ -533,6 +604,7 @@ impl Client {
 }
 
 impl Drop for Client {
+    /// Sunucuyu kapatır.
     fn drop(&mut self) {
         let _ = self.tx.send(json!({"jsonrpc": "2.0", "id": self.next, "method": "shutdown"}));
         let _ = self.tx.send(json!({"jsonrpc": "2.0", "method": "exit"}));
@@ -541,6 +613,7 @@ impl Drop for Client {
     }
 }
 
+/// JSON'daki sorunu okur.
 fn diagnostic(d: &Value) -> Diagnostic {
     Diagnostic {
         start: pos(&d["range"]["start"]),
@@ -550,6 +623,7 @@ fn diagnostic(d: &Value) -> Diagnostic {
     }
 }
 
+/// JSON'daki değişikliği okur.
 fn edit(e: &Value) -> TextEdit {
     TextEdit {
         start: pos(&e["range"]["start"]),
@@ -581,6 +655,7 @@ fn plain_snippet(s: &str) -> String {
     out
 }
 
+/// JSON'daki öneriyi sıralama anahtarıyla okur.
 fn item(v: &Value) -> Option<(String, Item)> {
     let label = v["label"].as_str()?.to_string();
     let snip = v["insertTextFormat"].as_u64() == Some(2);
@@ -616,6 +691,7 @@ fn item(v: &Value) -> Option<(String, Item)> {
     ))
 }
 
+/// Öneri türünün listede görünen adı.
 pub fn kind_name(k: u8) -> &'static str {
     match k {
         2..=4 => s!("işlev", "function"),
@@ -637,6 +713,7 @@ mod tests {
     #[cfg(unix)]
     use std::time::Duration;
 
+    /// UTF-16 ile karakter konumu birbirine çevrilir.
     #[test]
     fn utf16() {
         let l = "a🙂ğb";
@@ -646,19 +723,22 @@ mod tests {
         assert_eq!(from_utf16(l, 99), 4);
     }
 
+    /// Boşluklu ve Türkçe yol, adrese çevrilip geri dönünce aynı kalır.
     #[cfg(unix)]
     #[test]
-    fn adres() {
+    fn address_round_trip() {
         let p = Path::new("/a/İş dosyası#1.rs");
         assert_eq!(from_uri(&uri(p)).unwrap(), p);
         assert!(uri(p).contains("%20") && !uri(p).contains('#'));
     }
 
+    /// Parçacık işaretleri düz metne iner.
     #[test]
     fn snippet() {
         assert_eq!(plain_snippet("f(${1:a}, $2)$0"), "f(a, )");
     }
 
+    /// Sahte sunucuyla tanışma, sorun bildirimi ve yanıt akışı.
     #[cfg(unix)]
     #[test]
     fn fake_server() {

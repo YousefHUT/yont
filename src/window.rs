@@ -98,6 +98,7 @@ pub fn reopen(args: &[String]) -> Option<i32> {
 mod tests {
     use super::*;
 
+    /// Her terminalin komut çalıştırma seçeneği bilinir.
     #[test]
     fn terminal_commands() {
         let p = |s: &str| prefix(s).join(" ");

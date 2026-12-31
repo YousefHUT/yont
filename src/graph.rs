@@ -11,16 +11,23 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, OnceLock};
 
+/// Dosyadaki bir tanım.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Symbol {
+    /// Adı.
     pub name: Box<str>,
+    /// Satırı.
     pub line: u32,
+    /// Tanım satırının kısaltılmış metni.
     pub sig: Box<str>,
 }
 
+/// Bir dosyadan çıkarılan bilgiler.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Facts {
+    /// Tanımlar.
     pub symbols: Vec<Symbol>,
+    /// İçe aktarılanlar ve satırları.
     imports: Vec<(String, usize)>,
     /// Java/Kotlin paketi veya C# ad alanı.
     package: Option<String>,
@@ -37,20 +44,32 @@ impl Facts {
     }
 }
 
+/// Tanımları çıkarılabilen diller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Lang {
+    /// Rust.
     Rust,
+    /// Python.
     Python,
+    /// JavaScript ve TypeScript.
     Js,
+    /// C ve C++.
     C,
+    /// C#.
     CSharp,
+    /// Go.
     Go,
+    /// Java ve Kotlin.
     Java,
+    /// Dart.
     Dart,
+    /// GDScript.
     Gd,
+    /// Markdown.
     Md,
 }
 
+/// Uzantının dili.
 fn lang(path: &str) -> Option<Lang> {
     Some(match path.rsplit_once('.')?.1.to_ascii_lowercase().as_str() {
         "rs" => Lang::Rust,
@@ -67,13 +86,19 @@ fn lang(path: &str) -> Option<Lang> {
     })
 }
 
+/// Bir dilin tarama kuralları.
 struct Rules {
+    /// Tanım satırlarını bulur.
     symbol: Regex,
+    /// İçe aktarmaları bulur.
     import: Regex,
+    /// Dosyanın paketini ya da ad alanını bulur.
     package: Option<Regex>,
 }
 
+/// Dilin kuralları; ilk kullanımda bir kez derlenir.
 fn rules(l: Lang) -> &'static Rules {
+    /// Derlenmiş kurallar.
     static R: OnceLock<HashMap<Lang, Rules>> = OnceLock::new();
     &R.get_or_init(|| {
         let r = |s: &str| Regex::new(s).expect("kural");
@@ -126,11 +151,13 @@ fn rules(l: Lang) -> &'static Rules {
     })[&l]
 }
 
+/// Tanım adı sanılmaması gereken sözcükler.
 const KEYWORDS: &[&str] = &[
     "if", "for", "while", "switch", "return", "catch", "else", "new", "using", "lock", "foreach",
     "sizeof", "await", "throw", "when", "do",
 ];
 
+/// Dosya Markdown.
 pub fn is_markdown(path: &str) -> bool {
     lang(path) == Some(Lang::Md)
 }
@@ -140,10 +167,12 @@ pub fn symbols(path: &str, text: &str) -> Vec<Symbol> {
     parse(path, text, false).symbols
 }
 
+/// Dosyanın tanımlarını, bağlantılarını ve kullandığı adları çıkarır.
 pub fn extract(path: &str, text: &str) -> Facts {
     parse(path, text, true)
 }
 
+/// Metni tarar; `idents` ise geçen adları da toplar.
 fn parse(path: &str, text: &str, idents: bool) -> Facts {
     let Some(l) = lang(path) else { return Facts::default() };
     let mut f = Facts::default();
@@ -261,6 +290,7 @@ fn parse(path: &str, text: &str, idents: bool) -> Facts {
     f
 }
 
+/// Eşleşen tanımı ekler; anahtar sözcükleri atlar.
 fn push_symbol(f: &mut Facts, c: &regex::Captures, line: usize, text: &str) {
     if let Some(m) = c.iter().skip(1).flatten().next() {
         let name = m.as_str();
@@ -272,6 +302,7 @@ fn push_symbol(f: &mut Facts, c: &regex::Captures, line: usize, text: &str) {
     }
 }
 
+/// Ad olabilecek sözcükler.
 fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .filter(|w| !w.is_empty() && !w.starts_with(|c: char| c.is_ascii_digit()))
@@ -279,18 +310,26 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 
 // ---- içe aktarma çözümü ----
 
+/// İçe aktarmaları dosyalara bağlamak için arama tabloları.
 struct Index<'a> {
+    /// Projedeki dosyalar.
     files: HashSet<&'a str>,
+    /// Dosya adından yollara.
     by_name: HashMap<&'a str, Vec<&'a str>>,
+    /// Bütün yollar.
     list: Vec<String>,
+    /// Paketten dosyalara.
     packages: HashMap<&'a str, Vec<&'a str>>,
+    /// Klasörden dosyalara.
     dirs: HashMap<&'a str, Vec<&'a str>>,
 }
 
+/// Yolun klasör kısmı.
 fn dir_of(p: &str) -> &str {
     p.rsplit_once('/').map_or("", |(d, _)| d)
 }
 
+/// Göreli yolu klasöre ekler; `.` ve `..` çözülür.
 fn join(dir: &str, r: &str) -> String {
     let mut v: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
     for p in r.split('/') {
@@ -335,6 +374,7 @@ fn expand_use(s: &str, prefix: &str, out: &mut Vec<String>) {
 }
 
 impl<'a> Index<'a> {
+    /// Dosya bilgilerinden tabloları kurar.
     fn new(facts: &'a BTreeMap<String, Arc<Facts>>) -> Self {
         let mut ix = Self {
             files: HashSet::new(),
@@ -355,6 +395,7 @@ impl<'a> Index<'a> {
         ix
     }
 
+    /// Yol projede varsa döndürür.
     fn get(&self, p: &str) -> Option<String> {
         self.files.get(p).map(|s| s.to_string())
     }
@@ -371,6 +412,7 @@ impl<'a> Index<'a> {
             .map(|s| s.to_string())
     }
 
+    /// Rust `use` ve `mod` satırlarının gösterdiği dosyalar.
     fn rust(&self, from: &str, s: &str) -> Vec<String> {
         let d = dir_of(from);
         let stem = from.rsplit('/').next().unwrap_or("").trim_end_matches(".rs");
@@ -435,6 +477,7 @@ impl<'a> Index<'a> {
             .collect()
     }
 
+    /// Python `import` satırlarının gösterdiği dosyalar.
     fn python(&self, from: &str, s: &str) -> Vec<String> {
         let mut mods: Vec<(String, Vec<String>)> = Vec::new();
         if let Some(r) = s.strip_prefix("from ") {
@@ -484,6 +527,7 @@ impl<'a> Index<'a> {
         out
     }
 
+    /// JavaScript içe aktarmasının gösterdiği dosyalar.
     fn js(&self, from: &str, s: &str) -> Vec<String> {
         let bases = if s.starts_with('.') {
             vec![join(dir_of(from), s)]
@@ -501,6 +545,7 @@ impl<'a> Index<'a> {
         } else {
             return Vec::new();
         };
+        /// Uzantısız içe aktarmada denenecek ekler.
         const E: &[&str] = &[
             "",
             ".ts",
@@ -529,6 +574,7 @@ impl<'a> Index<'a> {
             .collect()
     }
 
+    /// İçe aktarmayı dile göre dosyalara çevirir.
     fn resolve(&self, l: Lang, from: &str, s: &str) -> Vec<String> {
         match l {
             Lang::Rust => self.rust(from, s),
@@ -611,48 +657,72 @@ impl<'a> Index<'a> {
 
 // ---- graf ----
 
+/// İki dosya arasındaki ilişki.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Rel {
+    /// İçe aktarır.
     Imports,
+    /// Belgede bağlantı verir.
     Links,
+    /// Tanımladığı adı kullanır.
     Uses,
+    /// Sık sık aynı commit'te değişirler.
     Together,
+    /// graphify çıktısından gelen bağ.
     Graphify,
 }
 
+/// İki dosya arasındaki bağ.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Edge {
+    /// Bağın çıktığı dosya.
     pub from: Arc<str>,
+    /// Bağın gittiği dosya.
     pub to: Arc<str>,
+    /// İlişkinin türü.
     pub rel: Rel,
     /// Bağın kurulduğu satır (kaynak dosyada).
     pub line: usize,
+    /// Kısa açıklama.
     pub detail: Box<str>,
+    /// Kesin değil, tahmin.
     pub guess: bool,
 }
 
+/// Bir dosyanın graftaki komşusu.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Neighbor {
+    /// Komşu dosya.
     pub file: String,
+    /// Neden bağlı oldukları.
     pub why: String,
+    /// Kesin değil, tahmin.
     pub guess: bool,
+    /// Komşuda gidilecek satır.
     pub line: usize,
     /// Kullanılan sembol adları.
     pub names: Vec<String>,
+    /// Sıralama önceliği.
     rank: (bool, Rel),
 }
 
+/// Projedeki dosyaların bağlam grafı.
 #[derive(Default)]
 pub struct Graph {
+    /// Dosyaların bilgileri.
     pub facts: BTreeMap<String, Arc<Facts>>,
+    /// Bütün bağlar.
     pub edges: Vec<Edge>,
+    /// Dosyadan çıkan bağların sıraları.
     from: HashMap<Arc<str>, Vec<u32>>,
+    /// Dosyaya gelen bağların sıraları.
     to: HashMap<Arc<str>, Vec<u32>>,
     /// Okunan graphify çıktısı: `Some(true)` güncel, `Some(false)` eski.
     pub graphify: Option<bool>,
 }
 
 impl Graph {
+    /// Dosya bilgileri, ortak commitler ve ek bağlardan grafı kurar.
     pub fn build(
         facts: BTreeMap<String, Arc<Facts>>,
         together: &[(String, String, u32)],
@@ -927,6 +997,7 @@ impl Graph {
     }
 }
 
+/// Metnin yaklaşık token sayısı.
 pub fn tokens(s: &str) -> usize {
     s.chars().count().div_ceil(4)
 }
@@ -943,30 +1014,44 @@ fn secret(p: &str) -> bool {
 
 /// `graphify-out/graph.json` bağlarını dosya düzeyinde okur. Dönen commit, çıktının üretildiği sürümdür.
 pub fn load_graphify(path: &Path) -> Option<(Vec<Edge>, Option<String>)> {
+    /// graphify düğümü.
     #[derive(Deserialize)]
     struct N {
+        /// Düğümün kimliği.
         id: String,
+        /// Görünen ad.
         #[serde(default)]
         label: String,
+        /// Tanımın bulunduğu dosya.
         #[serde(default)]
         source_file: Option<String>,
     }
+    /// graphify bağı.
     #[derive(Deserialize)]
     struct L {
+        /// Bağın çıktığı düğüm.
         source: String,
+        /// Bağın gittiği düğüm.
         target: String,
+        /// İlişkinin adı.
         #[serde(default)]
         relation: String,
+        /// Kesin mi, çıkarım mı.
         #[serde(default)]
         confidence: String,
+        /// İlişkinin görüldüğü satır.
         #[serde(default)]
         source_location: Option<String>,
     }
+    /// graphify dosyasının tamamı.
     #[derive(Deserialize)]
     struct G {
+        /// Düğümler.
         nodes: Vec<N>,
+        /// Bağlar.
         #[serde(alias = "edges")]
         links: Vec<L>,
+        /// Grafın kurulduğu commit.
         #[serde(default)]
         built_at_commit: Option<String>,
     }
@@ -1008,20 +1093,29 @@ pub fn load_graphify(path: &Path) -> Option<(Vec<Edge>, Option<String>)> {
 
 // ---- işçi ----
 
+/// Graf iş parçacığına gönderilen komutlar.
 pub enum Cmd {
+    /// Projedeki dosyaların yeni listesi.
     Files(Arc<Vec<String>>),
+    /// Değişen dosyalar.
     Changed(Vec<String>),
+    /// graphify çıktısını yeniden oku.
     Reload,
 }
 
+/// Önbellek biçiminin sürümü; değişince eskisi atılır.
 const CACHE_VERSION: u32 = 2;
 
+/// Dosya bilgilerinin diskteki önbelleği.
 #[derive(Default, Serialize, Deserialize)]
 struct Cache {
+    /// Biçim sürümü.
     version: u32,
+    /// Yola göre damga ve bilgiler.
     files: BTreeMap<String, (u64, Arc<Facts>)>,
 }
 
+/// Dosyanın değişip değişmediğini anlatan damga; büyük dosyada yoktur.
 fn stamp(p: &Path) -> Option<u64> {
     let m = std::fs::metadata(p).ok()?;
     let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos() as u64;
@@ -1044,6 +1138,7 @@ fn clean_cache(used: &Path) {
     }
 }
 
+/// Grafı kuran ve güncel tutan iş parçacığını başlatır.
 pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
     let (tx, rx) = channel::<Cmd>();
     std::thread::Builder::new()
@@ -1174,6 +1269,7 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
 mod tests {
     use super::*;
 
+    /// Verilen dosyalardan graf kurar.
     fn graph(files: &[(&str, &str)]) -> Graph {
         Graph::build(
             files.iter().map(|(p, t)| (p.to_string(), Arc::new(extract(p, t)))).collect(),
@@ -1181,6 +1277,7 @@ mod tests {
             &[],
         )
     }
+    /// Dosyanın içe aktardığı ve bağlantı verdiği dosyalar.
     fn imports(g: &Graph, f: &str) -> Vec<String> {
         let mut v: Vec<_> = g
             .edges
@@ -1191,10 +1288,12 @@ mod tests {
         v.sort();
         v
     }
+    /// Dosyadaki tanımların adları.
     fn names(g: &Graph, f: &str) -> Vec<String> {
         g.facts[f].symbols.iter().map(|s| s.name.to_string()).collect()
     }
 
+    /// Dokuz dilde tanımlar ve içe aktarmalar bulunur.
     #[test]
     fn nine_languages() {
         let g = graph(&[
@@ -1277,6 +1376,7 @@ mod tests {
         assert_eq!(imports(&g, "docs/a.md"), ["docs/b.md", "src/main.rs"]);
     }
 
+    /// Aynı adı kullanan dosyalar tahminle bağlanır ve bağlama girer.
     #[test]
     fn guess_and_context() {
         let g = graph(&[
@@ -1300,6 +1400,7 @@ mod tests {
         assert_eq!(g.hubs(5)[0].1, 1);
     }
 
+    /// AI bağlamı sınırı aşmaz, gizli dosyaları içermez.
     #[test]
     fn context_respects_budget_and_secrets() {
         let many: Vec<(String, String)> = (0..200)
@@ -1321,6 +1422,7 @@ mod tests {
         assert!(secret("a/.env.local") && secret(".env") && !secret("env.rs"));
     }
 
+    /// graphify çıktısı okunur.
     #[test]
     fn reads_graphify() {
         let t = tempfile::tempdir().unwrap();

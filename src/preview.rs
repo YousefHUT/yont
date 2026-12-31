@@ -10,14 +10,20 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use unicode_width::UnicodeWidthStr;
 
+/// Önizlenebilen dosya türü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    /// Markdown.
     Markdown,
+    /// HTML.
     Html,
+    /// Ayırıcısı verilen tablo.
     Csv(char),
+    /// JSON.
     Json,
 }
 
+/// Uzantının önizleme türü.
 pub fn kind(ext: &str) -> Option<Kind> {
     Some(match ext {
         "md" | "markdown" => Kind::Markdown,
@@ -29,12 +35,15 @@ pub fn kind(ext: &str) -> Option<Kind> {
     })
 }
 
+/// Uzantı, açılabilen bir görsel türü.
 pub fn is_image(ext: &str) -> bool {
     matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp")
 }
 
+/// Önizlenecek en büyük metin.
 const MAX: usize = 4 << 20;
 
+/// Metni türüne göre önizleme satırlarına çevirir.
 pub fn render(k: Kind, text: &str, width: usize, t: &Theme) -> Vec<PLine> {
     if text.len() > MAX {
         return note(
@@ -71,6 +80,7 @@ thread_local! {
     pub static GUARDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Tek renkli açıklama satırları.
 fn note(s: &str, fg: Color) -> Vec<PLine> {
     s.lines()
         .map(|l| PLine { spans: vec![(l.to_string(), Style::new().fg(fg))], ..Default::default() })
@@ -79,6 +89,7 @@ fn note(s: &str, fg: Color) -> Vec<PLine> {
 
 // ---- JSON ----
 
+/// JSON'u girintili ve renkli gösterir.
 fn json(text: &str, t: &Theme) -> Vec<PLine> {
     let mut pretty = String::new();
     // JSONL: her satır ayrı belgedir.
@@ -124,6 +135,7 @@ fn json(text: &str, t: &Theme) -> Vec<PLine> {
 
 // ---- CSV ----
 
+/// CSV'yi satır ve hücrelere ayırır.
 pub fn parse_csv(text: &str, sep: char) -> Vec<Vec<String>> {
     // Türkçe Excel noktalı virgül kullanır; ilk satırda hangisi çoksa o alınır.
     let first = text.lines().next().unwrap_or("");
@@ -154,6 +166,7 @@ pub fn parse_csv(text: &str, sep: char) -> Vec<Vec<String>> {
     rows
 }
 
+/// CSV'yi tablo olarak gösterir.
 fn csv(text: &str, sep: char, width: usize, t: &Theme) -> Vec<PLine> {
     let mut rows = parse_csv(text, sep);
     let total = rows.len();
@@ -172,13 +185,25 @@ fn csv(text: &str, sep: char, width: usize, t: &Theme) -> Vec<PLine> {
 
 // ---- HTML ----
 
+/// HTML parçası.
 #[derive(Debug, PartialEq)]
 pub enum Tok {
-    Open { tag: String, attrs: HashMap<String, String>, closed: bool },
+    /// Açılan etiket.
+    Open {
+        /// Etiketin adı.
+        tag: String,
+        /// Öznitelikleri.
+        attrs: HashMap<String, String>,
+        /// `/>` ile kapanıyor.
+        closed: bool,
+    },
+    /// Kapanan etiket.
     Close(String),
+    /// Düz yazı.
     Text(String),
 }
 
+/// `&amp;` gibi kaçışları çözer.
 fn entity(s: &str) -> String {
     if !s.contains('&') {
         return s.into();
@@ -314,6 +339,7 @@ pub fn tokens(s: &str) -> Vec<(Tok, usize)> {
     out
 }
 
+/// Etiketin özniteliklerini okur.
 fn attributes(s: &str) -> HashMap<String, String> {
     let mut m = HashMap::new();
     let mut r = s.trim_start();
@@ -343,8 +369,10 @@ fn attributes(s: &str) -> HashMap<String, String> {
     m
 }
 
+/// CSS bildirimleri: (özellik, değer).
 type Decl = Vec<(String, String)>;
 
+/// `özellik: değer` listesini okur.
 fn declarations(s: &str) -> Decl {
     s.split(';')
         .filter_map(|d| d.split_once(':'))
@@ -392,6 +420,7 @@ fn stylesheet(css: &str) -> Vec<(String, Decl)> {
     out
 }
 
+/// Basit CSS seçicisi bu etikete uyuyor.
 fn matches(sel: &str, tag: &str, attrs: &HashMap<String, String>) -> bool {
     let i = sel.find(['.', '#']).unwrap_or(sel.len());
     if i > 0 && sel[..i] != *tag {
@@ -416,6 +445,7 @@ fn matches(sel: &str, tag: &str, attrs: &HashMap<String, String>) -> bool {
     true
 }
 
+/// CSS rengini çözer: onaltılık, `rgb()` ya da ad.
 fn css_color(s: &str) -> Option<Color> {
     let s = s.split_whitespace().next()?;
     if let Some(h) = s.strip_prefix('#') {
@@ -462,6 +492,7 @@ fn css_color(s: &str) -> Option<Color> {
     Some(Color::Rgb((v >> 16) as u8, (v >> 8) as u8, v as u8))
 }
 
+/// `rgb()` ve `rgba()` değerini çözer.
 fn rgb_fn(s: &str) -> Option<Color> {
     let r = s.strip_prefix("rgb")?.trim_start_matches('a').strip_prefix('(')?;
     let mut v = r
@@ -493,18 +524,27 @@ fn readable(fg: Color, bg: Color, t: &Theme) -> Color {
     }
 }
 
+/// Açık HTML etiketinin durumu.
 struct Frame {
+    /// Etiketin adı.
     tag: String,
+    /// İçindeki yazının biçimi.
     style: Style,
+    /// Bağlantı açtı.
     link: bool,
+    /// İçeriği gösterilmez.
     hidden: bool,
+    /// Kendi satırında durur.
     block: bool,
+    /// İçeriği ortalanır.
     center: bool,
     /// Blok başladığında kaç satır vardı.
     from: usize,
+    /// Satır başına ek koydu.
     prefix: bool,
 }
 
+/// Kendi satırında duran etiketler.
 const BLOCKS: &[&str] = &[
     "p",
     "div",
@@ -543,11 +583,13 @@ const BLOCKS: &[&str] = &[
     "center",
     "title",
 ];
+/// Kapanış etiketi olmayanlar.
 const VOID: &[&str] = &[
     "br", "hr", "img", "input", "meta", "link", "source", "wbr", "col", "area", "base", "embed",
     "track", "param",
 ];
 
+/// HTML'yi önizleme satırlarına çevirir; boşsa açıklama gösterir.
 pub fn html(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
     let v = fragment(text, width, t);
     if v.is_empty() {
@@ -573,6 +615,7 @@ pub fn inline_style(tag: &str, s: Style, t: &Theme) -> Option<Style> {
 
 /// HTML etiketi mi; `Vec<String>` gibi sözler etiket sayılmaz.
 pub fn known(tag: &str) -> bool {
+    /// Kapanışına kadar içi olduğu gibi okunan etiketler.
     const REST: &[&str] = &[
         "span", "font", "abbr", "bdi", "bdo", "big", "button", "data", "dfn", "iframe", "label",
         "map", "object", "picture", "q", "rp", "rt", "ruby", "select", "option", "textarea",
@@ -586,6 +629,7 @@ pub fn known(tag: &str) -> bool {
         || inline_style(tag, Style::new(), &crate::theme::DARK).is_some()
 }
 
+/// Etiket içeriğini ortalıyor.
 pub fn centered(tag: &str, attrs: &HashMap<String, String>) -> bool {
     tag == "center" || attrs.get("align").is_some_and(|a| a.eq_ignore_ascii_case("center"))
 }
@@ -1040,6 +1084,7 @@ pub fn fragment(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
     o.lines
 }
 
+/// Metni tablonun son hücresine ekler.
 fn push(t: &mut [Vec<String>], s: &str) {
     if let Some(c) = t.last_mut().and_then(|r| r.last_mut()) {
         c.push_str(s);
@@ -1048,15 +1093,21 @@ fn push(t: &mut [Vec<String>], s: &str) {
 
 // ---- görsel ----
 
+/// Sekmede gösterilen görsel.
 pub struct Picture {
+    /// Dosya.
     pub path: PathBuf,
+    /// Çözülmüş görsel ya da hata.
     pub img: Result<RgbaImage, String>,
+    /// Asıl boyutu.
     pub size: (u32, u32),
+    /// Dosyanın bayt sayısı.
     pub bytes: u64,
     /// Son çizilen boyuta küçültülmüş hali.
     scaled: Option<RgbaImage>,
 }
 
+/// Görseli okur; büyükse küçültür.
 pub fn load(path: &Path) -> Picture {
     let bytes = std::fs::metadata(path).map_or(0, |m| m.len());
     let img = image::ImageReader::open(path)
@@ -1087,6 +1138,7 @@ impl Picture {
     }
 }
 
+/// Saydam pikseli zemine karıştırır.
 pub fn blend(p: &image::Rgba<u8>, bg: Color) -> Color {
     let Color::Rgb(r, g, b) = bg else { return Color::Rgb(p[0], p[1], p[2]) };
     let a = p[3] as u32;
@@ -1099,6 +1151,7 @@ mod tests {
     use super::*;
     use crate::theme::DARK;
 
+    /// Satırların biçimsiz metni.
     fn plain(l: &[PLine]) -> Vec<String> {
         l.iter()
             .map(|l| {
@@ -1107,6 +1160,7 @@ mod tests {
             .collect()
     }
 
+    /// HTML; stil, bağlantı, liste ve tabloyla gösterilir.
     #[test]
     fn html_rendering() {
         let h = r#"<!doctype html><html><head><title>Gizli</title><style>.k{color:#ff0000;font-weight:700} .yok{display:none} @media x{p{color:red}}</style></head>
@@ -1153,6 +1207,7 @@ ve <a href="b.html">bağ</a>.</p><script>if (a<b) {}</script>
         assert!(red.add_modifier.contains(Modifier::BOLD));
     }
 
+    /// Yarım kalmış HTML çökme yaratmaz.
     #[test]
     fn broken_html_does_not_crash() {
         for h in [
@@ -1185,6 +1240,7 @@ ve <a href="b.html">bağ</a>.</p><script>if (a<b) {}</script>
         }
     }
 
+    /// CSV ayırıcısı bulunur, JSON girintilenir.
     #[test]
     fn csv_and_json() {
         assert_eq!(
@@ -1200,6 +1256,7 @@ ve <a href="b.html">bağ</a>.</p><script>if (a<b) {}</script>
         assert!(plain(&render(Kind::Json, "{\"a\":}", 40, &DARK))[0].contains("satır 1"));
     }
 
+    /// Görsel okunur ve oranı korunur.
     #[test]
     fn image_file() {
         let t = tempfile::tempdir().unwrap();

@@ -27,6 +27,7 @@ fn tail(s: &str, max: usize) -> String {
     std::iter::once('…').chain(keep.into_iter().rev()).collect()
 }
 
+/// Görünümün neyi gösterdiği.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     /// Çalışma kopyası ile dizin arasındaki fark.
@@ -39,11 +40,15 @@ pub enum Source {
     Disk,
     /// Geçmişteki bir commit.
     Commit,
+    /// Düz metin.
     Text,
 }
 
+/// Görünümün bir satırı.
 pub struct Line {
+    /// Yazılar ve biçimleri.
     pub spans: Vec<(String, Style)>,
+    /// Satırın zemini.
     pub bg: Option<Color>,
     /// Parça başlığı ise sırası.
     pub hunk: Option<usize>,
@@ -53,15 +58,25 @@ pub struct Line {
     pub act: Option<Act>,
 }
 
+/// Fark, commit ya da salt okunur metin sekmesi.
 pub struct Viewer {
+    /// Sekmede görünen ad.
     pub title: String,
+    /// İlgili dosya.
     pub path: Option<PathBuf>,
+    /// Neyin gösterildiği.
     pub source: Source,
+    /// Eski metin.
     pub old: Arc<String>,
+    /// Yeni metin.
     pub new: Arc<String>,
+    /// Değişiklik parçaları.
     pub hunks: Vec<Hunk>,
+    /// Çizilecek satırlar.
     pub lines: Vec<Line>,
+    /// Üstteki satır.
     pub scroll: usize,
+    /// Seçili satır.
     pub sel: usize,
     /// Commit sayfası: bilgiler ve açık dosyanın sırası (yoksa dosya listesi).
     pub commit: Option<(Arc<Commit>, Option<usize>)>,
@@ -71,6 +86,7 @@ pub struct Viewer {
     width: usize,
 }
 
+/// Rengi zemine karıştırır; `k` yüzde olarak rengin payıdır.
 fn tint(c: Color, bg: Color, k: u16) -> Color {
     match (c, bg) {
         (Color::Rgb(a, b, c), Color::Rgb(x, y, z)) => {
@@ -82,6 +98,7 @@ fn tint(c: Color, bg: Color, k: u16) -> Color {
 }
 
 impl Viewer {
+    /// İki metnin farkını gösteren sekme.
     pub fn diff(
         title: String,
         path: PathBuf,
@@ -109,6 +126,7 @@ impl Viewer {
         v
     }
 
+    /// Satırları temaya ve genişliğe göre kurar.
     pub fn build(&mut self, t: &Theme) {
         if self.listing() {
             let w = std::mem::take(&mut self.width).max(20);
@@ -229,6 +247,7 @@ impl Viewer {
         matches!(self.commit, Some((_, None)))
     }
 
+    /// Commit sayfası.
     pub fn commit(c: Arc<Commit>, t: &Theme) -> Self {
         let mut v = Self::text(c.short.clone(), "", t);
         (v.source, v.commit) = (Source::Commit, Some((c, None)));
@@ -338,6 +357,7 @@ impl Viewer {
         self.sel = self.sel.min(self.lines.len() - 1);
     }
 
+    /// Salt okunur metin sekmesi; fark metniyse renklendirilir.
     pub fn text(title: String, text: &str, t: &Theme) -> Self {
         let mut diff = false;
         let lines = text

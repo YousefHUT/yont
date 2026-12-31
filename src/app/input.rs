@@ -10,21 +10,29 @@ use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 
+/// Süren fare sürüklemesi.
 #[derive(Debug, Clone)]
 pub enum Drag {
     /// Metin seçimi; kelime kipinde ilk kelimenin aralığı tutulur.
     Text(usize, Option<Range<usize>>),
+    /// Satır numarasından satır seçimi: (bölme, ilk satır).
     Lines(usize, usize),
+    /// Kaydırma çubuğu: (bölme, çubuğun alanı).
     Scrollbar(usize, Rect),
+    /// Minimap: bölme.
     Minimap(usize),
+    /// Kenar panelinin genişliği.
     SplitX,
+    /// Alt panelin yüksekliği.
     SplitY,
+    /// Terminal; `true` ise metin seçiliyor, `false` ise olay programa gidiyor.
     Term(bool),
     /// Sekme: (bölme, sıra) ve basılan yer.
     Tab((usize, usize), (u16, u16)),
 }
 
 impl App {
+    /// Terminalden gelen olayı işler.
     pub fn input(&mut self, e: Event) {
         match e {
             Event::Key(k) if k.kind != KeyEventKind::Release => self.key(k),
@@ -38,6 +46,7 @@ impl App {
         }
     }
 
+    /// Tuşu sırayla kutuya, terminale, giriş alanına, panele ve editöre verir.
     fn key(&mut self, mut k: KeyEvent) {
         // Eski terminalde düz Backspace Ctrl+H olarak gelir.
         if self.cfg.legacy_backspace
@@ -102,6 +111,7 @@ impl App {
         }
     }
 
+    /// Tamamlama listesi açıkken gelen tuşlar.
     fn completion_key(&mut self, k: &KeyEvent) -> bool {
         let Some(c) = &mut self.completion else { return false };
         let n = c.shown.len();
@@ -218,6 +228,7 @@ impl App {
         handled || self.overlay.is_some() || cmd.is_some_and(|c| c.title_en().0 == "Edit")
     }
 
+    /// Açık kutudaki tuşlar: liste, soru ya da giriş.
     fn overlay_key(&mut self, k: KeyEvent, cmd: Option<Command>) {
         match &mut self.overlay {
             Some(Overlay::Confirm(c)) => {
@@ -296,6 +307,7 @@ impl App {
         }
     }
 
+    /// Kenar panelindeki listede gezinme; işlenmeyen tuşta `false`.
     fn list_key(&mut self, k: &KeyEvent, cmd: Option<Command>) -> bool {
         let rows = self.rows(self.panel);
         let n = rows.len();
@@ -401,6 +413,7 @@ impl App {
         true
     }
 
+    /// Metin olmayan sekmelerdeki tuşlar; işlenmeyen tuşta `false`.
     fn viewer_key(&mut self, k: &KeyEvent, cmd: Option<Command>) -> bool {
         let h = self.panes[self.pane].area.height.max(2) as usize;
         let d: isize = match k.code {
@@ -511,10 +524,12 @@ impl App {
 
     // ---- fare ----
 
+    /// Ekrandaki noktada en üstte duran şey.
     pub fn hit(&self, x: u16, y: u16) -> Option<(Rect, Hit)> {
         self.hits.iter().rev().find(|(r, _)| r.contains((x, y).into())).cloned()
     }
 
+    /// Fare olayını işler.
     fn mouse(&mut self, m: MouseEvent) {
         let (x, y) = (m.column, m.row);
         self.mouse = Some((x, y));
@@ -598,6 +613,7 @@ impl App {
         }
     }
 
+    /// Fare olayını terminaldeki programa iletir.
     fn term_mouse(&mut self, x: u16, y: u16, m: MouseEvent) -> bool {
         let a = self.term_area;
         let (r, c) = (
@@ -607,6 +623,7 @@ impl App {
         self.terms.get_mut(self.term).is_some_and(|t| t.mouse(m.kind, r, c, m.modifiers))
     }
 
+    /// Basılan yere göre işi başlatır; `n` art arda tık sayısıdır.
     fn mouse_down(&mut self, b: MouseButton, x: u16, y: u16, n: u8, mods: KeyModifiers) {
         self.hover = None;
         // Düğmenin bırakıldığı görülmeyen eski sürükleme biter.
@@ -825,6 +842,7 @@ impl App {
         }
     }
 
+    /// Metne basma: imleç, kelime, satır ya da ek imleç.
     fn text_down(&mut self, b: MouseButton, x: u16, y: u16, n: u8, mods: KeyModifiers) {
         if let Some(f) = &mut self.find {
             f.focus = false;
@@ -909,6 +927,7 @@ impl App {
         }
     }
 
+    /// Kaydırma çubuğunda basılan yere gider.
     fn scroll_to(&mut self, p: usize, r: Rect, y: u16) {
         let h = r.height as usize;
         let hex = self.panes.get_mut(p).and_then(|p| match p.tabs.get_mut(p.active) {
@@ -951,6 +970,7 @@ impl App {
         }
     }
 
+    /// Süren sürüklemeyi fareye göre ilerletir.
     fn mouse_drag(&mut self, x: u16, y: u16, m: MouseEvent) {
         match self.drag.clone() {
             Some(Drag::Text(p, word)) => {
@@ -1056,6 +1076,7 @@ impl App {
         over.or(Some(end))
     }
 
+    /// Tekerlek, farenin altındaki alanı kaydırır.
     fn wheel(&mut self, x: u16, y: u16, up: bool, m: MouseEvent) {
         let Some((_, h)) = self.hit(x, y) else { return };
         let d: isize = if up { -3 } else { 3 };
@@ -1112,6 +1133,7 @@ impl App {
         }
     }
 
+    /// Bölmeyi `d` satır kaydırır.
     fn scroll_pane(&mut self, p: usize, d: isize) {
         let width = self.panes[p].geom.text.width as usize;
         let docs = &self.docs;

@@ -8,14 +8,20 @@ use crossterm::event::{
 };
 use ratatui::backend::TestBackend;
 
+/// Bellekteki ekrana çizen uygulama ve geçici projesi.
 struct T {
+    /// Sınanan uygulama.
     a: App,
+    /// Arka plandan gelen mesajlar.
     rx: crate::TestRx,
+    /// Geçici proje; test bitince silinir.
     dir: tempfile::TempDir,
+    /// Bellekteki ekran.
     term: ratatui::Terminal<TestBackend>,
 }
 
 impl T {
+    /// Verilen dosyalarla geçici proje açar.
     fn new(files: &[(&str, &str)], w: u16, h: u16) -> Self {
         let dir = tempfile::tempdir().unwrap();
         for (p, s) in files {
@@ -26,6 +32,7 @@ impl T {
         Self::at(dir, w, h)
     }
 
+    /// Var olan klasörü açar.
     fn at(dir: tempfile::TempDir, w: u16, h: u16) -> Self {
         let (tx, rx) = crate::test_channel();
         let root = strip_unc(dir.path().canonicalize().unwrap());
@@ -45,9 +52,11 @@ impl T {
         t
     }
 
+    /// Projedeki dosyanın tam yolu.
     fn path(&self, p: &str) -> PathBuf {
         self.a.root.join(p)
     }
+    /// Dosyanın diskteki içeriği.
     fn read(&self, p: &str) -> String {
         std::fs::read_to_string(self.dir.path().join(p)).unwrap()
     }
@@ -60,6 +69,7 @@ impl T {
         self.a.tick();
         self.draw();
     }
+    /// Koşul sağlanana kadar mesajları işler; sürede olmazsa ekranı yazıp düşer.
     fn until(&mut self, what: &str, f: impl Fn(&mut T) -> bool) {
         let end = Instant::now() + Duration::from_secs(8);
         while !f(self) {
@@ -71,10 +81,12 @@ impl T {
             self.draw();
         }
     }
+    /// Ekranı çizer.
     fn draw(&mut self) {
         let a = &mut self.a;
         self.term.draw(|f| a.draw(f)).unwrap();
     }
+    /// Ekrandaki yazılar.
     fn screen(&self) -> String {
         let b = self.term.backend().buffer();
         (0..b.area.height)
@@ -90,6 +102,7 @@ impl T {
             })
             .collect()
     }
+    /// Boşlukla ayrılmış tuşlara basar.
     fn keys(&mut self, ks: &str) -> &mut Self {
         for k in ks.split(' ') {
             let Key(c, m) = Key::parse(k).unwrap_or_else(|| panic!("{k}"));
@@ -98,6 +111,7 @@ impl T {
         }
         self
     }
+    /// Metni harf harf yazar.
     fn text(&mut self, s: &str) -> &mut Self {
         for c in s.chars() {
             let k = if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) };
@@ -106,6 +120,7 @@ impl T {
         self.draw();
         self
     }
+    /// Fare olayı gönderir.
     fn mouse(&mut self, kind: MouseEventKind, x: u16, y: u16, m: KeyModifiers) {
         self.a.handle(Msg::Input(Event::Mouse(MouseEvent {
             kind,
@@ -115,6 +130,7 @@ impl T {
         })));
         self.draw();
     }
+    /// Sol tuşla tıklar.
     fn click(&mut self, x: u16, y: u16) {
         self.a.click = None;
         self.mouse(MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
@@ -129,16 +145,20 @@ impl T {
         }
         panic!("ekranda yok: {s}\n{}", self.screen());
     }
+    /// Ekranda yazan metne tıklar.
     fn click_on(&mut self, s: &str) {
         let (x, y) = self.find(s);
         self.click(x + 1, y);
     }
+    /// Açık belgenin metni.
     fn body(&mut self) -> String {
         self.a.current_doc().unwrap().d.buffer.text()
     }
+    /// Görünen bildirim.
     fn toast(&self) -> String {
         self.a.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default()
     }
+    /// Projede `git` komutu çalıştırır.
     fn git(&self, a: &[&str]) {
         let o = std::process::Command::new("git")
             .arg("-C")
@@ -150,6 +170,7 @@ impl T {
     }
 }
 
+/// İlk commit'i atılmış geçici depo açar.
 fn repo(files: &[(&str, &str)], w: u16, h: u16) -> T {
     let t = T::new(files, w, h);
     for a in [
@@ -167,6 +188,7 @@ fn repo(files: &[(&str, &str)], w: u16, h: u16) -> T {
     T::at(t.dir, w, h)
 }
 
+/// Fareyle dosya açılır, yazılır, kaydedilir.
 #[test]
 fn open_type_save_with_mouse() {
     let mut t = T::new(&[("src/main.rs", "fn main() {\n}\n"), ("not.md", "# A\n")], 120, 40);
@@ -184,6 +206,7 @@ fn open_type_save_with_mouse() {
     assert_ne!(t.body(), t.read("src/main.rs"));
 }
 
+/// Kelime tuşları ve Tab beklendiği gibi çalışır.
 #[test]
 fn word_keys_and_tab() {
     let mut t = T::new(&[("a.txt", "bir iki uc dort")], 100, 30);
@@ -199,6 +222,7 @@ fn word_keys_and_tab() {
     assert_eq!(t.body(), "");
 }
 
+/// Seçilen girinti dosya başına hatırlanır.
 #[test]
 fn remembers_indent_per_file() {
     let mut t = T::new(&[("a.rs", "fn a() {\n    b();\n}\n")], 120, 30);
@@ -213,6 +237,7 @@ fn remembers_indent_per_file() {
     assert_eq!(State::load().indents[&p].width, 2);
 }
 
+/// Beş pencere boyutunda çizim çökmez, imleç ve sekmeler korunur.
 #[test]
 fn draws_in_five_sizes_and_keeps_state() {
     let long: String = (0..200).map(|i| format!("satır {i}\n")).collect();
@@ -238,10 +263,12 @@ fn draws_in_five_sizes_and_keeps_state() {
     }
 }
 
+/// Ekranın son satırı.
 fn last_line(t: &T) -> String {
     t.screen().lines().last().unwrap().to_string()
 }
 
+/// Dikey pencerede alttaki Menü düğmesi panelleri açar ve kapatır.
 #[test]
 fn alt_menu() {
     for (w, h) in [(96, 64), (56, 60), (45, 40), (40, 14)] {
@@ -278,6 +305,7 @@ fn alt_menu() {
     }
 }
 
+/// Tam ekran menüde panel bütün pencereyi kaplar, sekme değişince kapanır.
 #[test]
 fn full_screen_menu_mode() {
     for (w, h) in [(96, 64), (45, 40), (40, 14)] {
@@ -306,6 +334,7 @@ fn full_screen_menu_mode() {
     }
 }
 
+/// Menü tipi hem menüden hem ayar dosyasından seçilir.
 #[test]
 fn menu_style_can_be_chosen() {
     let mut t = T::new(&[("a.rs", "")], 96, 64);
@@ -323,6 +352,7 @@ fn menu_style_can_be_chosen() {
     }
 }
 
+/// Dikey pencerede bölme alt alta olur ve kenar sürüklenir.
 #[test]
 fn tall_split_and_dragging() {
     let mut t = repo(&[("a.rs", "fn a() {}\n"), ("b.md", "# Başlık\n")], 96, 64);
@@ -351,6 +381,7 @@ fn tall_split_and_dragging() {
     assert_eq!(t.a.layout.as_ref().unwrap().sidebar.unwrap().y, y + 10);
 }
 
+/// Durum satırındaki düğmeler sırasında durur ve çalışır.
 #[test]
 fn status_bar_buttons() {
     let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 30);
@@ -365,6 +396,7 @@ fn status_bar_buttons() {
     assert!(hit(&Act::Cmd(Command::Terminal)) && hit(&Act::Cmd(Command::Palette)));
 }
 
+/// Kök satırına basınca ağaç kapanır ve açılır.
 #[test]
 fn root_row_folds_tree() {
     let mut t = T::new(&[("a.rs", "")], 120, 30);
@@ -377,6 +409,7 @@ fn root_row_folds_tree() {
     assert!(t.screen().contains("a.rs"));
 }
 
+/// Sekmeler tuşla ve sürüklenerek taşınır.
 #[test]
 fn moving_tabs() {
     let mut t = T::new(&[("a.rs", ""), ("b.rs", ""), ("c.rs", "")], 160, 30);
@@ -440,6 +473,7 @@ fn moving_tabs() {
     assert_eq!((names(&t, 0).as_str(), t.a.panes[0].active, t.a.drop), ("acb", 0, None));
 }
 
+/// Dışarıdan değişen temiz belge yenilenir, değişen satırlar işaretlenir.
 #[test]
 fn disk_change_reloads_clean_document() {
     let mut t = repo(&[("a.rs", "bir\niki\nüç\n"), ("b.rs", "x\n")], 120, 30);
@@ -470,6 +504,7 @@ fn disk_change_reloads_clean_document() {
     assert_eq!(t.read("b.rs"), "x\n");
 }
 
+/// Dışarıdan değişen dosya, kaydedilmemiş metnin üstüne yazmaz.
 #[test]
 fn disk_change_keeps_dirty_document() {
     let mut t = T::new(&[("a.rs", "bir\n")], 120, 30);
@@ -497,6 +532,7 @@ fn disk_change_keeps_dirty_document() {
     assert_eq!(t.body(), "benim Xbir\n");
 }
 
+/// Dosyaya hızlı yazan program yont'u bozmaz.
 #[test]
 fn fast_repeated_writes() {
     let mut t = T::new(&[("a.txt", "0\n")], 100, 30);
@@ -513,6 +549,7 @@ fn fast_repeated_writes() {
     t.until("son hal", |t| t.body() == "son\n");
 }
 
+/// Dosyada ve projede arama ile değiştirme.
 #[test]
 fn find_replace_and_project_search() {
     let mut t = T::new(&[("a.txt", "elma armut elma\nElma\n"), ("d/b ğ.txt", "elma\n")], 120, 30);
@@ -541,6 +578,7 @@ fn find_replace_and_project_search() {
     assert_eq!(t.read("d/b ğ.txt"), "kiraz\n");
 }
 
+/// Aynı kutu dosya, komut ve satır numarası bulur.
 #[test]
 fn palette_file_line() {
     let mut t = T::new(&[("src/bir.rs", "a\nb\nc\n"), ("src/iki.rs", "x\n")], 100, 30);
@@ -554,6 +592,7 @@ fn palette_file_line() {
     assert!(t.screen().contains("yont kısayolları"));
 }
 
+/// Kaydedilmemiş dosya kapatılırken ve çıkarken sorulur.
 #[test]
 fn asks_on_close_and_quit() {
     let mut t = T::new(&[("a.txt", "a")], 100, 30);
@@ -568,6 +607,7 @@ fn asks_on_close_and_quit() {
     assert_eq!(t.read("a.txt"), "xa");
 }
 
+/// Kaydedilmemiş metin çökme sonrası geri gelir.
 #[test]
 fn recovery_round_trip() {
     let mut t = T::new(&[("a.txt", "eski")], 100, 30);
@@ -596,6 +636,7 @@ fn recovery_round_trip() {
     assert!(Recovery::list(&t.a.root).is_empty());
 }
 
+/// Görev kutusu, bağlantı ve tablo komutları.
 #[test]
 fn markdown_actions() {
     let mut t = T::new(
@@ -627,6 +668,7 @@ fn markdown_actions() {
     assert!(t.body().ends_with("[[Hedef Not]]\n- a\n- b"), "{:?}", t.body());
 }
 
+/// Git panelinde fark, hazırlama, geri alma ve commit.
 #[test]
 fn git_panel() {
     let mut t = repo(&[("a b.rs", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")], 140, 40);
@@ -647,6 +689,7 @@ fn git_panel() {
     t.until("dal", |t| t.screen().contains("⎇ deneme"));
 }
 
+/// Graf komşuları bulur; gizli dosya AI bağlamına girmez.
 #[test]
 fn graph_and_context() {
     let mut t = T::new(
@@ -680,6 +723,7 @@ fn graph_and_context() {
     assert_eq!(t.a.current_path().unwrap(), t.path("src/yardim.rs"));
 }
 
+/// Gömülü terminal çalışır, değiştirdiği dosya izlenir.
 #[cfg(unix)]
 #[test]
 fn terminal_panel() {
@@ -700,6 +744,7 @@ fn terminal_panel() {
 }
 
 impl T {
+    /// Açık olması gerekmeyen belgenin metni.
     fn body_of(&self, p: &str) -> String {
         self.a
             .docs
@@ -712,6 +757,7 @@ impl T {
     }
 }
 
+/// Menü, panel düğmesi ve sekmeler tek satırdadır.
 #[test]
 fn single_row_menu() {
     let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 40);
@@ -745,6 +791,7 @@ fn single_row_menu() {
     assert!(t.a.sidebar);
 }
 
+/// Listede gezinirken tema denenir, Esc eskisine döndürür.
 #[test]
 fn theme_preview_and_cancel() {
     let mut t = T::new(&[], 120, 40);
@@ -761,6 +808,7 @@ fn theme_preview_and_cancel() {
     );
 }
 
+/// Farenin altındaki düğme parlar.
 #[test]
 fn mouse_glow() {
     let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 40);
@@ -780,6 +828,7 @@ fn mouse_glow() {
     assert_eq!((bg(&t, (x, y)), t.a.glow), (plain, None));
 }
 
+/// Minimap'e basınca oraya gidilir.
 #[test]
 fn minimap_click() {
     let long: String = (0..1000).map(|i| format!("fn f{i}() {{}}\n")).collect();
@@ -796,6 +845,7 @@ fn minimap_click() {
     assert_eq!(State::load().minimap, Some(false));
 }
 
+/// HTML, CSV ve görsel önizlemesi açılır.
 #[test]
 fn html_and_image_preview() {
     let mut t = T::new(
@@ -827,22 +877,28 @@ fn html_and_image_preview() {
     assert!(!t.screen().contains("▣ r.png"));
 }
 
+/// Birden çok çalışma alanlı pencere.
 struct S {
+    /// Sınanan pencere.
     sh: shell::Shell,
+    /// Alan kimliğiyle gelen mesajlar.
     rx: std::sync::mpsc::Receiver<(u64, Msg)>,
 }
 
 impl S {
+    /// Bekleyen bütün mesajları işler.
     fn pump(&mut self) {
         while let Ok((i, m)) = self.rx.recv_timeout(Duration::from_millis(200)) {
             self.sh.handle(i, m);
         }
         self.sh.tick();
     }
+    /// Öndeki alanda iş yaptırır.
     fn act(&mut self, a: Act) {
         self.sh.app().act(a);
         self.sh.handle(self.sh.apps[self.sh.active].0, Msg::Done(Box::new(|_| {})));
     }
+    /// Ekrandaki yazılar.
     fn screen(&mut self) -> String {
         let mut t = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
         t.draw(|f| self.sh.draw(f)).unwrap();
@@ -851,6 +907,7 @@ impl S {
     }
 }
 
+/// Alanlar eklenir, geçilir, kapatılır; belgeleri birbirine karışmaz.
 #[test]
 fn workspaces() {
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -914,6 +971,7 @@ fn workspaces() {
     assert!(s.sh.quit);
 }
 
+/// Klasör seçici alt klasöre girer ve klasörü açar.
 #[test]
 fn folder_picker() {
     let mut t = T::new(&[("alt/x", ""), ("diger/y", "")], 120, 40);
@@ -937,10 +995,12 @@ fn folder_picker() {
     assert!(super::menus::typed_folders(&top).len() > 1);
 }
 
+/// Geçici klasörün bağlardan arınmış yolu.
 fn real(d: &tempfile::TempDir) -> PathBuf {
     strip_unc(d.path().canonicalize().unwrap())
 }
 
+/// Oturum kaydedilir, açılır, üzerine yazılır ve silinir.
 #[test]
 fn sessions_flow() {
     use crate::sessions::Sessions;
@@ -1025,6 +1085,7 @@ fn sessions_flow() {
     assert!(!l.named.contains_key("iş") && s.sh.session.is_none() && s.sh.apps.len() == 2);
 }
 
+/// 0.2'nin oturum biçimi okunur.
 #[test]
 fn old_session_format() {
     let mut t = T::new(&[("a.rs", "bir\n"), ("b.rs", "iki\n")], 120, 30);
@@ -1050,6 +1111,7 @@ fn old_session_format() {
     assert!(t.screen().contains("bir"), "{}", t.screen());
 }
 
+/// Tek dosyayla açılan pencerede kenar paneli kapalıdır.
 #[test]
 fn single_file_window() {
     let d = tempfile::tempdir().unwrap();
@@ -1101,6 +1163,7 @@ fn single_file_window() {
     assert_eq!(s.sh.apps.len(), 1);
 }
 
+/// Graf istenmeden kurulmaz.
 #[test]
 fn graph_builds_on_request() {
     let files = [("a.rs", "fn a() { hesapla_iki(); }\n"), ("b.rs", "pub fn hesapla_iki() {}\n")];
@@ -1134,6 +1197,7 @@ fn graph_builds_on_request() {
     t.until("sekme", |t| t.a.graph_ready);
 }
 
+/// Commit sayfası mesajı ve dosya farklarını gösterir.
 #[test]
 fn commit_page() {
     let body: String = (1..40).map(|i| format!("satır {i}\n")).collect();
@@ -1177,6 +1241,7 @@ fn commit_page() {
     assert!(t.screen().contains("src/a.rs") && t.screen().contains("+2"), "{}", t.screen());
 }
 
+/// Özet paneli tanımları gösterir, süzer ve imleci izler.
 #[test]
 fn outline_panel() {
     let code =
@@ -1220,6 +1285,7 @@ fn outline_panel() {
     assert_eq!(line(&mut t), 2);
 }
 
+/// Sığmayan panel adları `⋯` altında toplanır.
 #[test]
 fn panel_names_collapse_when_narrow() {
     let mut t = T::new(&[("a.rs", "")], 120, 30);
@@ -1243,6 +1309,7 @@ fn panel_names_collapse_when_narrow() {
     }
 }
 
+/// Çalıştırma: seçim, kaydetme sorusu, bitiş, hata ve durdurma.
 #[cfg(unix)]
 #[test]
 fn run_button_flow() {
@@ -1307,6 +1374,7 @@ fn run_button_flow() {
     assert!(t.a.terms.is_empty() && !t.a.term_open);
 }
 
+/// Dil paketi uygulanır, elle girilen program yolu hatırlanır.
 #[cfg(unix)]
 #[test]
 fn language_pack_and_program_path() {
@@ -1351,6 +1419,7 @@ fn language_pack_and_program_path() {
     assert!(t.toast().contains("balta.toml") && t.a.packs.is_empty());
 }
 
+/// Boşluklu klasörde komut her sistemde çalışır.
 #[test]
 fn runs_on_every_system() {
     let mut t = T::new(&[("iki söz/a.txt", "x")], 120, 30);
@@ -1363,6 +1432,7 @@ fn runs_on_every_system() {
     assert!(!t.a.is_running() && t.a.terms.len() == 1);
 }
 
+/// Baytları dosyaya yazıp hex olarak açar.
 fn hexed(name: &str, b: &[u8], w: u16, h: u16) -> T {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join(name), b).unwrap();
@@ -1373,6 +1443,7 @@ fn hexed(name: &str, b: &[u8], w: u16, h: u16) -> T {
     t
 }
 
+/// Baytlar değiştirilir, geri alınır, aranır ve kaydedilir.
 #[test]
 fn hex_editing() {
     let body: Vec<u8> = (0..=255).cycle().take(4096).collect();
@@ -1432,6 +1503,7 @@ fn hex_editing() {
     t.until("yenilendi", |t| t.screen().contains("00 79 65 6e 69"));
 }
 
+/// Kaydedilmemiş bayt kapatırken sorulur; hex sekmesi oturumda saklanır.
 #[test]
 fn hex_close_and_session() {
     let mut t = hexed("v.bin", b"\0\x01\x02\x03", 60, 24);
@@ -1496,6 +1568,7 @@ fn hex_close_and_session() {
     std::fs::set_permissions(&p, m).unwrap();
 }
 
+/// Metinler ve Bilgi listeleri açılır, satırları adrese götürür.
 #[test]
 fn hex_strings_and_info() {
     let exe = std::env::current_exe().unwrap();

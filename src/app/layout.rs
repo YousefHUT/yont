@@ -2,9 +2,12 @@
 
 use ratatui::layout::Rect;
 
+/// Pencere biçimi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
+    /// Geniş: panel yanda.
     Wide,
+    /// Dar ama yatay: panel yanda, daha az yer kaplar.
     Compact,
     /// Dikey pencere: paneller editörün altındadır.
     Tall,
@@ -13,25 +16,34 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// Paneller editörün altında açılır.
     pub fn tall(self) -> bool {
         matches!(self, Self::Tall | Self::Mobile)
     }
 }
 
+/// Çizim için gereken en küçük pencere.
 pub const MIN: (u16, u16) = (40, 12);
 /// Bundan kısa dikey pencerede panel editörün yerini alır.
 pub const SHORT: u16 = 30;
 /// Alt alta iki bölme için gereken satır.
 const TWO_PANES: u16 = 16;
 
+/// Yerleşimi belirleyen durum.
 pub struct Input {
     /// Üst satırdaki menünün genişliği.
     pub menu: u16,
+    /// Kenar paneli açık.
     pub sidebar: bool,
+    /// Kenar panelinin istenen genişliği.
     pub sidebar_width: u16,
+    /// Bölme sayısı.
     pub panes: usize,
+    /// Etkin bölme.
     pub active_pane: usize,
+    /// Terminal paneli açık.
     pub terminal: bool,
+    /// Terminalin istenen yüksekliği.
     pub terminal_height: u16,
     /// Dikeyde ikisi de açıksa odaktaki panel görünür.
     pub terminal_first: bool,
@@ -43,33 +55,46 @@ pub struct Input {
     pub panel_height: Option<u16>,
 }
 
+/// Bir bölmenin alanları.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pane {
+    /// Sekme satırı.
     pub tabs: Rect,
+    /// İçerik.
     pub body: Rect,
     /// `App::panes` içindeki sıra.
     pub index: usize,
 }
 
+/// Penceredeki bütün alanlar.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layout {
+    /// Pencere biçimi.
     pub mode: Mode,
+    /// Pencere çizilemeyecek kadar küçük.
     pub too_small: bool,
     /// Açık panel editörü örtüyor.
     pub covered: bool,
+    /// Görünen bölmeler.
     pub panes: Vec<Pane>,
     /// Menü, sekmelerle aynı satırı paylaşır; ikinci bir satır açılmaz.
     pub menu: Option<Rect>,
+    /// Kenar paneli.
     pub sidebar: Option<Rect>,
+    /// Terminal paneli.
     pub terminal: Option<Rect>,
+    /// Durum satırı.
     pub status: Option<Rect>,
+    /// Dikey pencerede alttaki Menü düğmesi.
     pub nav: Option<Rect>,
     /// Sürüklenebilir ayraçlar.
     pub split_x: Option<Rect>,
+    /// Altta açılan panelin sürüklenen kenarı.
     pub split_y: Option<Rect>,
 }
 
 impl Layout {
+    /// Pencere dikey.
     pub fn vertical(&self) -> bool {
         self.mode.tall()
     }
@@ -82,6 +107,7 @@ impl Layout {
     }
 }
 
+/// Boyuta göre pencere biçimi.
 pub fn mode(w: u16, h: u16) -> Mode {
     if w < 60 {
         Mode::Mobile
@@ -95,6 +121,7 @@ pub fn mode(w: u16, h: u16) -> Mode {
     }
 }
 
+/// Alanları hesaplar.
 pub fn compute(a: Rect, i: &Input) -> Layout {
     let mode = mode(a.width, a.height);
     let mut l = Layout {
@@ -199,6 +226,7 @@ pub fn compute(a: Rect, i: &Input) -> Layout {
     l
 }
 
+/// Bölmeyi sekme satırı ve içerik olarak ekler.
 fn push(l: &mut Layout, r: Rect, index: usize) {
     l.panes.push(Pane {
         tabs: Rect { height: 1, ..r },
@@ -211,6 +239,7 @@ fn push(l: &mut Layout, r: Rect, index: usize) {
 mod tests {
     use super::*;
 
+    /// Testlerin ortak yerleşim isteği.
     fn input(full: bool, panes: usize, sidebar: bool, terminal: bool) -> Input {
         Input {
             menu: 26,
@@ -227,10 +256,12 @@ mod tests {
         }
     }
 
+    /// İki bölme, panel ve terminal açıkken yerleşim.
     fn at(w: u16, h: u16) -> Layout {
         compute(Rect::new(0, 0, w, h), &input(false, 2, true, true))
     }
 
+    /// Yatay pencerelerde bölmeler ve panel yan yana durur.
     #[test]
     fn wide_sizes() {
         let l = at(200, 50);
@@ -242,6 +273,7 @@ mod tests {
         assert_eq!(l.panes[0].body.x, l.panes[1].body.x);
     }
 
+    /// Dikey pencerelerde bölmeler ve panel alt alta durur.
     #[test]
     fn tall_sizes() {
         let l = at(96, 64);
@@ -263,6 +295,7 @@ mod tests {
         assert!(!l.too_small && at(39, 12).too_small && at(40, 11).too_small);
     }
 
+    /// Tam ekran panel, sekmelerle durum satırı arasını kaplar.
     #[test]
     fn full_screen_panel() {
         for (w, h) in [(96, 64), (45, 40), (40, 12)] {
@@ -281,6 +314,7 @@ mod tests {
         }
     }
 
+    /// Hiçbir boyutta alanlar pencereden taşmaz ve üst üste binmez.
     #[test]
     fn areas_stay_inside_and_apart() {
         for (w, h) in (40..=220).step_by(4).flat_map(|w| (12..=80).map(move |h| (w, h))) {

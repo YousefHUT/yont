@@ -10,29 +10,42 @@ use ratatui::style::{Color, Modifier, Style};
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
+/// Görünümün kaydırma yeri.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Scroll {
+    /// Üstteki belge satırı.
     pub line: usize,
     /// Bölünmüş satırın kaçıncı parçası.
     pub row: usize,
+    /// Yatay kaydırma, sütunla.
     pub col: usize,
 }
 
+/// Ekrandaki bir satır; uzun belge satırı birkaç parçaya bölünebilir.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Row {
+    /// Belge satırı.
     pub line: usize,
     /// Satır içi karakter aralığı.
     pub start: usize,
+    /// Parçanın bittiği sütun.
     pub end: usize,
+    /// Belge satırının ilk parçası; satır numarası burada görünür.
     pub first: bool,
 }
 
+/// Metnin ekrandaki yerleşimi.
 #[derive(Debug, Clone, Default)]
 pub struct Geometry {
+    /// Metnin çizildiği alan.
     pub text: Rect,
+    /// Satır numarası sütununun genişliği.
     pub gutter: u16,
+    /// Ekrandaki satırlar.
     pub rows: Vec<Row>,
+    /// Kaydırma yeri.
     pub scroll: Scroll,
+    /// Uzun satırlar bölünüyor.
     pub wrap: bool,
 }
 
@@ -72,10 +85,12 @@ pub fn wrap_starts(line: &str, width: usize, tab: usize) -> Vec<usize> {
     out
 }
 
+/// Satırın ekran parçalarının başladığı sütunlar.
 fn starts(b: &Buffer, line: usize, width: usize, wrap: bool) -> Vec<usize> {
     if wrap { wrap_starts(&b.line(line), width, b.indent.width) } else { vec![0] }
 }
 
+/// Sütunun düştüğü parça.
 fn row_of(starts: &[usize], col: usize) -> usize {
     starts.partition_point(|s| *s <= col) - 1
 }
@@ -103,6 +118,7 @@ fn up(
     (line, row)
 }
 
+/// Görünümü `delta` ekran satırı kaydırır.
 pub fn scroll_by(b: &Buffer, s: &mut Scroll, delta: isize, width: usize, wrap: bool) {
     if delta < 0 {
         (s.line, s.row) = up(b, s.line, s.row, -delta as usize, width, wrap);
@@ -156,10 +172,12 @@ pub fn follow(b: &Buffer, s: &mut Scroll, area: Rect, wrap: bool) {
     }
 }
 
+/// Satır numarası sütununun gereken genişliği.
 pub fn gutter_width(b: &Buffer, numbers: bool) -> u16 {
     if numbers { b.len_lines().to_string().len().max(2) as u16 + 3 } else { 2 }
 }
 
+/// Alana sığan satırları hesaplar.
 pub fn geometry(b: &Buffer, area: Rect, s: Scroll, wrap: bool, numbers: bool) -> Geometry {
     let gutter = gutter_width(b, numbers).min(area.width / 2);
     // Sağdaki sütun kaydırma çubuğudur.
@@ -207,6 +225,7 @@ impl Geometry {
         b.pos_at(r.line, r.start + c)
     }
 
+    /// Metin konumunun ekrandaki yeri; görünmüyorsa `None`.
     pub fn screen_of(&self, b: &Buffer, pos: usize) -> Option<(u16, u16)> {
         let (line, col) = b.line_col(pos);
         let i =
@@ -264,32 +283,48 @@ pub fn visual_move(b: &mut Buffer, width: usize, down: bool, extend: bool) {
     b.set_carets(carets);
 }
 
+/// Dikey hareketten sonraki imleç; `goal` istenen sütunu korur.
 fn end_caret(c: &Caret, head: usize, extend: bool, goal: usize) -> Caret {
     Caret { head, anchor: if extend { c.anchor } else { head }, goal: Some(goal) }
 }
 
 /// Metnin üstüne binen renkler: (karakter aralığı, biçim değişikliği).
 pub struct Layer {
+    /// Renklenecek karakterler.
     pub range: Range<usize>,
+    /// Zemin rengi.
     pub bg: Option<Color>,
+    /// Yazı rengi.
     pub fg: Option<Color>,
+    /// Alt çizgi rengi.
     pub underline: Option<Color>,
 }
 
+/// Editörü çizmek için gerekenler.
 pub struct Paint<'a> {
+    /// Geçerli tema.
     pub theme: &'a Theme,
+    /// Satırın kod renkleri.
     pub spans: &'a dyn Fn(usize) -> Option<Spans>,
+    /// Seçim ve arama gibi üst renkler.
     pub layers: Vec<Layer>,
+    /// Son commit'e göre değişen parçalar.
     pub hunks: &'a [Hunk],
+    /// Bu oturumda ya da dışarıdan değişen satırlar.
     pub marks: &'a [Range<usize>],
     /// Satır başındaki uyarı işareti rengi.
     pub signs: &'a dyn Fn(usize) -> Option<Color>,
+    /// Satır numaraları çizilir.
     pub numbers: bool,
+    /// Girinti çizgileri çizilir.
     pub guides: bool,
+    /// Klavye bu bölmede.
     pub focused: bool,
+    /// Kaydırma çubuğu çizilir.
     pub scrollbar: bool,
 }
 
+/// Metni, satır numaralarını ve işaretleri çizer.
 pub fn draw(cells: &mut Cells, area: Rect, b: &Buffer, g: &Geometry, p: &Paint) {
     let t = p.theme;
     let tab = b.indent.width;
@@ -468,6 +503,7 @@ pub fn draw(cells: &mut Cells, area: Rect, b: &Buffer, g: &Geometry, p: &Paint) 
     }
 }
 
+/// Kaydırma çubuğunu çizer; içerik sığıyorsa çizmez.
 pub fn scrollbar(cells: &mut Cells, r: Rect, total: usize, top: usize, view: usize, t: &Theme) {
     if total <= view || r.height == 0 {
         return;
@@ -493,6 +529,7 @@ pub fn minimap(
     hits: &[Range<usize>],
     t: &Theme,
 ) -> usize {
+    /// Braille karakterindeki noktaların bitleri: satır, sütun.
     const BITS: [[u8; 2]; 4] = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
     let n = b.len_lines();
     let cap = r.height as usize * 4;
@@ -579,6 +616,7 @@ pub fn minimap(
     top
 }
 
+/// İki rengi karıştırır; `k` yüzde olarak ilk rengin payıdır.
 pub fn mix(a: Color, b: Color, k: u16) -> Color {
     match (a, b) {
         (Color::Rgb(a, b, c), Color::Rgb(x, y, z)) => {
@@ -599,6 +637,7 @@ pub fn scrollbar_line(r: Rect, y: u16, total: usize, view: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// Minimap imleci izleyerek kayar ve satırları noktalarla gösterir.
     #[test]
     fn minimap_scroll_and_dots() {
         let area = Rect::new(0, 0, 10, 5);
@@ -615,6 +654,7 @@ mod tests {
         assert_ne!(c[(9, ((196 - top) / 4) as u16)].bg, t.raised);
     }
 
+    /// Uzun satır kelime sınırından, kelime sığmıyorsa ortasından bölünür.
     #[test]
     fn wrapping() {
         assert_eq!(wrap_starts("bir iki üç dört", 8, 4), [0, 8]);
@@ -624,6 +664,7 @@ mod tests {
         assert_eq!(wrap_starts("kısa", 80, 4), [0]);
     }
 
+    /// Ekrandaki her karakterden metne, metinden ekrana dönüş aynı yeri verir.
     #[test]
     fn screen_text_round_trip() {
         for (text, wrap) in [
@@ -648,6 +689,7 @@ mod tests {
         }
     }
 
+    /// İmleç nereye giderse gitsin görünür kalır.
     #[test]
     fn caret_stays_visible() {
         let text: String =
@@ -666,6 +708,7 @@ mod tests {
         }
     }
 
+    /// Bölünmüş satırda yukarı ve aşağı, ekrandaki satıra göre gider.
     #[test]
     fn visual_movement() {
         let mut b = Buffer::from_text("bir iki üç dört\nx");

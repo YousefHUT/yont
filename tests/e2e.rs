@@ -8,19 +8,28 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Gerçek terminalde çalışan yont.
 struct Yont {
+    /// Ekranın çözülmüş içeriği.
     screen: Arc<Mutex<vt100::Parser>>,
+    /// Programın yazdığı ham baytlar.
     raw: Arc<Mutex<Vec<u8>>>,
+    /// Klavye ucu.
     input: Box<dyn Write + Send>,
+    /// Süreç.
     child: Box<dyn portable_pty::Child + Send + Sync>,
+    /// Boyutun değiştirildiği uç.
     master: Box<dyn portable_pty::MasterPty + Send>,
+    /// Ayar ve durum klasörü; test bitince silinir.
     home: tempfile::TempDir,
 }
 
+/// Boş ayarlarla başlatır.
 fn start(root: &Path, args: &[&str], w: u16, h: u16) -> Yont {
     start_in(tempfile::tempdir().unwrap(), root, args, w, h)
 }
 
+/// Verilen ayar klasörüyle başlatır.
 fn start_in(home: tempfile::TempDir, root: &Path, args: &[&str], w: u16, h: u16) -> Yont {
     let pair = native_pty_system()
         .openpty(PtySize { rows: h, cols: w, pixel_width: 0, pixel_height: 0 })
@@ -43,7 +52,7 @@ fn start_in(home: tempfile::TempDir, root: &Path, args: &[&str], w: u16, h: u16)
     c.args(args);
     c.cwd(root);
     c.env("YONT_HOME", home.path());
-    c.env("YONT_PANO", "bellek");
+    c.env("YONT_CLIPBOARD", "bellek");
     c.env("SHELL", "/bin/sh");
     c.env("TERM", "xterm-256color");
     c.env("COLORTERM", "truecolor");
@@ -69,16 +78,20 @@ fn start_in(home: tempfile::TempDir, root: &Path, args: &[&str], w: u16, h: u16)
 }
 
 impl Yont {
+    /// Ekrandaki yazılar.
     fn text(&self) -> String {
         self.screen.lock().unwrap().screen().contents()
     }
+    /// Klavyeden gelmiş gibi bayt gönderir.
     fn send(&mut self, s: &str) {
         self.input.write_all(s.as_bytes()).unwrap();
         self.input.flush().unwrap();
     }
+    /// Yazı görünene kadar bekler.
     fn wait(&self, s: &str) {
         self.until(s, |t| t.contains(s));
     }
+    /// Koşul sağlanana kadar bekler; olmazsa ekranı yazıp düşer.
     fn until(&self, what: &str, f: impl Fn(&str) -> bool) {
         let end = Instant::now() + Duration::from_secs(10);
         while !f(&self.text()) {
@@ -86,6 +99,7 @@ impl Yont {
             std::thread::sleep(Duration::from_millis(15));
         }
     }
+    /// Ekranda yazan metne tıklar.
     fn click(&mut self, s: &str) {
         let t = self.text();
         let (y, l) = t
@@ -96,6 +110,7 @@ impl Yont {
         let x = l[..l.find(s).unwrap()].chars().count() + 2;
         self.send(&format!("\x1b[<0;{x};{}M\x1b[<0;{x};{}m", y + 1, y + 1));
     }
+    /// Kapanmasını bekler.
     fn exit(&mut self) {
         let end = Instant::now() + Duration::from_secs(5);
         while self.child.try_wait().unwrap().is_none() {
@@ -106,11 +121,13 @@ impl Yont {
 }
 
 impl Drop for Yont {
+    /// Test yarıda kalırsa süreci kapatır.
     fn drop(&mut self) {
         let _ = self.child.kill();
     }
 }
 
+/// Dosya açılır, yazılır, kaydedilir; çıkınca terminal eski hâline döner.
 #[test]
 fn open_type_save_quit() {
     let t = tempfile::tempdir().unwrap();
@@ -143,6 +160,7 @@ fn open_type_save_quit() {
     }
 }
 
+/// Boyut değişimi çökme yaratmaz, öldürülen yont'un metni geri gelir.
 #[test]
 fn resizes_and_recovers_after_crash() {
     let t = tempfile::tempdir().unwrap();
@@ -171,6 +189,7 @@ fn resizes_and_recovers_after_crash() {
     y.wait("yeni eski");
 }
 
+/// Terminaldeki programın değiştirdiği dosya yenilenir.
 #[test]
 fn terminal_program_edits_file() {
     let t = tempfile::tempdir().unwrap();
@@ -189,6 +208,7 @@ fn terminal_program_edits_file() {
     );
 }
 
+/// İngilizce arayüzde Türkçe metin kalmaz.
 #[test]
 fn english_interface() {
     let t = tempfile::tempdir().unwrap();
@@ -211,6 +231,7 @@ fn english_interface() {
     y.wait("yont shortcuts");
 }
 
+/// Her dilde menü ve paneller çizilir.
 #[test]
 fn all_languages() {
     // Her dilde menü adı görünmeli, menüler ve paneller geniş ve dar ekranda çizilebilmeli.
@@ -258,6 +279,7 @@ fn all_languages() {
     }
 }
 
+/// `--continue` ve `--session` pencereyi geri açar.
 #[test]
 fn session_options() {
     let t = tempfile::tempdir().unwrap();
@@ -319,6 +341,7 @@ fn session_options() {
     }
 }
 
+/// Terminalsiz başlatma, seçili terminalde yeniden açar.
 #[cfg(target_os = "linux")]
 #[test]
 fn start_without_terminal() {

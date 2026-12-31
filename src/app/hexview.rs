@@ -14,16 +14,24 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use unicode_width::UnicodeWidthStr;
 
+/// Hex sekmesinin görünümü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
+    /// Baytlar ve karşılık gelen karakterler.
     Bytes,
+    /// Dosyada geçen yazılar.
     Strings,
+    /// Program bilgisi.
     Info,
 }
 
+/// Bayt bayt açılmış dosyanın sekmesi.
 pub struct HexTab {
+    /// Dosya ve kaydedilmemiş baytlar.
     pub f: HexFile,
+    /// Seçili görünüm.
     pub mode: Mode,
+    /// İmlecin adresi.
     pub pos: u64,
     /// Onaltılık basamağın ikincisinde mi.
     low: bool,
@@ -31,18 +39,27 @@ pub struct HexTab {
     ascii: bool,
     /// Görünen ilk satırın adresi.
     top: u64,
+    /// Bir satırdaki bayt sayısı.
     cols: u64,
+    /// Ekrana sığan satır sayısı.
     rows: u64,
+    /// Bulunan metinler ve sınıra takılıp takılmadığı; okunmadıysa `None`.
     strings: Option<Arc<(Vec<Str>, bool)>>,
+    /// Program bilgisi satırları; okunmadıysa `None`.
     info: Option<Arc<Vec<Row>>>,
+    /// Listeyi süzen metin.
     pub filter: String,
     /// Yazılar ve Bilgi listelerinde seçim ve kaydırma.
     sel: usize,
+    /// Listede üstteki satır.
     scroll: usize,
+    /// Aranan baytlar.
     needle: Vec<u8>,
+    /// Arka planda okuma ya da arama sürüyor.
     busy: bool,
     /// İçerik değiştikçe artar.
     r#gen: u32,
+    /// Süzülmüş satırlar ve neye göre süzüldükleri.
     list: (Option<ListKey>, Vec<usize>),
 }
 
@@ -63,11 +80,13 @@ fn hex_col(i: u64) -> u16 {
     10 + (i * 3 + i / 8) as u16
 }
 
+/// Karakter sütunundaki `i` numaralı baytın yeri.
 fn ascii_col(i: u64, cols: u64) -> u16 {
     hex_col(cols - 1) + 4 + i as u16
 }
 
 impl HexTab {
+    /// İmleci adrese taşır.
     fn go(&mut self, pos: u64) {
         self.pos = pos.min(self.f.len.saturating_sub(1));
         self.low = false;
@@ -80,6 +99,7 @@ impl HexTab {
         self.r#gen += 1;
     }
 
+    /// İmleci görünür tutacak kadar kaydırır.
     fn follow(&mut self) {
         let row = self.pos / self.cols * self.cols;
         let page = self.rows.max(1) * self.cols;
@@ -118,6 +138,7 @@ impl HexTab {
         &self.list.1
     }
 
+    /// Listedeki satırın gösterdiği adres.
     fn target(&self, i: usize) -> Option<u64> {
         match self.mode {
             Mode::Bytes => None,
@@ -154,6 +175,7 @@ fn inspect(b: &[u8], at: u64) -> String {
 }
 
 impl App {
+    /// Etkin sekme hex ise o.
     fn hex_tab(&mut self) -> Option<&mut HexTab> {
         let p = &mut self.panes[self.pane];
         match p.tabs.get_mut(p.active) {
@@ -162,6 +184,7 @@ impl App {
         }
     }
 
+    /// Bütün bölmelerdeki hex sekmeleri.
     pub fn hex_tabs(&mut self) -> impl Iterator<Item = &mut HexTab> {
         self.panes.iter_mut().flat_map(|p| &mut p.tabs).filter_map(|t| match t {
             Tab::Hex(h) => Some(&mut **h),
@@ -169,6 +192,7 @@ impl App {
         })
     }
 
+    /// Dosyayı hex olarak açar; açılmazsa bildirir.
     pub fn make_hex(&mut self, path: &Path, pos: u64) -> Option<Tab> {
         match HexFile::open(path) {
             Ok(f) => {
@@ -275,6 +299,7 @@ impl App {
         true
     }
 
+    /// Kaç baytın değişeceğini söyleyip kaydetmeyi sorar.
     fn hex_ask_save(&mut self) {
         let Some(h) = self.hex_tab() else { return };
         let (n, name) = (h.f.dirty(), shell::name(&h.f.path));
@@ -284,6 +309,7 @@ impl App {
         );
     }
 
+    /// Değişen baytları dosyaya yazar. `force` dışarıdan değişmiş dosyaya da yazar.
     pub fn hex_save(&mut self, force: bool) -> bool {
         let Some(h) = self.hex_tab() else { return false };
         let (path, name) = (h.f.path.clone(), shell::name(&h.f.path));
@@ -320,6 +346,7 @@ impl App {
         false
     }
 
+    /// Dosyayı diskten yeniden okur.
     pub fn hex_reload(&mut self) {
         let Some(h) = self.hex_tab() else { return };
         let r = h.f.reload();
@@ -354,6 +381,7 @@ impl App {
         self.close_tab(self.pane, i);
     }
 
+    /// Baytlar, Metinler ve Bilgi arasında geçer.
     pub fn hex_mode(&mut self, m: Mode) {
         self.focus = Focus::Editor;
         if let Some(h) = self.hex_tab() {
@@ -397,6 +425,7 @@ impl App {
         );
     }
 
+    /// Metin ya da bayt dizisi aramasını başlatır.
     pub fn hex_search(&mut self, q: &str) {
         if let Some(h) = self.hex_tab() {
             h.needle = hex::needle(q);
@@ -404,6 +433,7 @@ impl App {
         }
     }
 
+    /// Sonraki ya da önceki eşleşmeyi arka planda arar.
     fn hex_find(&mut self, forward: bool) {
         let Some(h) = self.hex_tab() else { return };
         if h.needle.is_empty() || h.f.len == 0 {
@@ -423,6 +453,7 @@ impl App {
         );
     }
 
+    /// Yazılan adrese gider.
     pub fn hex_goto(&mut self, s: &str) {
         let Some(a) = hex::address(s) else {
             return self.say(Level::Bad, s!("Adres anlaşılamadı", "Could not read the address"));
@@ -433,6 +464,7 @@ impl App {
         }
     }
 
+    /// Hex sekmesindeki tuşlar; işlenmeyen tuşta `false`.
     pub fn hex_key(&mut self, k: &KeyEvent, cmd: Option<Command>) -> bool {
         let page = self.panes[self.pane].area.height.max(4) as i64 - 3;
         let Some(h) = self.hex_tab() else { return false };
@@ -490,6 +522,7 @@ impl App {
         }
     }
 
+    /// Metinler ve Bilgi listelerindeki tuşlar.
     fn hex_list_key(&mut self, k: &KeyEvent, plain: bool, page: usize) -> bool {
         let Some(h) = self.hex_tab() else { return false };
         if !plain {
@@ -562,6 +595,7 @@ impl App {
         }
     }
 
+    /// Görünümü `d` satır kaydırır.
     pub fn hex_scroll(h: &mut HexTab, d: isize) {
         if h.mode == Mode::Bytes {
             let rows = h.f.len.div_ceil(h.cols);
@@ -581,6 +615,7 @@ impl App {
         }
     }
 
+    /// Kaydırma çubuğundan verilen satıra gider.
     pub fn hex_jump(h: &mut HexTab, line: usize) {
         match h.mode {
             Mode::Bytes => h.top = line as u64 * h.cols,
@@ -588,6 +623,7 @@ impl App {
         }
     }
 
+    /// Hex sekmesini çizer, imlecin ekrandaki yerini döndürür.
     pub fn draw_hex(&mut self, c: &mut Cells, r: Rect, k: usize, on: bool) -> Option<(u16, u16)> {
         self.hex_load(k);
         let t = self.theme;

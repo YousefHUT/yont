@@ -116,6 +116,7 @@ pub fn edit_command(b: &mut Buffer, c: Command, page: usize, pair: bool, single:
     }
 }
 
+/// Uzantının satır yorumu işareti.
 fn comment_token(ext: &str) -> &'static str {
     match ext {
         "py" | "sh" | "bash" | "fish" | "zsh" | "rb" | "toml" | "yaml" | "yml" | "gd" | "r"
@@ -130,10 +131,12 @@ fn comment_token(ext: &str) -> &'static str {
 }
 
 impl App {
+    /// Sayfa tuşlarının atladığı satır sayısı.
     pub fn page(&self) -> usize {
         (self.panes[self.pane].geom.text.height as usize).saturating_sub(2).max(1)
     }
 
+    /// Komutu çalıştırır; düzenleme komutları editöre gider.
     pub fn run(&mut self, c: Command) {
         use Command as C;
         if self.hex_command(c) {
@@ -601,12 +604,14 @@ impl App {
         }
     }
 
+    /// Metin değişince imleci görünür tutar ve bağlı görünümleri yeniler.
     pub fn edited(&mut self) {
         self.panes[self.pane].follow = true;
         self.after_edit();
         self.sync_find();
     }
 
+    /// Açık belge; salt okunursa kullanıcıya söyler ve `None` döner.
     pub fn editable(&mut self) -> Option<&mut Doc> {
         if self.current_doc()?.d.read_only {
             self.say(Level::Bad, s!("Dosya salt okunur açık", "This file is open read-only"));
@@ -615,6 +620,7 @@ impl App {
         self.current_doc()
     }
 
+    /// Markdown listesinde Enter: yeni madde açar ya da boş maddeyi bitirir.
     fn list_newline(&mut self) -> bool {
         let Some(d) = self.current_doc() else { return false };
         let b = &mut d.d.buffer;
@@ -636,6 +642,7 @@ impl App {
         }
     }
 
+    /// Yazılan karakteri ekler; gerekirse parantezi kapatır.
     pub fn type_char(&mut self, ch: char) {
         let pair = self.cfg.auto_pair;
         let Some(d) = self.editable() else { return };
@@ -646,6 +653,7 @@ impl App {
         self.after_type(ch);
     }
 
+    /// Yazdıktan sonra tamamlama listesini açar, süzer ya da kapatır.
     fn after_type(&mut self, ch: char) {
         if self.completion.is_some() {
             if words::is_word(ch) || ch == '/' || ch == ' ' && self.in_wiki().is_some() {
@@ -708,6 +716,7 @@ impl App {
         }
     }
 
+    /// Giriş alanındaki metin değişince sonuçları yeniler.
     pub fn field_changed(&mut self) {
         if self.overlay.is_some() {
             return self.refilter();
@@ -727,6 +736,7 @@ impl App {
         }
     }
 
+    /// Panodaki metni odaktaki alana yapıştırır.
     pub fn paste(&mut self, s: &str) {
         if s.is_empty() {
             return;
@@ -766,6 +776,7 @@ impl App {
         }
     }
 
+    /// Esc: en üstteki açık şeyi kapatır, yoksa seçimi kaldırır.
     fn escape(&mut self) {
         if self.completion.take().is_some()
             || self.hover.take().is_some()
@@ -791,6 +802,7 @@ impl App {
 
     // ---- kaydetme ve kapatma ----
 
+    /// Belgeyi kaydeder; yolu yoksa ya da diskte değiştiyse sorar.
     pub fn save(&mut self, id: u64, force: bool) -> bool {
         let auto = self.cfg.format_on_save;
         let Some(d) = self.doc_mut(id) else { return false };
@@ -840,6 +852,7 @@ impl App {
         false
     }
 
+    /// Kaydedilecek yolu sorar; `close` ise kaydettikten sonra belge kapanır.
     fn ask_save_as(&mut self, id: u64, close: bool) {
         let v =
             self.doc(id).and_then(|d| d.d.path.as_ref()).map(|p| self.rel(p)).unwrap_or_default();
@@ -851,6 +864,7 @@ impl App {
         );
     }
 
+    /// Sekmeyi kapatır; kaydedilmemiş değişiklik varsa sorar.
     pub fn close_tab(&mut self, pane: usize, i: usize) {
         let Some(t) = self.panes.get(pane).and_then(|p| p.tabs.get(i)) else { return };
         if let Tab::Hex(h) = t
@@ -904,6 +918,7 @@ impl App {
         self.tidy_panes();
     }
 
+    /// Kaydedilmemiş dosya ya da çalışan süreç varsa sorarak çıkar.
     pub fn ask_quit(&mut self) {
         let mut v = self.dirty_names();
         v.extend(self.other_dirty.iter().cloned());
@@ -939,6 +954,7 @@ impl App {
         );
     }
 
+    /// Paneli açar ve odağı ona verir.
     pub fn show_panel(&mut self, p: Panel) {
         self.panel = p;
         self.set_side(true);
@@ -951,6 +967,7 @@ impl App {
 
     // ---- bölmeler ----
 
+    /// Editörü ikiye böler ya da iki bölmeyi birleştirir.
     fn toggle_split(&mut self) {
         if self.panes.len() > 1 {
             let tail = self.panes.pop().unwrap();
@@ -1007,6 +1024,7 @@ impl App {
         self.sync_find();
     }
 
+    /// Açık dosyanın önizleme sekmesini açar ya da kapatır.
     fn toggle_preview(&mut self) {
         let find = |a: &App| {
             a.panes.iter().enumerate().find_map(|(k, p)| {
@@ -1048,6 +1066,7 @@ impl App {
 
     // ---- metin işleri ----
 
+    /// Seçimin, seçim yoksa dosyanın girintisini yeniden kurar.
     fn restructure(&mut self) {
         let Some(d) = self.editable() else { return };
         let ext = d.d.ext();
@@ -1075,6 +1094,7 @@ impl App {
         }
     }
 
+    /// Girinti türü ve genişliği listesi.
     fn indent_menu(&mut self) {
         let Some(d) = self.current_doc() else { return };
         let cur = d.d.buffer.indent;
@@ -1103,6 +1123,7 @@ impl App {
         )));
     }
 
+    /// Satırdaki görev kutusunu işaretler ya da boşaltır.
     pub fn toggle_task(&mut self, line: usize) {
         let Some(id) = self.current() else { return };
         let Some(d) = self.doc_mut(id).filter(|d| !d.d.read_only) else { return };
@@ -1114,6 +1135,7 @@ impl App {
         }
     }
 
+    /// İmlecin bulunduğu Markdown tablosunu hizalar.
     fn align_table(&mut self) {
         let Some(d) = self.editable() else { return };
         let b = &mut d.d.buffer;
@@ -1146,6 +1168,7 @@ impl App {
 
     // ---- bulma ----
 
+    /// Dosyada arama alanını açar; seçili metin aranacak metin olur.
     fn open_find(&mut self, replace: bool) {
         self.focus = Focus::Editor;
         let Some(d) = self.current_doc() else { return };
@@ -1216,6 +1239,7 @@ impl App {
         }
     }
 
+    /// Sonraki ya da önceki sonuca gider.
     pub fn find_step(&mut self, next: bool) {
         if self.find.is_none() {
             return self.open_find(false);
@@ -1235,6 +1259,7 @@ impl App {
         }
     }
 
+    /// Bulunan metnin yerine yazılacak metin; düzenli ifadede gruplar açılır.
     fn replacement(q: &project::Query, with: &str, text: &str) -> String {
         match q.compile() {
             Ok(re) if q.regex => re.replace(text, with).into_owned(),
@@ -1242,6 +1267,7 @@ impl App {
         }
     }
 
+    /// Seçili sonucu değiştirip sonrakine geçer.
     pub fn replace_one(&mut self) {
         let Some(f) = &self.find else { return };
         let (hits, q, with) = (f.hits.clone(), f.q.clone(), f.replace.text());
@@ -1255,6 +1281,7 @@ impl App {
         self.find_step(true);
     }
 
+    /// Dosyadaki bütün sonuçları tek adımda değiştirir.
     pub fn replace_all(&mut self) {
         let Some(f) = &self.find else { return };
         let (hits, q, with) = (f.hits.clone(), f.q.clone(), f.replace.text());
@@ -1275,6 +1302,7 @@ impl App {
 
     // ---- projede arama ----
 
+    /// Proje aramasını baştan başlatır.
     pub fn start_search(&mut self) {
         let s = &mut self.search;
         s.q.text = s.query.text();
@@ -1301,6 +1329,7 @@ impl App {
         );
     }
 
+    /// Sözcüğü projede arar ve Arama panelini açar.
     fn search_for(&mut self, w: &str) {
         self.search.query = Buffer::from_text(w);
         self.search.q.case = true;
@@ -1308,6 +1337,7 @@ impl App {
         self.show_panel(Panel::Search);
     }
 
+    /// Projedeki bütün sonuçları değiştirir.
     fn project_replace(&mut self) {
         let Ok(re) = self.search.q.compile() else { return };
         let with = self.search.replace.text();
@@ -1371,6 +1401,7 @@ impl App {
 
     // ---- terminal ----
 
+    /// Terminal panelini açar; terminal yoksa bir tane başlatır.
     pub fn open_terminal(&mut self) {
         if self.terms.is_empty() {
             self.new_terminal(None);
@@ -1381,6 +1412,7 @@ impl App {
         self.drawer = false;
     }
 
+    /// Yeni terminal açar; `cmd` verilirse içinde çalıştırır.
     pub fn new_terminal(&mut self, cmd: Option<&str>) {
         let shell = self.cfg.shell.clone().unwrap_or_else(terminal::default_shell);
         let id = self.id();
@@ -1417,6 +1449,7 @@ impl App {
 
     // ---- git ----
 
+    /// Git işini arka planda yapar, bitince sonucu bildirir.
     fn git_op(
         &mut self,
         busy: &'static str,
@@ -1455,6 +1488,7 @@ impl App {
         );
     }
 
+    /// Fetch, pull ya da push çalıştırır.
     fn remote(&mut self, op: &'static str) {
         let Some(g) = self.git.clone() else {
             return self.say(
@@ -1485,6 +1519,7 @@ impl App {
         );
     }
 
+    /// Paneldeki mesajla commit atar; mesaj boşsa alana odaklanır.
     pub fn commit_now(&mut self) {
         let m = self.commit.text();
         if m.trim().is_empty() {
@@ -1522,6 +1557,7 @@ impl App {
         );
     }
 
+    /// Dal değiştirme ve oluşturma listesi.
     fn branch_menu(&mut self) {
         let Some(g) = self.git.clone() else {
             return self.say(
@@ -1556,6 +1592,7 @@ impl App {
         );
     }
 
+    /// Görünümü sekmede açar; aynı dosyanın farkı açıksa onu yeniler.
     fn show_viewer(&mut self, v: Viewer) {
         self.drawer = false;
         for (k, p) in self.panes.iter_mut().enumerate() {
@@ -1583,6 +1620,7 @@ impl App {
         self.focus = Focus::Editor;
     }
 
+    /// Dosyanın farkını hesaplayıp gösterir.
     fn open_diff(&mut self, path: PathBuf, source: Source, show: bool) {
         let top = self.git.as_ref().map(|g| g.top.clone());
         let r = top.as_ref().map(|t| project::rel(t, &path)).unwrap_or_default();
@@ -1699,6 +1737,7 @@ impl App {
         );
     }
 
+    /// Açık fark sekmelerini yeniden hesaplar.
     fn refresh_viewers(&mut self) {
         let v: Vec<(PathBuf, Source)> = self
             .panes
@@ -1714,6 +1753,7 @@ impl App {
         }
     }
 
+    /// Etkin sekme fark ya da metin görünümüyse o.
     fn viewer(&self) -> Option<&Viewer> {
         if let Some(Tab::View(v)) = self.tab() { Some(v) } else { None }
     }
@@ -1822,12 +1862,14 @@ impl App {
 
     // ---- graf ----
 
+    /// Grafın merkezindeki dosya; seçilmemişse açık dosya.
     pub fn graph_file(&self) -> Option<String> {
         self.graph_center.clone().or_else(|| {
             self.current_path().filter(|p| p.starts_with(&self.root)).map(|p| self.rel(&p))
         })
     }
 
+    /// Dosyanın AI bağlamını hazırlar; `send` ise terminale yapıştırır, değilse kopyalar.
     fn context(&mut self, file: &str, send: bool) {
         let again = file.to_string();
         if !self.need_graph(move |a| a.context(&again, send)) {
@@ -1867,12 +1909,14 @@ impl App {
 
     // ---- gezinme ----
 
+    /// İmlecin altındaki sözcük.
     pub fn word(&mut self) -> Option<String> {
         let d = self.current_doc()?;
         let (a, b) = words::word_at(d.d.buffer.rope(), d.d.buffer.primary().head);
         (a != b).then(|| d.d.buffer.rope().slice(a..b).to_string())
     }
 
+    /// Bulunulan yeri "geri dön" için saklar.
     pub fn remember(&mut self) {
         if let Some(d) = self.current_doc()
             && let Some(p) = d.d.path.clone()
@@ -1885,6 +1929,7 @@ impl App {
         }
     }
 
+    /// Tanıma gider: önce bağlantı, sonra dil sunucusu, yoksa tahmin.
     pub fn goto_definition(&mut self) {
         let Some(d) = self.current_doc() else { return };
         let (l, c) = d.d.buffer.line_col(d.d.buffer.primary().head);
@@ -1945,6 +1990,7 @@ impl App {
         }
     }
 
+    /// Bağlantının gösterdiği dosyayı, başlığı ya da adresi açar.
     pub fn follow_link(&mut self, t: &Target) {
         if let Target::Url(u) = t {
             return self.open_url(u);
@@ -2001,6 +2047,7 @@ impl App {
         }
     }
 
+    /// Adresi tarayıcıda açar; yalnızca bilinen türlere izin verir.
     fn open_url(&mut self, u: &str) {
         if !u.starts_with("http://") && !u.starts_with("https://") && !u.starts_with("mailto:") {
             return self.say(
@@ -2030,8 +2077,10 @@ impl App {
 
     // ---- dil sunucusu ----
 
+    /// Dosyanın sunucusu: (anahtar, dil, komut, proje kökü).
     fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
         let (lang, cmd) = lsp::server_for(&crate::document::ext_of(p), &self.cfg.servers)?;
+        /// Proje kökünü tanıtan dosyalar.
         const MARK: &[&str] = &[
             "Cargo.toml",
             "package.json",
@@ -2052,6 +2101,7 @@ impl App {
         Some((format!("{}@{}", cmd.join(" "), dir.display()), lang, cmd, dir))
     }
 
+    /// Belgeyi dil sunucusuna bildirir; gerekirse sunucuyu başlatır.
     pub fn lsp_open(&mut self, id: u64) {
         let Some(p) = self
             .doc(id)
@@ -2097,16 +2147,19 @@ impl App {
         self.lsp.get_mut(&key).unwrap().open(&p, &lang, &d.d.buffer.text());
     }
 
+    /// Açık belgenin dil sunucusu.
     pub fn client(&mut self) -> Option<&mut lsp::Client> {
         let p = self.current_path()?;
         let k = self.lsp_key(&p)?.0;
         self.lsp.get_mut(&k)
     }
 
+    /// Sunucu hazır ve bu isteği destekliyor.
     fn lsp_has(&mut self, a: Req2) -> bool {
         self.client().is_some_and(|c| c.ready && c.supports(a))
     }
 
+    /// Yazma durunca değişen metinleri sunucuya gönderir; `force` beklemez.
     pub fn lsp_flush(&mut self, force: bool) {
         let now = Instant::now();
         let mut v = Vec::new();
@@ -2129,6 +2182,7 @@ impl App {
         }
     }
 
+    /// İmlecin yeri için sunucuya istek gönderir; gönderemezse `false`.
     fn lsp_ask(&mut self, a: Req2, arg: serde_json::Value) -> bool {
         if !self.lsp_has(a) {
             return false;
@@ -2149,6 +2203,7 @@ impl App {
         self.lsp_ask(Req2::Symbols, serde_json::Value::Null)
     }
 
+    /// Sunucudan gelen mesajı işler; kapandıysa yeniden başlatmayı dener.
     pub fn lsp_msg(&mut self, id: u64, m: Option<serde_json::Value>) {
         let Some(key) = self.lsp.iter().find(|(_, c)| c.id == id).map(|(k, _)| k.clone()) else {
             return;
@@ -2189,6 +2244,7 @@ impl App {
         }
     }
 
+    /// Sunucu olayını arayüze uygular.
     fn lsp_event(&mut self, e: Event) {
         match e {
             // Özet, artık sunucudan alınabilir.
@@ -2293,6 +2349,7 @@ impl App {
         }
     }
 
+    /// Dosyayı açıp sunucunun verdiği konuma gider.
     fn open_at(&mut self, p: &Path, at: Pos) {
         if self.open(p, None)
             && let Some(d) = self.current_doc()
@@ -2304,6 +2361,7 @@ impl App {
         }
     }
 
+    /// Sunucunun düzenlemelerini açık belgeye ya da diske uygular.
     fn apply_edits(&mut self, p: &Path, v: &[lsp::TextEdit]) -> bool {
         let apply = |b: &mut Buffer| {
             let edits = v.iter().map(|e| (lsp_range(b, e.start, e.end), e.text.clone())).collect();
@@ -2335,6 +2393,7 @@ impl App {
         (!head[i..].contains("]]")).then(|| h - head[i + 2..].chars().count())
     }
 
+    /// Tamamlama önerileri ister; `manual` tuşla istendiğini söyler.
     pub fn complete(&mut self, manual: bool) {
         if let Some(start) = self.in_wiki() {
             let items = self
@@ -2393,6 +2452,7 @@ impl App {
         self.set_completion(items, a);
     }
 
+    /// Sunucunun önerilerini imlecin yanında gösterir.
     fn show_completion(&mut self, items: Vec<lsp::Item>) {
         if self.overlay.is_some() || self.focus != Focus::Editor {
             return;
@@ -2402,6 +2462,7 @@ impl App {
         self.set_completion(items, a);
     }
 
+    /// Tamamlama listesini kurar; `start` tamamlanan sözcüğün başıdır.
     fn set_completion(&mut self, items: Vec<lsp::Item>, start: usize) {
         let Some(doc) = self.current() else { return };
         self.completion =
@@ -2409,6 +2470,7 @@ impl App {
         self.refilter_completion();
     }
 
+    /// Öneri listesini yazılan harflere göre süzer.
     pub fn refilter_completion(&mut self) {
         let Some(mut c) = self.completion.take() else { return };
         let Some(d) = self.current_doc().filter(|d| d.d.id == c.doc) else { return };
@@ -2429,6 +2491,7 @@ impl App {
         self.completion = Some(c);
     }
 
+    /// Seçilen öneriyi metne yazar.
     pub fn accept_completion(&mut self, i: usize) {
         let Some(c) = self.completion.take() else { return };
         let Some(it) = c.shown.get(i).map(|i| c.items[*i].clone()) else { return };
@@ -2454,6 +2517,7 @@ impl App {
 
     // ---- tıklanabilir işler ----
 
+    /// Tıklanan ya da seçilen işi yapar.
     pub fn act(&mut self, a: Act) {
         match a {
             Act::None => {}
@@ -2889,6 +2953,7 @@ impl App {
         }
     }
 
+    /// Dosyayı çöp kutusuna taşır; açıksa sekmesini kapatır.
     fn delete(&mut self, p: &Path) {
         self.mark_own(p);
         #[cfg(not(target_os = "android"))]
@@ -3045,6 +3110,7 @@ impl App {
         }
     }
 
+    /// Belgenin yolunu değiştirir ve bağlı kayıtları yeniler.
     fn set_path(&mut self, i: usize, p: PathBuf) {
         let d = &mut self.docs[i];
         if let Some(o) = &d.d.path {
@@ -3081,6 +3147,7 @@ impl App {
         }
     }
 
+    /// Belgeyi yeni yola kaydeder.
     fn save_as(&mut self, id: u64, p: PathBuf, close: bool) {
         let Some(i) = self.docs.iter().position(|d| d.d.id == id) else { return };
         let d = &mut self.docs[i];
@@ -3107,6 +3174,7 @@ impl App {
         }
     }
 
+    /// Satır ve sütuna gider; ikisi de birden başlar.
     pub fn goto_line(&mut self, l: usize, c: usize) {
         self.remember();
         if let Some(d) = self.current_doc() {
@@ -3117,6 +3185,7 @@ impl App {
         }
     }
 
+    /// Sekmede yazan ad; aynı adlı iki dosyada klasör de görünür.
     pub fn tab_title(&self, pane: usize, i: usize) -> String {
         match &self.panes[pane].tabs[i] {
             Tab::Doc { id, .. } => self.doc(*id).map_or(String::new(), |d| {
@@ -3143,6 +3212,7 @@ impl App {
         }
     }
 
+    /// Kısayollar ve yardım sayfasını açar.
     fn help(&mut self) {
         use unicode_width::UnicodeWidthStr;
         // Çince ve Japonca harfler iki hücre kaplar; hiza karakter sayısıyla değil genişlikle yapılır.
@@ -3221,6 +3291,7 @@ pub fn launch(what: &std::ffi::OsStr) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Sunucunun UTF-16 konumlarını metindeki aralığa çevirir.
 fn lsp_range(b: &Buffer, s: Pos, e: Pos) -> Range<usize> {
     let at = |p: Pos| {
         if p.line >= b.len_lines() {

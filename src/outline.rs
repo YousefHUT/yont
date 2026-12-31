@@ -5,20 +5,29 @@
 use crate::graph;
 use serde_json::Value;
 
+/// Tanımın türü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    /// Fonksiyon ya da yöntem.
     Func,
+    /// Sınıf, yapı ya da başka bir tür.
     Type,
+    /// Sabit seçenekler kümesi.
     Enum,
+    /// Arayüz ya da trait.
     Trait,
+    /// Modül ya da ad alanı.
     Module,
+    /// Sabit ya da değişken.
     Const,
     /// Rust `impl` bloğu gibi, kendi adı olmayan kap.
     Group,
+    /// Markdown başlığı ve düzeyi.
     Heading(u8),
 }
 
 impl Kind {
+    /// Listede türü gösteren harf.
     pub fn letter(self) -> char {
         match self {
             Kind::Func => 'ƒ',
@@ -33,15 +42,20 @@ impl Kind {
     }
 }
 
+/// Özet panelindeki tanım.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
+    /// Görünen ad.
     pub name: String,
+    /// Tanımın türü.
     pub kind: Kind,
     /// Sıfırdan başlar.
     pub line: usize,
+    /// İç içe geçme düzeyi.
     pub depth: usize,
 }
 
+/// Blok açan satırları tanıyan düzenli ifade.
 static BLOCK: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
 
 /// Tanım satırındaki sözcüklerden türü bulur.
@@ -131,6 +145,7 @@ pub fn by_rule(rule: &str, text: &str) -> Vec<Entry> {
 
 /// `textDocument/documentSymbol` yanıtı; iç içe ya da düz liste olabilir.
 pub fn from_lsp(v: &Value) -> Vec<Entry> {
+    /// İç içe tanımları listeye açar.
     fn walk(v: &Value, depth: usize, out: &mut Vec<Entry>) {
         for s in v.as_array().into_iter().flatten() {
             let kind = match s["kind"].as_u64().unwrap_or(0) {
@@ -174,6 +189,7 @@ pub fn at(v: &[Entry], line: usize) -> Option<usize> {
 mod tests {
     use super::*;
 
+    /// Tanımları kısa yazıyla gösterir.
     fn show(path: &str, text: &str) -> Vec<String> {
         scan(path, text)
             .iter()
@@ -181,6 +197,7 @@ mod tests {
             .collect()
     }
 
+    /// Tanımlar kurallarla bulunur.
     #[test]
     fn with_rules() {
         let rust = "pub enum Mode {\n    A,\n}\nstruct S;\nimpl S {\n    pub fn yap(&self) {}\n}\nfn son() {}\nmod tests {\n    fn t() {}\n}\n";
@@ -212,6 +229,7 @@ mod tests {
         assert!(scan("a.txt", "fn x() {}").is_empty() && scan("a.rs", "").is_empty());
     }
 
+    /// Tanımlar sunucunun yanıtından okunur.
     #[test]
     fn from_server() {
         let r = |l: u64| serde_json::json!({"start": {"line": l, "character": 0}});

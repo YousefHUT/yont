@@ -1,3 +1,5 @@
+//! yont programı: komut satırı, terminal hazırlığı ve ana döngü.
+
 use crossterm::event::{
     DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
@@ -18,6 +20,7 @@ use yont::config::{Config, State};
 use yont::sessions::Sessions;
 use yont::{Msg, f, s, setup, theme};
 
+/// `--help` metni.
 fn help() -> String {
     let (folder, file) =
         (s!("KLASÖR", "FOLDER"), s!("DOSYA[:SATIR[:SÜTUN]]", "FILE[:LINE[:COLUMN]]"));
@@ -72,6 +75,7 @@ fn help() -> String {
         )
 }
 
+/// Terminali yont açılmadan önceki hâline döndürür.
 fn restore() {
     let _ = execute!(stdout(), PopKeyboardEnhancementFlags);
     let _ = execute!(
@@ -134,6 +138,7 @@ fn desktop(add: bool) -> std::process::ExitCode {
     }
 }
 
+/// Komut satırını okur; istenen bilgiyi basar ya da editörü açar.
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     yont::config::migrate();
@@ -213,6 +218,7 @@ fn main() -> std::process::ExitCode {
     }
 }
 
+/// Dosya ve klasörleri ayırır, pencereyi kurar ve ana döngüyü çalıştırır.
 fn run(c: Cli) -> std::io::Result<()> {
     let mut files: Vec<(PathBuf, Option<(usize, usize)>)> = Vec::new();
     let mut roots: Vec<PathBuf> = Vec::new();

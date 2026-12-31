@@ -9,18 +9,24 @@ use ratatui::style::{Color, Modifier, Style};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// Kenar panelinin bir satırı.
 #[derive(Default)]
 pub struct RowItem {
+    /// Soldaki yazılar ve biçimleri.
     pub left: Vec<(String, Style)>,
+    /// Sağdaki düğmeler.
     pub right: Vec<(String, Style, Act)>,
+    /// Satıra basınca yapılacak iş.
     pub act: Option<Act>,
     /// `Space` ile yapılan iş.
     pub alt: Option<Act>,
     /// `Delete` ile yapılan iş.
     pub del: Option<Act>,
+    /// Sağ tık menüsünün ilgili olduğu dosya.
     pub path: Option<PathBuf>,
 }
 
+/// Geçen süre, ör. `5 dk`.
 fn ago(t: Instant) -> String {
     match t.elapsed().as_secs() {
         0..=9 => s!("şimdi", "now").into(),
@@ -47,6 +53,7 @@ pub fn name(p: Panel) -> &'static str {
 const OUTLINE_MAX: usize = 2000;
 
 impl App {
+    /// Git harfinin rengi.
     pub fn letter_color(&self, c: char) -> Color {
         let t = &self.theme;
         match c {
@@ -57,6 +64,7 @@ impl App {
         }
     }
 
+    /// Bölüm başlığı satırı.
     fn head(&self, s: impl Into<String>, right: Vec<(String, Style, Act)>) -> RowItem {
         RowItem {
             left: vec![(s.into(), Style::new().fg(self.theme.accent).add_modifier(Modifier::BOLD))],
@@ -65,14 +73,17 @@ impl App {
         }
     }
 
+    /// Soluk açıklama satırı.
     fn note(&self, s: impl Into<String>) -> RowItem {
         RowItem { left: vec![(s.into(), Style::new().fg(self.theme.dim))], ..Default::default() }
     }
 
+    /// Satırdaki düğme.
     fn button(&self, s: &str, a: Act) -> (String, Style, Act) {
         (format!(" {s} "), Style::new().fg(self.theme.sub).bg(self.theme.raised), a)
     }
 
+    /// Panelin satırları.
     pub fn rows(&self, p: Panel) -> Vec<RowItem> {
         match p {
             Panel::Files => self.file_rows(),
@@ -129,6 +140,7 @@ impl App {
         v
     }
 
+    /// Proje panelinin satırları.
     fn file_rows(&self) -> Vec<RowItem> {
         if self.empty {
             return self.start_rows();
@@ -195,6 +207,7 @@ impl App {
             .collect()
     }
 
+    /// Özet panelinin satırları.
     fn outline_rows(&self) -> Vec<RowItem> {
         use crate::outline::{self, Kind};
         let t = &self.theme;
@@ -257,6 +270,7 @@ impl App {
         v
     }
 
+    /// Arama panelinin satırları.
     fn search_rows(&self) -> Vec<RowItem> {
         let t = &self.theme;
         let s = &self.search;
@@ -318,6 +332,7 @@ impl App {
         v
     }
 
+    /// Git panelinin satırları.
     fn git_rows(&self) -> Vec<RowItem> {
         let t = &self.theme;
         let Some(g) = &self.git else {
@@ -442,6 +457,7 @@ impl App {
         v
     }
 
+    /// Graf panelinin satırları.
     fn graph_rows(&self) -> Vec<RowItem> {
         let t = &self.theme;
         if self.empty {
@@ -525,6 +541,7 @@ impl App {
         v
     }
 
+    /// Değişimler panelinin satırları.
     fn change_rows(&self) -> Vec<RowItem> {
         let t = &self.theme;
         if self.changes.is_empty() {
@@ -562,6 +579,7 @@ impl App {
         v
     }
 
+    /// Sorunlar panelinin satırları.
     fn problem_rows(&self) -> Vec<RowItem> {
         let t = &self.theme;
         let mut v: Vec<RowItem> = self
@@ -601,6 +619,7 @@ impl App {
         v
     }
 
+    /// Sorunun önem rengi: 1 hata, 2 uyarı, 3 bilgi.
     pub fn severity(&self, s: u8) -> Color {
         match s {
             1 => self.theme.red,

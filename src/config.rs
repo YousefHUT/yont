@@ -7,51 +7,67 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// Kullanıcının ayar dosyası. Takma adlar 0.5 ve öncesinin Türkçe anahtarlarıdır.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    /// Temanın kimliği; `dark` ve `light` da olur.
     #[serde(alias = "tema")]
     pub theme: String,
     /// `auto` ya da `lang::ALL` içindeki bir kod.
     #[serde(alias = "dil")]
     pub language: String,
+    /// Satır numaraları görünür.
     #[serde(alias = "satir_no")]
     pub line_numbers: bool,
+    /// Sağdaki küçük harita görünür.
     pub minimap: bool,
     /// Dikey pencerede menü: sol üstten açılan tam ekran panel ya da alttaki Menü düğmesi.
     #[serde(alias = "tam_ekran_menu")]
     pub full_screen_menu: bool,
+    /// Açılan parantez ve tırnak kendiliğinden kapanır.
     #[serde(alias = "otomatik_parantez")]
     pub auto_pair: bool,
+    /// Kaydederken yapı düzeltilir.
     #[serde(alias = "kaydederken_duzenle")]
     pub format_on_save: bool,
+    /// Girinti çizgileri görünür.
     #[serde(alias = "girinti_cizgileri")]
     pub indent_guides: bool,
     /// Backspace tuşu `Ctrl+H` gönderen eski terminaller için.
     #[serde(alias = "eski_backspace")]
     pub legacy_backspace: bool,
+    /// Terminalde açılacak kabuk; yoksa sistemin kabuğu.
     #[serde(alias = "kabuk")]
     pub shell: Option<String>,
+    /// AI bağlamının yaklaşık token sınırı.
     #[serde(alias = "baglam_siniri")]
     pub context_limit: usize,
+    /// Uzantıya göre girinti ayarları.
     #[serde(alias = "diller")]
     pub languages: BTreeMap<String, LangConfig>,
+    /// Kullanıcının tuş atamaları: tuş → komut adı.
     #[serde(alias = "tuslar")]
     pub keys: BTreeMap<String, String>,
+    /// Uzantıya göre dil sunucusu komutları.
     #[serde(alias = "sunucular")]
     pub servers: BTreeMap<String, Vec<String>>,
 }
 
+/// Bir uzantının girinti ayarı.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LangConfig {
+    /// Girinti genişliği.
     #[serde(alias = "girinti")]
     pub indent: Option<usize>,
+    /// Boşluk yerine sekme karakteri kullanılır.
     #[serde(alias = "sekme")]
     pub tabs: Option<bool>,
 }
 
 impl Default for Config {
+    /// Ayar dosyası yokken geçerli değerler.
     fn default() -> Self {
         Self {
             theme: "dark".into(),
@@ -72,6 +88,7 @@ impl Default for Config {
     }
 }
 
+/// Türkçe açıklamalı örnek ayar dosyası.
 pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başındaki # işaretini kaldır; kaydedince uygulanır.
 
 # theme = "catppuccin-macchiato" # Bütün temalar: Görünüm > Tema
@@ -101,6 +118,7 @@ pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başı
 # zig = ["zls"]
 "#;
 
+/// İngilizce açıklamalı örnek ayar dosyası.
 pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable a line; changes apply when you save.
 
 # theme = "catppuccin-macchiato" # All themes: View > Theme
@@ -130,10 +148,12 @@ pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable
 # zig = ["zls"]
 "#;
 
+/// Ortam değişkenindeki klasör; tam yol değilse yok sayılır.
 fn env_dir(var: &str) -> Option<PathBuf> {
     std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
+/// Kullanıcının ev klasörü.
 pub fn home() -> PathBuf {
     env_dir("HOME").or_else(|| env_dir("USERPROFILE")).unwrap_or_else(std::env::temp_dir)
 }
@@ -173,12 +193,15 @@ pub fn is_settings(p: &Path) -> bool {
     p.extension().is_some_and(|e| e == "toml") && same(p, &config_path())
 }
 
+/// Ayar dosyasının yolu.
 pub fn config_path() -> PathBuf {
     dir("config", "XDG_CONFIG_HOME", ".config").join("config.toml")
 }
+/// Oturum ve kurtarma gibi kalıcı durumun klasörü.
 pub fn state_dir() -> PathBuf {
     dir("state", "XDG_STATE_HOME", ".local/state")
 }
+/// Silinse de yeniden üretilebilen dosyaların klasörü.
 pub fn cache_dir() -> PathBuf {
     dir("cache", "XDG_CACHE_HOME", ".cache")
 }
@@ -206,6 +229,7 @@ pub fn migrate() {
 }
 
 impl Config {
+    /// Ayar dosyasını okur. Dosya yoksa varsayılanlar, hatalıysa bir uyarı da döner.
     pub fn load() -> (Self, Option<String>) {
         match std::fs::read_to_string(config_path()) {
             Ok(s) => Self::parse(&s),
@@ -213,6 +237,7 @@ impl Config {
         }
     }
 
+    /// Ayar metnini çözer; hatada varsayılanlarla uyarıyı döndürür.
     pub fn parse(s: &str) -> (Self, Option<String>) {
         match toml::from_str(s) {
             Ok(c) => (c, None),
@@ -227,6 +252,7 @@ impl Config {
         }
     }
 
+    /// Kullanıcının bu uzantı için seçtiği girinti.
     pub fn indent_for(&self, ext: &str) -> Option<Indent> {
         let l = self.languages.get(ext)?;
         Some(Indent { tabs: l.tabs.unwrap_or(false), width: l.indent.unwrap_or(4).clamp(1, 16) })
@@ -246,25 +272,33 @@ pub fn usual_indent(ext: &str) -> Indent {
     }
 }
 
+/// Bir çalışma alanının kaydedilmiş düzeni.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Session {
+    /// Bölmeler ve sekmeleri.
     pub panes: Vec<SavedPane>,
+    /// Etkin bölmenin sırası.
     pub pane: usize,
     /// Açık panelin adı; tanınmayan ad yok sayılır.
     pub panel: String,
+    /// Kenar paneli açıktı.
     pub sidebar: Option<bool>,
     /// 0.2'nin biçimi: tek bölmedeki dosyalar. Yalnızca okunur.
     #[serde(skip_serializing)]
     pub files: Vec<(PathBuf, usize)>,
+    /// 0.2 biçiminde etkin dosyanın sırası.
     #[serde(skip_serializing)]
     pub active: usize,
 }
 
+/// Kaydedilmiş bölme.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SavedPane {
+    /// Bölmedeki sekmeler, soldan sağa.
     pub tabs: Vec<SavedTab>,
+    /// Etkin sekmenin sırası.
     pub active: usize,
 }
 
@@ -272,27 +306,38 @@ pub struct SavedPane {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SavedTab {
+    /// Sekmenin türü: `file`, `preview`, `image`, `hex`, `graph`.
     pub kind: String,
+    /// Sekmedeki dosya.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<PathBuf>,
+    /// İmlecin dosyadaki yeri.
     #[serde(skip_serializing_if = "is_zero")]
     pub pos: usize,
 }
 
+/// Sıfır olan konum dosyaya yazılmaz.
 fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
+/// Pencereler arasında paylaşılan kalıcı durum: `state.json`.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
+    /// Dosya başına elle seçilmiş girinti.
     pub indents: BTreeMap<PathBuf, Indent>,
+    /// Klasör başına son düzen.
     pub sessions: BTreeMap<PathBuf, Session>,
+    /// Dil sunucusuna izin verilen ya da verilmeyen klasörler.
     pub trusted: BTreeMap<PathBuf, bool>,
+    /// Kenar panelinin genişliği.
     pub sidebar_width: Option<u16>,
+    /// Terminal panelinin yüksekliği.
     pub terminal_height: Option<u16>,
     /// Dikey pencerede editörün altındaki panelin boyu.
     pub panel_height: Option<u16>,
+    /// Dikey pencerede tam ekran menü seçimi.
     pub full_menu: Option<bool>,
     /// Çalıştır düğmesinin proje başına hatırladığı komut.
     pub runs: BTreeMap<PathBuf, crate::app::run::Saved>,
@@ -300,14 +345,18 @@ pub struct State {
     pub programs: BTreeMap<String, PathBuf>,
     /// Masaüstü kurulumunun yapıldığı sürüm; 0 ise hiç yapılmadı.
     pub setup: u32,
+    /// Menüden seçilen tema; ayar dosyasından önce gelir.
     pub theme: Option<String>,
+    /// Menüden seçilen dil; ayar dosyasından önce gelir.
     pub lang: Option<String>,
+    /// Menüden seçilen minimap durumu.
     pub minimap: Option<bool>,
     /// Son açılan klasörler, en yenisi başta.
     pub recent: Vec<PathBuf>,
 }
 
 impl State {
+    /// Durumu diskten okur; okunamazsa boş başlar.
     pub fn load() -> Self {
         std::fs::read(state_dir().join("state.json"))
             .ok()
@@ -325,6 +374,7 @@ impl State {
     }
 }
 
+/// Dosyayı yarım kalmayacak biçimde yazar: önce geçici dosya, sonra ad değişimi.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     write_mode(path, |w| w.write_all(bytes), false)
 }
@@ -342,6 +392,7 @@ pub fn write_atomic_with(
     write_mode(path, f, false)
 }
 
+/// Atomik yazmanın ortak gövdesi. `private` dosyayı yalnızca kullanıcıya açar.
 fn write_mode(
     path: &Path,
     fill: impl FnOnce(&mut dyn Write) -> std::io::Result<()>,
@@ -383,6 +434,7 @@ pub fn hash(bytes: &[u8]) -> u64 {
 mod tests {
     use super::*;
 
+    /// Hatalı ayar dosyası uyarı verir ve varsayılanlar kullanılır.
     #[test]
     fn broken_settings_use_defaults() {
         let (c, w) = Config::parse("tema = ");
@@ -395,6 +447,7 @@ mod tests {
         assert_eq!(c.indent_for("js"), Some(Indent { tabs: false, width: 2 }));
     }
 
+    /// Türkçe adlı eski dosyalar taşınır, yenilerin üstüne yazılmaz.
     #[test]
     fn moves_old_files() {
         let (s, c) = (state_dir(), cache_dir());
@@ -415,6 +468,7 @@ mod tests {
         migrate();
     }
 
+    /// Yeni İngilizce anahtarlar ve eski Türkçe anahtarlar aynı sonucu verir.
     #[test]
     fn english_and_old_names() {
         let new =
@@ -429,6 +483,7 @@ mod tests {
         }
     }
 
+    /// Örnek ayar dosyaları geçerlidir.
     #[test]
     fn templates_are_valid() {
         for t in [TEMPLATE, TEMPLATE_EN] {
@@ -436,6 +491,7 @@ mod tests {
         }
     }
 
+    /// Şablonu olduğu gibi ve bütün satırları açılmış hâliyle sınar.
     fn check_template(template: &str) {
         assert!(Config::parse(template).1.is_none());
         // Açıklama satırları açıldığında da geçerli olmalı.

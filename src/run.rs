@@ -5,6 +5,7 @@ use crate::packs::Pack;
 use crate::s;
 use std::path::{Path, PathBuf};
 
+/// Çalıştır listesindeki bir seçenek.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choice {
     /// Ne yaptığı; boşsa komutun kendisi yeter.
@@ -15,26 +16,32 @@ pub struct Choice {
     pub tool: String,
     /// Aracın bulunan yolu; yoksa kurulu değildir.
     pub program: Option<PathBuf>,
+    /// Komutun çalışacağı klasör.
     pub dir: PathBuf,
 }
 
+/// Çalıştırılacak proje ve seçenekleri.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Target {
     /// Seçimin hatırlandığı anahtar: proje klasörü ya da tek dosyada `klasör/*.uzantı`.
     pub key: PathBuf,
+    /// Projenin klasörü.
     pub dir: PathBuf,
+    /// Bulunan seçenekler, en uygunu başta.
     pub choices: Vec<Choice>,
 }
 
 /// Araç arama; testlerde sahte klasörlerle kurulur.
 #[derive(Debug, Clone, Default)]
 pub struct Env {
+    /// Programların arandığı klasörler.
     pub path: Vec<PathBuf>,
     /// Uygulama menüsü kayıtlarının bulunduğu klasörler.
     pub apps: Vec<PathBuf>,
 }
 
 impl Env {
+    /// Bu bilgisayarın gerçek klasörleri.
     pub fn system() -> Self {
         let home = crate::config::home();
         let mut path: Vec<PathBuf> = std::env::var_os("PATH")
@@ -52,6 +59,7 @@ impl Env {
         Self { path, apps }
     }
 
+    /// Programı `PATH`'te arar; yol verilmişse dosyanın varlığına bakar.
     pub fn which(&self, name: &str) -> Option<PathBuf> {
         let p = Path::new(name);
         if p.components().count() > 1 {
@@ -91,18 +99,24 @@ impl Env {
     }
 }
 
+/// Bir klasörün seçeneklerini toplayan yardımcı.
 struct Find<'a> {
+    /// Araçların arandığı yerler.
     env: &'a Env,
+    /// İncelenen klasör.
     dir: PathBuf,
+    /// Bulunan seçenekler.
     out: Vec<Choice>,
 }
 
 impl Find<'_> {
+    /// `PATH`'teki aracı kullanan seçenek ekler.
     fn add(&mut self, tool: &str, label: &str, cmd: &str) {
         let program = self.env.which(tool);
         self.put(tool, program, label, cmd);
     }
 
+    /// Programı belli seçenek ekler; aynısı varsa atlar.
     fn put(&mut self, tool: &str, program: Option<PathBuf>, label: &str, cmd: &str) {
         let c = Choice {
             label: label.into(),
@@ -116,10 +130,12 @@ impl Find<'_> {
         }
     }
 
+    /// Klasördeki dosyanın metni; yoksa boş.
     fn read(&self, n: &str) -> String {
         std::fs::read_to_string(self.dir.join(n)).unwrap_or_default()
     }
 
+    /// Cargo projesinin program, örnek ve test komutları.
     fn cargo(&mut self, file: Option<&Path>) {
         let t: toml::Table = self.read("Cargo.toml").parse().unwrap_or_default();
         let mut bins: Vec<String> = t
@@ -163,6 +179,7 @@ impl Find<'_> {
         self.add("cargo", "", "{program} test");
     }
 
+    /// `package.json` içindeki betikler.
     fn node(&mut self) {
         let v: serde_json::Value =
             serde_json::from_str(&self.read("package.json")).unwrap_or_default();
@@ -188,6 +205,7 @@ impl Find<'_> {
         }
     }
 
+    /// Godot sürümleri; projenin istediği sürüm başa gelir.
     fn godot(&mut self) {
         let t = self.read("project.godot");
         // config/features=PackedStringArray("4.7", "Mobile")
@@ -226,6 +244,7 @@ impl Find<'_> {
         }
     }
 
+    /// Gradle görevleri: Android, Minecraft modu ya da düz Java.
     fn gradle(&mut self) {
         let mut t = self.read("build.gradle") + &self.read("build.gradle.kts");
         for e in std::fs::read_dir(&self.dir).into_iter().flatten().flatten().take(200) {
@@ -251,6 +270,7 @@ impl Find<'_> {
         }
     }
 
+    /// CMake programlarını derleyip çalıştıran komutlar.
     fn cmake(&mut self) {
         let build = "{program} -B build && {program} --build build";
         for l in self.read("CMakeLists.txt").lines() {
@@ -269,6 +289,7 @@ impl Find<'_> {
         self.add("cmake", s!("Derle", "Build"), build);
     }
 
+    /// Makefile hedefleri; `run` başa gelir.
     fn make(&mut self) {
         let t = self.read("Makefile") + &self.read("makefile");
         let mut names: Vec<&str> = t
@@ -288,6 +309,7 @@ impl Find<'_> {
         }
     }
 
+    /// Projenin sanal ortamındaki Python, yoksa sistemdeki.
     fn python(&mut self) -> (String, Option<PathBuf>) {
         let venv = [".venv", "venv"].iter().find_map(|v| {
             let p = self.dir.join(v).join(if cfg!(windows) {
@@ -477,6 +499,7 @@ pub fn expand(
     Some(out + rest)
 }
 
+/// Klasörde bu işaret var mı; `*.uzanti` da olur.
 fn marker(names: &[String], m: &str) -> bool {
     match m.strip_prefix('*') {
         Some(e) => names.iter().any(|n| n.ends_with(e)),
@@ -564,8 +587,10 @@ pub fn show(c: &Choice) -> String {
 mod tests {
     use super::*;
 
+    /// Geçici proje ve sahte araçlar.
     struct D(tempfile::TempDir, Env);
 
+    /// Dosyaları ve boş araç programlarını oluşturur.
     fn d(files: &[(&str, &str)], tools: &[&str]) -> D {
         let t = tempfile::tempdir().unwrap();
         for (p, s) in files {
@@ -587,9 +612,11 @@ mod tests {
     }
 
     impl D {
+        /// Projenin kökü.
         fn root(&self) -> PathBuf {
             self.0.path().join("p")
         }
+        /// Dosya için bulunan seçenekler, yazıyla.
         fn at(&self, f: &str, packs: &[Pack]) -> Vec<String> {
             let r = self.root();
             let file = (!f.is_empty()).then(|| r.join(f));
@@ -599,6 +626,7 @@ mod tests {
         }
     }
 
+    /// Her proje türü kendi komutlarını verir.
     #[test]
     fn projects() {
         let t = d(
@@ -684,6 +712,7 @@ mod tests {
         assert!(find(None, Some(&r), &[], &t.1).is_none_or(|t| t.choices.is_empty()));
     }
 
+    /// Projenin istediği Godot sürümü başa gelir.
     #[cfg(unix)]
     #[test]
     fn godot_version() {
@@ -715,6 +744,7 @@ mod tests {
         assert!(v.iter().all(|x| !x.contains("Hub")));
     }
 
+    /// Dil paketinin komutları listelenir, yer tutucular açılır.
     #[test]
     fn packs_and_command() {
         let p = Pack {

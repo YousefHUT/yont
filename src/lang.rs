@@ -19,8 +19,10 @@ pub const ALL: &[(&str, &str)] = &[
     ("ja", "日本語"),
 ];
 
+/// Türkçe ve İngilizce dışındaki dillerin çeviri tablosu.
 const TABLE: &str = include_str!("translations.tsv");
 
+/// Seçili dilin `ALL` içindeki sırası.
 static NOW: AtomicU8 = AtomicU8::new(0);
 
 /// `ALL` içindeki sıra.
@@ -43,6 +45,7 @@ pub fn set(name: &str) {
     NOW.store(i as u8, Ordering::Relaxed);
 }
 
+/// İngilizce metinden diğer dillerdeki karşılıklarına tablo.
 type Table = HashMap<&'static str, Vec<&'static str>>;
 
 /// Satır sonları tabloda `\n` olarak yazılır.
@@ -50,7 +53,9 @@ fn unescape(s: &'static str) -> &'static str {
     if s.contains('\\') { s.replace("\\n", "\n").leak() } else { s }
 }
 
+/// Çeviri tablosu; ilk kullanımda bir kez çözülür.
 fn table() -> &'static Table {
+    /// Çözülmüş tablo.
     static T: OnceLock<Table> = OnceLock::new();
     T.get_or_init(|| {
         TABLE
@@ -75,6 +80,7 @@ pub fn find(en: &'static str) -> &'static str {
     if key.len() == en.len() {
         return t;
     }
+    /// Boşluklarıyla birlikte hazırlanmış çeviriler.
     static PADDED: OnceLock<RwLock<HashMap<(usize, &'static str), &'static str>>> = OnceLock::new();
     let cache = PADDED.get_or_init(Default::default);
     if let Some(s) = cache.read().ok().and_then(|c| c.get(&(i, en)).copied()) {
@@ -147,6 +153,7 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
+    /// Metindeki yer tutucular.
     fn holes(s: &str) -> Vec<&str> {
         let mut v: Vec<&str> = s
             .match_indices('{')
@@ -190,6 +197,7 @@ mod tests {
         out
     }
 
+    /// Her metnin bütün dillerde çevirisi vardır, fazlası yoktur.
     #[test]
     fn translation_table_is_complete() {
         let t = table();
@@ -209,6 +217,7 @@ mod tests {
         }
     }
 
+    /// Yer tutucular sırayla, numarayla ve adla dolar.
     #[test]
     fn filling() {
         let (a, n) = ("x".to_string(), 3);

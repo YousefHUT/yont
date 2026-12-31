@@ -6,83 +6,129 @@ use ropey::Rope;
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
+/// İmleç ve seçimi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Caret {
+    /// İmlecin yeri.
     pub head: usize,
+    /// Seçimin başladığı yer; seçim yoksa `head` ile aynıdır.
     pub anchor: usize,
     /// Yukarı/aşağı giderken korunmak istenen görsel sütun.
     pub goal: Option<usize>,
 }
 
 impl Caret {
+    /// Seçimsiz imleç.
     pub fn at(pos: usize) -> Self {
         Self { head: pos, anchor: pos, goal: None }
     }
+    /// Seçili aralık.
     pub fn range(&self) -> Range<usize> {
         self.head.min(self.anchor)..self.head.max(self.anchor)
     }
+    /// Seçim var.
     pub fn has_selection(&self) -> bool {
         self.head != self.anchor
     }
 }
 
+/// İmleç hareketi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Motion {
+    /// Bir karakter sola.
     Left,
+    /// Bir karakter sağa.
     Right,
+    /// Bir satır yukarı.
     Up,
+    /// Bir satır aşağı.
     Down,
+    /// Önceki kelimeye.
     WordLeft,
+    /// Sonraki kelimeye.
     WordRight,
+    /// Satır başına.
     LineStart,
+    /// Satır sonuna.
     LineEnd,
+    /// Metnin başına.
     DocStart,
+    /// Metnin sonuna.
     DocEnd,
+    /// Verilen satır kadar yukarı.
     PageUp(usize),
+    /// Verilen satır kadar aşağı.
     PageDown(usize),
 }
 
+/// Metindeki tek değişiklik.
 #[derive(Debug, Clone)]
 struct Edit {
+    /// Yeri.
     at: usize,
+    /// Silinen metin.
     removed: String,
+    /// Eklenen metin.
     inserted: String,
 }
 
+/// Tek seferde geri alınan değişiklikler.
 #[derive(Debug, Clone)]
 struct Txn {
+    /// Kimliği; kaydedilen durumu tanımak içindir.
     id: u64,
+    /// Değişiklikler, yapıldıkları sırayla.
     edits: Vec<Edit>,
+    /// Önceki imleçler.
     before: Vec<Caret>,
+    /// Sonraki imleçler.
     after: Vec<Caret>,
+    /// Yazarak yapıldı; peş peşe harfler birleşir.
     typing: bool,
+    /// Yapıldığı an.
     time: Instant,
 }
 
 /// Satır bazında değişiklik; renklendirme ve işaretler bununla kaydırılır.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LineChange {
+    /// İlk değişen satır.
     pub line: usize,
+    /// Kaldırılan satır sayısı.
     pub removed: usize,
+    /// Eklenen satır sayısı.
     pub added: usize,
 }
 
+/// Metin, imleçler ve geri alma geçmişi.
 pub struct Buffer {
+    /// Metin.
     rope: Rope,
+    /// İmleçler; ilki asıl imleçtir.
     carets: Vec<Caret>,
+    /// Geri alınabilenler.
     undo: Vec<Txn>,
+    /// Yinelenebilenler.
     redo: Vec<Txn>,
+    /// Sıradaki değişiklik kimliği.
     next_id: u64,
+    /// Kaydedilen durumun kimliği.
     saved_id: Option<u64>,
+    /// Her değişiklikte artan sayı.
     version: u64,
+    /// Girinti ayarı.
     pub indent: Indent,
+    /// Renklendirmeye bildirilecek satır değişiklikleri.
     changes: Vec<LineChange>,
 }
 
+/// Art arda yazılan harflerin tek adım sayıldığı süre.
 const MERGE_WINDOW: Duration = Duration::from_millis(1200);
+/// Saklanan en çok geri alma adımı.
 const UNDO_LIMIT: usize = 5000;
 
 impl Buffer {
+    /// Metinden tampon kurar.
     pub fn from_text(text: &str) -> Self {
         Self {
             rope: Rope::from_str(text),
@@ -97,15 +143,19 @@ impl Buffer {
         }
     }
 
+    /// Metnin kendisi.
     pub fn rope(&self) -> &Rope {
         &self.rope
     }
+    /// Metnin kopyası.
     pub fn text(&self) -> String {
         self.rope.to_string()
     }
+    /// Geçerli sürüm.
     pub fn version(&self) -> u64 {
         self.version
     }
+    /// İmleçler.
     pub fn carets(&self) -> &[Caret] {
         &self.carets
     }
@@ -113,22 +163,28 @@ impl Buffer {
     pub fn primary(&self) -> Caret {
         *self.carets.last().unwrap()
     }
+    /// Satır sayısı.
     pub fn len_lines(&self) -> usize {
         self.rope.len_lines()
     }
+    /// Satırın metni, satır sonu olmadan.
     pub fn line(&self, i: usize) -> String {
         words::line_text(&self.rope, i)
     }
+    /// Biriken satır değişikliklerini alır.
     pub fn take_changes(&mut self) -> Vec<LineChange> {
         std::mem::take(&mut self.changes)
     }
 
+    /// Bulunulan durumun kimliği.
     fn state_id(&self) -> u64 {
         self.undo.last().map_or(0, |t| t.id)
     }
+    /// Son kaydetmeden beri değişmiş.
     pub fn is_dirty(&self) -> bool {
         self.saved_id != Some(self.state_id())
     }
+    /// Şu anki durumu kaydedilmiş sayar.
     pub fn mark_saved(&mut self) {
         self.saved_id = Some(self.state_id());
         if let Some(t) = self.undo.last_mut() {
@@ -140,12 +196,14 @@ impl Buffer {
         self.saved_id = None;
     }
 
+    /// Konumun (satır, sütun) karşılığı.
     pub fn line_col(&self, pos: usize) -> (usize, usize) {
         let pos = pos.min(self.rope.len_chars());
         let l = self.rope.char_to_line(pos);
         (l, pos - self.rope.line_to_char(l))
     }
 
+    /// Satır ve sütunun konumu; taşarsa satır sonu.
     pub fn pos_at(&self, line: usize, col: usize) -> usize {
         let l = line.min(self.rope.len_lines() - 1);
         self.rope.line_to_char(l) + col.min(words::line_len(&self.rope, l))
@@ -153,17 +211,20 @@ impl Buffer {
 
     // ---- imleçler ----
 
+    /// Tek imleci taşır; `extend` seçimi uzatır.
     pub fn set_caret(&mut self, pos: usize, extend: bool) {
         let pos = pos.min(self.rope.len_chars());
         let anchor = if extend { self.primary().anchor } else { pos };
         self.carets = vec![Caret { head: pos, anchor, goal: None }];
     }
 
+    /// Aralığı seçer.
     pub fn select(&mut self, r: Range<usize>) {
         let len = self.rope.len_chars();
         self.carets = vec![Caret { head: r.end.min(len), anchor: r.start.min(len), goal: None }];
     }
 
+    /// İmleçleri değiştirir.
     pub fn set_carets(&mut self, carets: Vec<Caret>) {
         if !carets.is_empty() {
             self.carets = carets;
@@ -171,6 +232,7 @@ impl Buffer {
         }
     }
 
+    /// İmleç ekler; orada varsa kaldırır.
     pub fn add_caret(&mut self, pos: usize) {
         let pos = pos.min(self.rope.len_chars());
         if self.carets.len() > 1 && self.carets.iter().any(|c| c.head == pos) {
@@ -181,6 +243,7 @@ impl Buffer {
         self.normalize();
     }
 
+    /// Seçimi ve ek imleçleri kaldırır; bir şey değiştiyse `true`.
     pub fn single_caret(&mut self) -> bool {
         let had = self.carets.len() > 1 || self.primary().has_selection();
         let p = self.primary();
@@ -228,10 +291,12 @@ impl Buffer {
         self.carets = out;
     }
 
+    /// İmleçlerden birinde seçim var.
     pub fn has_selection(&self) -> bool {
         self.carets.iter().any(Caret::has_selection)
     }
 
+    /// Seçili metinler, satır satır birleştirilmiş.
     pub fn selected_text(&self) -> Option<String> {
         if !self.has_selection() {
             return None;
@@ -242,15 +307,18 @@ impl Buffer {
         Some(v.into_iter().map(|r| self.rope.slice(r).to_string()).collect::<Vec<_>>().join("\n"))
     }
 
+    /// Bütün metni seçer.
     pub fn select_all(&mut self) {
         self.select(0..self.rope.len_chars());
     }
 
+    /// Satırı satır sonuyla seçer.
     pub fn select_line(&mut self, pos: usize) {
         let l = self.rope.char_to_line(pos.min(self.rope.len_chars()));
         self.select(self.line_span(l, l));
     }
 
+    /// Bütün imleçleri taşır; `extend` seçimi uzatır.
     pub fn move_carets(&mut self, m: Motion, extend: bool) {
         let tab = self.indent.width;
         let r = &self.rope;
@@ -303,6 +371,7 @@ impl Buffer {
         self.normalize();
     }
 
+    /// Üst ya da alt satıra imleç ekler.
     pub fn add_caret_vertical(&mut self, down: bool) {
         let keep = self.carets.clone();
         let p = self.primary();
@@ -344,6 +413,7 @@ impl Buffer {
 
     // ---- düzenleme ----
 
+    /// Metni değiştirir ve satır değişikliğini kaydeder; geçmişe yazmaz.
     fn raw(&mut self, at: usize, remove: usize, insert: &str) -> Edit {
         let line = self.rope.char_to_line(at);
         let removed = self.rope.slice(at..at + remove).to_string();
@@ -417,11 +487,13 @@ impl Buffer {
         }
     }
 
+    /// Her imleç için bir değişiklik uygular.
     fn edit_each(&mut self, f: impl Fn(&Self, &Caret) -> (Range<usize>, String), typing: bool) {
         let edits = self.carets.iter().map(|c| f(self, c)).collect();
         self.commit(edits, |_, p| p.iter().map(|r| Caret::at(r.end)).collect(), typing);
     }
 
+    /// Aralığın yerine metni koyar.
     pub fn replace_range(&mut self, r: Range<usize>, s: &str) {
         self.commit(vec![(r, s.to_string())], |_, p| vec![Caret::at(p[0].end)], false);
     }
@@ -519,6 +591,7 @@ impl Buffer {
         self.edit_each(|_, c| (c.range(), ch.to_string()), typing);
     }
 
+    /// Kapanan parantezin açıldığı yer.
     fn matching_open(&self, pos: usize, close: char) -> Option<usize> {
         let open = match close {
             '}' => '{',
@@ -572,6 +645,7 @@ impl Buffer {
         None
     }
 
+    /// Metni imleçlere ekler, seçimlerin yerine geçer.
     pub fn insert(&mut self, s: &str) {
         self.edit_each(|_, c| (c.range(), s.to_string()), false);
     }
@@ -642,6 +716,7 @@ impl Buffer {
         );
     }
 
+    /// Yeni satır açar ve girintiyi sürdürür.
     pub fn newline(&mut self) {
         let edits: Vec<_> = self
             .carets
@@ -677,6 +752,7 @@ impl Buffer {
         );
     }
 
+    /// İmleçten `f` konumuna kadar siler; seçim varsa seçimi siler.
     fn delete_to(&mut self, f: impl Fn(&Self, usize) -> usize, typing: bool) {
         self.edit_each(
             |b, c| {
@@ -690,6 +766,7 @@ impl Buffer {
         );
     }
 
+    /// Soldaki karakteri ya da girinti adımını siler.
     pub fn backspace(&mut self) {
         self.delete_to(
             |b, p| {
@@ -729,12 +806,15 @@ impl Buffer {
         }
     }
 
+    /// Sağdaki karakteri siler.
     pub fn delete(&mut self) {
         self.delete_to(|b, p| words::next_grapheme(&b.rope, p), false);
     }
+    /// Soldaki kelimeyi siler.
     pub fn delete_word_left(&mut self) {
         self.delete_to(|b, p| words::word_left(&b.rope, p), false);
     }
+    /// Sağdaki kelimeyi siler.
     pub fn delete_word_right(&mut self) {
         self.delete_to(|b, p| words::word_right(&b.rope, p), false);
     }
@@ -840,6 +920,7 @@ impl Buffer {
         }
     }
 
+    /// Satırların girintisini bir adım azaltır.
     pub fn dedent(&mut self) {
         let edits: Vec<_> = self
             .line_blocks()
@@ -861,6 +942,7 @@ impl Buffer {
         }
     }
 
+    /// Satırları altına kopyalar.
     pub fn duplicate_lines(&mut self) {
         let edits: Vec<_> = self
             .line_blocks()
@@ -919,6 +1001,7 @@ impl Buffer {
         text
     }
 
+    /// Satırları yukarı ya da aşağı taşır.
     pub fn move_lines(&mut self, down: bool) {
         let blocks = self.line_blocks();
         let [(a, b)] = blocks[..] else { return };
@@ -956,6 +1039,7 @@ impl Buffer {
         );
     }
 
+    /// Satırları yoruma çevirir ya da yorumdan çıkarır.
     pub fn toggle_comment(&mut self, token: &str) {
         let lines: Vec<usize> = self
             .line_blocks()
@@ -1043,6 +1127,7 @@ impl Buffer {
 
     // ---- geri alma ----
 
+    /// Son değişikliği geri alır.
     pub fn undo(&mut self) -> bool {
         let Some(t) = self.undo.pop() else { return false };
         for e in t.edits.iter().rev() {
@@ -1054,6 +1139,7 @@ impl Buffer {
         true
     }
 
+    /// Geri alınanı yineler.
     pub fn redo(&mut self) -> bool {
         let Some(t) = self.redo.pop() else { return false };
         for e in &t.edits {
@@ -1084,6 +1170,7 @@ fn line_edits(old: &str, new: &str) -> Vec<(Range<usize>, String)> {
         .collect()
 }
 
+/// Yeni metinde değişen satır aralıkları.
 pub fn changed_lines(old: &str, new: &str) -> Vec<Range<usize>> {
     let a: Vec<&str> = old.split_inclusive('\n').collect();
     let b: Vec<&str> = new.split_inclusive('\n').collect();
@@ -1094,6 +1181,7 @@ pub fn changed_lines(old: &str, new: &str) -> Vec<Range<usize>> {
         .collect()
 }
 
+/// Eski metindeki satırın yeni metindeki yeri.
 fn map_line(old: &str, new: &str, line: usize) -> usize {
     let a: Vec<&str> = old.split_inclusive('\n').collect();
     let b: Vec<&str> = new.split_inclusive('\n').collect();
@@ -1115,6 +1203,7 @@ fn map_line(old: &str, new: &str, line: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// `|` işaretlerinin yerine imleç koyarak tampon kurar.
     fn at(s: &str) -> Buffer {
         // `|` imleci gösterir.
         let mut b = Buffer::from_text(&s.replace('|', ""));
@@ -1126,6 +1215,7 @@ mod tests {
         b.set_carets(v);
         b
     }
+    /// Metni, imleçlerin yerinde `|` ile gösterir.
     fn show(b: &Buffer) -> String {
         let mut v: Vec<_> = b.carets().iter().map(|c| c.head).collect();
         v.sort();
@@ -1136,6 +1226,7 @@ mod tests {
         s.into_iter().collect()
     }
 
+    /// Karakter ve kelime silme.
     #[test]
     fn deletion() {
         let mut b = at("foo bar|");
@@ -1159,6 +1250,7 @@ mod tests {
         assert_eq!(show(&b), "a|b");
     }
 
+    /// Birden çok imleçle yazma ve geri alma.
     #[test]
     fn multiple_carets() {
         let mut b = at("a|\nb|\n");
@@ -1174,6 +1266,7 @@ mod tests {
         assert_eq!(show(&b), "x| x| ab");
     }
 
+    /// Yeni satır ve parantez girintisi kendiliğinden kurulur.
     #[test]
     fn automatic_structure() {
         let mut b = at("fn a() {|}");
@@ -1198,6 +1291,7 @@ mod tests {
         assert_eq!(show(&b), "f|");
     }
 
+    /// Yapıştırılan kod bulunduğu yere göre girintilenir.
     #[test]
     fn paste_keeps_structure() {
         let mut b = at("{\n    |\n}");
@@ -1211,6 +1305,7 @@ mod tests {
         assert_eq!(show(&b), "{\n    if a {\n        b\n    }|\n}");
     }
 
+    /// Tab ve Shift+Tab seçili satırları kaydırır.
     #[test]
     fn tab_indents() {
         let mut b = Buffer::from_text("a\nb\nc");
@@ -1229,6 +1324,7 @@ mod tests {
         assert_eq!(show(&b), "  ab|");
     }
 
+    /// Satır çoğaltma, taşıma, kesme ve yorumlama.
     #[test]
     fn line_actions() {
         let mut b = at("a\nb|\nc");
@@ -1246,6 +1342,7 @@ mod tests {
         assert_eq!(b.text(), "  a\n    b");
     }
 
+    /// Geri almak kaydedilmiş duruma dönünce belge temiz sayılır.
     #[test]
     fn dirty_state() {
         let mut b = at("a|");
@@ -1260,6 +1357,7 @@ mod tests {
         assert_eq!(b.text(), "ax");
     }
 
+    /// Diskten yenileme imleci aynı metnin yanında tutar.
     #[test]
     fn reload_keeps_caret() {
         let mut b = at("a\nb\nc|c\n");
@@ -1272,6 +1370,7 @@ mod tests {
         assert!(b.is_dirty());
     }
 
+    /// Rastgele değişiklikler geri alınıp yinelenince aynı metin çıkar.
     #[test]
     fn random_undo_redo() {
         let mut seed = 42u64;

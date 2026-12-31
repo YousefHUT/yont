@@ -16,6 +16,7 @@ use ratatui::style::{Color, Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+/// Yazı imlecinin ekrandaki yeri.
 type Cursor = Option<(u16, u16)>;
 
 /// Sığmayan metni `…` ile keser; kullanılan sütun sayısını döndürür.
@@ -32,6 +33,7 @@ pub(super) fn put(c: &mut Cells, x: u16, y: u16, w: u16, s: &str, st: Style) -> 
     nx + 1 - x
 }
 
+/// Alanı boşlukla ve verilen biçimle doldurur.
 pub(super) fn fill(c: &mut Cells, r: Rect, st: Style) {
     let r = r.intersection(c.area);
     for y in r.y..r.bottom() {
@@ -80,6 +82,7 @@ fn shine(c: &mut Cells, r: Rect, t: &Theme) {
     }
 }
 
+/// Kenarlıklı, başlıklı kutu çizer.
 fn frame_box(c: &mut Cells, r: Rect, title: &str, t: &Theme) {
     fill(c, r, Style::new().bg(t.panel).fg(t.fg));
     let st = Style::new().fg(t.faint).bg(t.panel);
@@ -103,6 +106,7 @@ fn frame_box(c: &mut Cells, r: Rect, title: &str, t: &Theme) {
 }
 
 impl App {
+    /// Bütün pencereyi çizer ve tıklanabilir yerleri yeniden kurar.
     pub fn draw(&mut self, f: &mut Frame) {
         let area = f.area();
         self.size = (area.width, area.height);
@@ -221,6 +225,7 @@ impl App {
         ok.then_some(*r)
     }
 
+    /// Üst menüyü ve panel düğmesini çizer.
     fn draw_menu(&mut self, c: &mut Cells, r: Rect, end: u16) {
         let t = self.theme;
         fill(c, Rect { width: end.max(r.right()) - r.x, ..r }, Style::new().bg(t.deep));
@@ -254,6 +259,7 @@ impl App {
         }
     }
 
+    /// Sekmede kaydedilmemiş değişiklik var.
     fn dirty(&self, t: &Tab) -> bool {
         match t {
             Tab::Doc { id, .. } => self.doc(*id).is_some_and(|d| d.d.is_dirty()),
@@ -262,6 +268,7 @@ impl App {
         }
     }
 
+    /// Bölmenin sekmelerini çizer.
     fn draw_tabs(&mut self, c: &mut Cells, r: Rect, k: usize) {
         let t = self.theme;
         fill(c, r, Style::new().bg(t.deep));
@@ -347,6 +354,7 @@ impl App {
         self.hits.push((r, Hit::Act(Act::Cmd(Command::Sidebar))));
     }
 
+    /// Bildirimi çizer.
     fn draw_toast(&mut self, c: &mut Cells, r: Rect) {
         if let Some((s, l, _)) = &self.toast {
             let t = &self.theme;
@@ -361,6 +369,7 @@ impl App {
         }
     }
 
+    /// Durum satırını ve düğmelerini çizer.
     fn draw_status(&mut self, c: &mut Cells, r: Rect) {
         let t = self.theme;
         let base = Style::new().bg(t.deep).fg(t.sub);
@@ -561,6 +570,7 @@ impl App {
 
     // ---- editör bölmesi ----
 
+    /// Bölmenin etkin sekmesini çizer.
     fn draw_pane(&mut self, c: &mut Cells, r: Rect, k: usize, on: bool) -> Cursor {
         let t = self.theme;
         let mut r = r;
@@ -605,6 +615,7 @@ impl App {
         cur
     }
 
+    /// Sekme yokken görünen başlangıç ekranı.
     fn draw_welcome(&mut self, c: &mut Cells, r: Rect) {
         let t = self.theme;
         let items = [
@@ -650,6 +661,7 @@ impl App {
         x.saturating_sub(r.x)
     }
 
+    /// Dışarıdan değişen dosya uyarısını çizer.
     fn draw_conflict(&mut self, c: &mut Cells, r: Rect, id: u64) {
         let t = self.theme;
         let bg = mix(t.orange, t.bg, 30);
@@ -674,6 +686,7 @@ impl App {
         );
     }
 
+    /// Dosyada arama satırını çizer.
     fn draw_find(&mut self, c: &mut Cells, r: Rect, on: bool) -> Cursor {
         let t = self.theme;
         let f = self.find.take()?;
@@ -768,6 +781,7 @@ impl App {
         cur
     }
 
+    /// Metni; renkler, seçim, sorunlar ve minimapla birlikte çizer.
     fn draw_editor(&mut self, c: &mut Cells, r: Rect, k: usize, id: u64, on: bool) -> Cursor {
         if r.height == 0 {
             return None;
@@ -926,6 +940,7 @@ impl App {
         cur
     }
 
+    /// Önizlemeyi çizer.
     fn draw_preview(&mut self, c: &mut Cells, r: Rect, k: usize, id: u64) {
         let t = self.theme;
         fill(c, r, Style::new().bg(t.panel).fg(t.fg));
@@ -1006,6 +1021,7 @@ impl App {
         self.hits.push((Rect { x: r.right() - 1, width: 1, ..r }, Hit::Scrollbar(k)));
     }
 
+    /// Görseli yarım bloklarla çizer.
     fn draw_image(&mut self, c: &mut Cells, r: Rect, k: usize) {
         let t = self.theme;
         fill(c, r, Style::new().bg(t.panel));
@@ -1054,6 +1070,7 @@ impl App {
         self.hits.push((r, Hit::View(k)));
     }
 
+    /// Farkı, commit'i ya da metni çizer.
     fn draw_viewer(&mut self, c: &mut Cells, r: Rect, k: usize) {
         let t = self.theme;
         let on = k == self.pane && self.focus == Focus::Editor;
@@ -1392,6 +1409,7 @@ impl App {
 
     // ---- kenar paneli ----
 
+    /// Kenar panelini çizer.
     fn draw_sidebar(&mut self, c: &mut Cells, r: Rect, l: &layout::Layout) -> Cursor {
         let t = self.theme;
         fill(c, r, Style::new().bg(t.panel).fg(t.fg));
@@ -1601,6 +1619,7 @@ impl App {
         n
     }
 
+    /// Panelin listesini çizer.
     fn draw_list(&mut self, c: &mut Cells, r: Rect, on: bool) {
         let t = self.theme;
         let rows: Vec<RowItem> = self.rows(self.panel);
@@ -1647,6 +1666,7 @@ impl App {
 
     // ---- terminal ----
 
+    /// Terminal panelini ve sekmelerini çizer.
     fn draw_terminal(&mut self, c: &mut Cells, r: Rect) -> Cursor {
         let t = self.theme;
         let bar = Rect { height: 1, ..r };
@@ -1764,6 +1784,7 @@ impl App {
 
     // ---- açılır kutular ----
 
+    /// Tamamlama listesini imlecin yanında çizer.
     fn draw_completion(&mut self, c: &mut Cells, area: Rect, cur: Cursor) {
         let (Some((x, y)), Some(k)) = (cur, self.completion.as_mut()) else { return };
         let t = self.theme;
@@ -1830,6 +1851,7 @@ impl App {
         }
     }
 
+    /// Açıklama kutusunu imlecin yanında çizer.
     fn draw_hover(&mut self, c: &mut Cells, area: Rect, cur: Cursor) {
         let (Some((x, y)), Some(h)) = (cur, &self.hover) else { return };
         let t = self.theme;
@@ -1856,6 +1878,7 @@ impl App {
         self.hits.push((r, Hit::Overlay));
     }
 
+    /// Açık kutuyu çizer.
     fn draw_overlay(&mut self, c: &mut Cells, area: Rect) -> Cursor {
         let t = self.theme;
         let mut o = self.overlay.take()?;

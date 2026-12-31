@@ -10,8 +10,10 @@ use crate::{config, f, s, theme};
 use std::path::{Path, PathBuf};
 use unicode_width::UnicodeWidthStr;
 
+/// Menüde ayırıcı çizgi olan satırın adı.
 pub const SEPARATOR: &str = "─";
 
+/// Üst menülerin adları.
 pub fn titles() -> [&'static str; 3] {
     [s!("Dosya", "File"), s!("Düzen", "Edit"), s!("Görünüm", "View")]
 }
@@ -30,6 +32,7 @@ pub fn short(p: &Path) -> String {
     }
 }
 
+/// Klasörün gizli olmayan alt klasörleri.
 fn subdirs(dir: &Path) -> Vec<PathBuf> {
     let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut v: Vec<PathBuf> = rd
@@ -41,6 +44,7 @@ fn subdirs(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// Klasör seçicide gösterilen alt klasörler.
 fn folder_items(dir: &Path) -> Vec<Item> {
     subdirs(dir)
         .into_iter()
@@ -70,6 +74,7 @@ pub fn typed_folders(q: &str) -> Vec<Item> {
     v
 }
 
+/// "Bu klasörü aç" satırı.
 fn open_item(p: &Path) -> Item {
     Item::new(
         f!("✓ Bu klasörü aç: {}", "✓ Open this folder: {}", short(p)),
@@ -79,12 +84,14 @@ fn open_item(p: &Path) -> Item {
 }
 
 impl App {
+    /// Komutun menü satırı.
     fn entry(&self, c: C) -> Item {
         let (g, t) = c.parts();
         let t = if c == C::Terminal { g } else { t };
         Item::new(format!("  {t}"), self.keys.label(c), Act::Cmd(c))
     }
 
+    /// Açık olduğunda ✓ gösteren menü satırı.
     fn check(&self, c: C, on: bool) -> Item {
         let mut i = self.entry(c);
         if on {
@@ -93,6 +100,7 @@ impl App {
         i
     }
 
+    /// Üst menünün satırları.
     fn menu_items(&self, i: usize) -> Vec<Item> {
         let sep = || Item::new(SEPARATOR, "", Act::None);
         let e = |c| self.entry(c);
@@ -184,6 +192,7 @@ impl App {
         if self.vertical() && !self.full_menu() { 0 } else { 3 }
     }
 
+    /// Üst menüyü açar.
     pub fn open_menu(&mut self, i: usize) {
         let x = self.menu_at() + titles().iter().take(i).map(|t| t.width() as u16 + 2).sum::<u16>();
         let items = self.menu_items(i);
@@ -193,6 +202,7 @@ impl App {
         }
     }
 
+    /// Tema listesini açar.
     pub fn theme_menu(&mut self) {
         let cur = self.theme.id;
         let items = theme::ALL
@@ -211,6 +221,7 @@ impl App {
         self.overlay = Some(Overlay::Pick(p));
     }
 
+    /// Dil listesini açar.
     pub fn language_menu(&mut self) {
         let cur = self.state.lang.clone().unwrap_or_else(|| self.cfg.language.clone());
         let cur = if cur == "oto" { "auto".into() } else { cur };
@@ -225,6 +236,7 @@ impl App {
         self.overlay = Some(Overlay::Pick(Picker::list(s!("Dil", "Language"), items)));
     }
 
+    /// Temayı bütün görünümlere uygular.
     pub fn apply_theme(&mut self, id: &str) {
         let t = theme::by_name(id);
         if t.id == self.theme.id {
@@ -267,6 +279,7 @@ impl App {
         }
     }
 
+    /// Klasör seçiciyi açar; `start` ilk ekranda son klasörleri de gösterir.
     pub fn browse(&mut self, dir: &Path, start: bool) {
         let mut items = vec![open_item(dir)];
         if start {
@@ -294,6 +307,7 @@ impl App {
         self.overlay = Some(Overlay::Pick(p));
     }
 
+    /// Kayıtlı oturumları listeler.
     pub fn session_menu(&mut self) {
         self.saved = Sessions::load().list();
         if self.saved.is_empty() {
@@ -321,6 +335,7 @@ impl App {
         self.overlay = Some(Overlay::Pick(p));
     }
 
+    /// Kaydedilmemiş dosyaların adları.
     pub fn dirty_names(&self) -> Vec<String> {
         let hex = self.panes.iter().flat_map(|p| &p.tabs).filter_map(|t| match t {
             super::Tab::Hex(h) if h.f.dirty() > 0 => Some(name(&h.f.path)),
@@ -329,6 +344,7 @@ impl App {
         self.docs.iter().filter(|d| d.d.is_dirty()).map(|d| d.d.name()).chain(hex).collect()
     }
 
+    /// Kaydedilmemiş her şeyi kaydeder; biri kaydedilemezse `false`.
     pub fn save_dirty(&mut self) -> bool {
         let ids: Vec<u64> = self.docs.iter().filter(|d| d.d.is_dirty()).map(|d| d.d.id).collect();
         let hex = self.hex_tabs().filter(|h| h.f.dirty() > 0).all(|h| h.f.save(false).is_ok());
@@ -378,6 +394,7 @@ impl App {
         );
     }
 
+    /// Dosyayı sistemdeki varsayılan programda açar.
     pub fn open_external(&mut self, p: &Path) {
         if self.docs.iter().any(|d| d.d.path.as_deref() == Some(p) && d.d.is_dirty()) {
             self.say(

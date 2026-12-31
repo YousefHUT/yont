@@ -4,38 +4,61 @@ use ratatui::style::Color;
 
 use two_face::theme::EmbeddedThemeName as Syn;
 
+/// Arayüz ve kod renkleri.
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
+    /// Ayarda yazılan kimlik.
     pub id: &'static str,
+    /// Listede görünen ad.
     pub name: &'static str,
     /// Kod renkleri.
     pub syntax: Syn,
+    /// Koyu tema.
     pub dark: bool,
+    /// Editörün zemini.
     pub bg: Color,
+    /// Kenar panelinin zemini.
     pub panel: Color,
+    /// Çubukların zemini.
     pub deep: Color,
+    /// Düğmelerin ve seçili satırın zemini.
     pub raised: Color,
+    /// Seçili metnin zemini.
     pub select: Color,
+    /// En soluk yazı.
     pub faint: Color,
+    /// Soluk yazı.
     pub dim: Color,
+    /// İkincil yazı.
     pub sub: Color,
+    /// Ana yazı.
     pub fg: Color,
+    /// Vurgu.
     pub accent: Color,
+    /// Mavi.
     pub blue: Color,
+    /// Camgöbeği.
     pub teal: Color,
+    /// Yeşil.
     pub green: Color,
+    /// Sarı.
     pub yellow: Color,
+    /// Turuncu.
     pub orange: Color,
+    /// Kırmızı.
     pub red: Color,
+    /// Mor.
     pub mauve: Color,
 }
 
+/// `0xRRGGBB` sayısını renge çevirir.
 const fn c(v: u32) -> Color {
     Color::Rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
 /// `a` renginden `b` rengine yüzde `k` kadar yaklaşır.
 const fn toward(a: u32, b: u32, k: u32) -> Color {
+    /// İki rengin bir kanalını `k` yüzdesiyle karıştırır.
     const fn m(a: u32, b: u32, k: u32, s: u32) -> u8 {
         (((a >> s & 255) * (100 - k) + (b >> s & 255) * k) / 100) as u8
     }
@@ -83,6 +106,7 @@ const fn make(
     }
 }
 
+/// Varsayılan koyu tema.
 pub const DARK: Theme = make(
     "catppuccin-macchiato",
     "Catppuccin Macchiato",
@@ -92,6 +116,7 @@ pub const DARK: Theme = make(
     0xcad3f5,
     [0x8aadf4, 0x8bd5ca, 0xa6da95, 0xeed49f, 0xf5a97f, 0xed8796, 0xc6a0f6],
 );
+/// Varsayılan açık tema.
 pub const LIGHT: Theme = make(
     "catppuccin-latte",
     "Catppuccin Latte",
@@ -102,6 +127,7 @@ pub const LIGHT: Theme = make(
     [0x1e66f5, 0x179299, 0x40a02b, 0xdf8e1d, 0xfe640b, 0xd20f39, 0x8839ef],
 );
 
+/// Seçilebilen temalar.
 pub const ALL: &[Theme] = &[
     DARK,
     make(
@@ -215,6 +241,7 @@ pub const ALL: &[Theme] = &[
     ),
 ];
 
+/// Kimliği verilen tema; bilinmiyorsa varsayılan koyu tema.
 pub fn by_name(n: &str) -> Theme {
     match n {
         "acik" | "açık" | "light" => LIGHT,
@@ -222,6 +249,7 @@ pub fn by_name(n: &str) -> Theme {
     }
 }
 
+/// Terminal 24 bit renk gösterebiliyor.
 pub fn truecolor() -> bool {
     let v = |k| std::env::var(k).unwrap_or_default().to_lowercase();
     let term = v("TERM");
@@ -261,6 +289,7 @@ pub fn to_256(c: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Her temada yazı, zeminden ayırt edilir.
     #[test]
     fn themes_are_readable() {
         let lum = |c| {
@@ -281,6 +310,7 @@ mod tests {
         assert_eq!(by_name("acik").id, LIGHT.id);
     }
 
+    /// Renkler 256'lık palete doğru iner.
     #[test]
     fn color_downgrade() {
         assert_eq!(to_256(Color::Rgb(255, 0, 0)), Color::Indexed(196));

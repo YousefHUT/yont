@@ -9,10 +9,13 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+/// Bir sayfanın bayt sayısı.
 const PAGE: u64 = 64 << 10;
 /// Bellekte tutulan en çok parça (4 MB).
 const PAGES: usize = 64;
+/// Metinler listesinin üst sınırı.
 pub const MAX_STRINGS: usize = 200_000;
+/// Sembol listesinin üst sınırı.
 const MAX_SYMBOLS: usize = 100_000;
 
 /// Metin olarak açılamayacak dosya mı.
@@ -28,36 +31,50 @@ pub fn is_binary(p: &Path) -> bool {
     b.contains(&0) || std::fs::metadata(p).is_ok_and(|m| m.len() > 512 << 20)
 }
 
+/// Hex kaydetmenin başarısız olma nedeni.
 #[derive(Debug, PartialEq)]
 pub enum SaveError {
     /// Dosya bu sırada başka bir program tarafından değiştirildi.
     Changed,
+    /// Sistem hatasının açıklaması.
     Io(String),
 }
 
+/// Dosyanın boyu ve değişme zamanı.
 type Stamp = (u64, Option<SystemTime>);
 
+/// Sayfa sayfa okunan dosya ve üstündeki kaydedilmemiş değişiklikler.
 pub struct HexFile {
+    /// Dosyanın yolu.
     pub path: PathBuf,
+    /// Dosyanın bayt sayısı.
     pub len: u64,
+    /// Okumak için açık tutulan dosya.
     file: File,
+    /// Son okunduğundaki boy ve zaman.
     stamp: Stamp,
+    /// Bellekteki sayfalar ve son kullanılma sıraları.
     pages: HashMap<u64, (Vec<u8>, u64)>,
+    /// Sayfa kullanım sayacı.
     clock: u64,
+    /// Kaydedilmemiş baytlar: adres → yeni değer.
     edits: BTreeMap<u64, u8>,
     /// (konum, önceki değişiklik, yeni değer)
     undo: Vec<(u64, Option<u8>, u8)>,
+    /// Yinelenebilecek değişiklikler: (adres, önceki değer, yeni değer).
     redo: Vec<(u64, Option<u8>, u8)>,
     /// Aynı baytın iki basamağı tek adımda geri alınır.
     joined: bool,
 }
 
+/// Dosyanın şu anki boyu ve zamanı.
 fn stamp(p: &Path) -> std::io::Result<Stamp> {
     let m = std::fs::metadata(p)?;
     Ok((m.len(), m.modified().ok()))
 }
 
 impl HexFile {
+    /// Dosyayı açar; içerik okunmaz.
     pub fn open(path: &Path) -> std::io::Result<Self> {
         let file = File::open(path)?;
         let st = stamp(path)?;
@@ -75,6 +92,7 @@ impl HexFile {
         })
     }
 
+    /// Sayfayı bellekten verir, yoksa okur ve en eski sayfayı atar.
     fn page(&mut self, n: u64) -> &[u8] {
         self.clock += 1;
         if !self.pages.contains_key(&n) {
@@ -95,6 +113,7 @@ impl HexFile {
         &p.0
     }
 
+    /// Adresteki bayt; kaydedilmemiş değişiklik varsa o.
     pub fn byte(&mut self, at: u64) -> Option<u8> {
         if at >= self.len {
             return None;
@@ -105,6 +124,7 @@ impl HexFile {
         self.page(at / PAGE).get((at % PAGE) as usize).copied()
     }
 
+    /// Adresten başlayarak en çok `n` bayt okur.
     pub fn read(&mut self, at: u64, n: usize) -> Vec<u8> {
         let end = at.saturating_add(n as u64).min(self.len);
         let mut out = Vec::with_capacity(end.saturating_sub(at) as usize);
@@ -130,10 +150,12 @@ impl HexFile {
         }
     }
 
+    /// Bu bayt değiştirilmiş ama kaydedilmemiş.
     pub fn edited(&self, at: u64) -> bool {
         self.edits.contains_key(&at)
     }
 
+    /// Kaydedilmemiş bayt sayısı.
     pub fn dirty(&self) -> usize {
         self.edits.len()
     }
@@ -165,6 +187,7 @@ impl HexFile {
         Some(u.0)
     }
 
+    /// Geri alınanı yineler, değişen adresi döndürür.
     pub fn redo(&mut self) -> Option<u64> {
         let u = self.redo.pop()?;
         self.edits.insert(u.0, u.2);
@@ -173,6 +196,7 @@ impl HexFile {
         Some(u.0)
     }
 
+    /// Dosya başka bir programca değişmiş.
     pub fn changed_outside(&self) -> bool {
         stamp(&self.path).ok() != Some(self.stamp)
     }
@@ -290,9 +314,12 @@ pub fn address(s: &str) -> Option<u64> {
 
 // ---- yazılar ----
 
+/// Dosyada bulunan bir metin parçası.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Str {
+    /// Başladığı adres.
     pub at: u64,
+    /// Metnin kendisi.
     pub text: Box<str>,
     /// UTF-16.
     pub wide: bool,
@@ -300,6 +327,7 @@ pub struct Str {
 
 /// En az 4 karakterlik yazılar; sınıra gelirse ikinci değer `true`.
 pub fn strings(path: &Path) -> std::io::Result<(Vec<Str>, bool)> {
+    /// Bir seferde okunan bayt sayısı.
     const CHUNK: usize = 1 << 20;
     let mut f = File::open(path)?;
     let mut out: Vec<Str> = Vec::new();
@@ -399,8 +427,10 @@ pub fn strings(path: &Path) -> std::io::Result<(Vec<Str>, bool)> {
 
 // ---- program bilgisi ----
 
+/// Bilgi görünümünün bir satırı.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Row {
+    /// Bölüm başlığı.
     Head(String),
     /// Ad ve değer.
     Pair(String, String),
@@ -422,6 +452,7 @@ pub fn size(n: u64) -> String {
 
 /// İlk baytlardan dosya türü.
 fn magic(b: &[u8]) -> &'static str {
+    /// Bilinen dosya türlerinin ilk baytları.
     const M: &[(&[u8], &str)] = &[
         (b"\x7fELF", "ELF"),
         (b"MZ", "PE / DOS"),
@@ -480,6 +511,7 @@ pub fn info(path: &Path) -> Vec<Row> {
     out
 }
 
+/// Program dosyasının üst bilgisini, kütüphanelerini, bölümlerini ve sembollerini listeler.
 fn program<'d, R: ReadRef<'d>>(data: R) -> Vec<Row> {
     let mut out = Vec::new();
     let Ok(o) = object::File::parse(data) else { return out };
@@ -561,6 +593,7 @@ fn program<'d, R: ReadRef<'d>>(data: R) -> Vec<Row> {
 
 /// ELF'in `DT_NEEDED` kayıtları.
 fn needed<'d, R: ReadRef<'d>>(data: R) -> Vec<String> {
+    /// 32 ve 64 bit için ortak okuyucu.
     fn read<'d, H: FileHeader<Endian = Endianness>, R: ReadRef<'d>>(
         data: R,
     ) -> object::Result<Vec<String>> {
@@ -587,6 +620,7 @@ fn needed<'d, R: ReadRef<'d>>(data: R) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Baytları geçici dosyaya yazar.
     fn tmp(b: &[u8]) -> (tempfile::TempDir, PathBuf) {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("a.bin");
@@ -594,6 +628,7 @@ mod tests {
         (d, p)
     }
 
+    /// Değiştirme, geri alma, yineleme ve kaydetme.
     #[test]
     fn edit_undo_save() {
         let (_d, p) = tmp(b"\0ABCDEF");
@@ -632,6 +667,7 @@ mod tests {
         assert_eq!((h.byte(0), h.find(b"a", 0, true)), (None, None));
     }
 
+    /// Parça sınırındaki eşleşme bulunur, adres yazımları çözülür.
     #[test]
     fn search_and_address() {
         // Eşleşme parça sınırına denk gelir.
@@ -660,6 +696,7 @@ mod tests {
         );
     }
 
+    /// UTF-8 ve UTF-16 metinler bulunur.
     #[test]
     fn text_strings() {
         let mut b = b"\0\x01merhaba dunya\0abc\0".to_vec();
@@ -684,6 +721,7 @@ mod tests {
         assert_eq!((v.len(), &*v[0].text), (1, "sınırdaki uzun yazı"));
     }
 
+    /// Testin kendi programının bilgileri okunur.
     #[test]
     fn program_info() {
         // Testin kendisi her sistemde gerçek bir programdır (ELF, PE ya da Mach-O).

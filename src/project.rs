@@ -11,8 +11,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
+/// Listelenecek en çok dosya sayısı.
 const MAX_FILES: usize = 200_000;
 
+/// Klasörü gezen tarayıcı. `ignored` ise Git'in yok saydıkları da gelir.
 fn walker(root: &Path, ignored: bool) -> WalkBuilder {
     let mut b = WalkBuilder::new(root);
     b.hidden(false)
@@ -26,29 +28,42 @@ fn walker(root: &Path, ignored: bool) -> WalkBuilder {
     b
 }
 
+/// Köke göre, `/` ile ayrılmış yol.
 pub fn rel(root: &Path, p: &Path) -> String {
     p.strip_prefix(root).unwrap_or(p).to_string_lossy().replace('\\', "/")
 }
 
 // ---- ağaç ----
 
+/// Dosya ağacının bir satırı.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {
+    /// Tam yol.
     pub path: PathBuf,
+    /// Görünen ad.
     pub name: String,
+    /// İç içe geçme düzeyi.
     pub depth: usize,
+    /// Klasör mü.
     pub dir: bool,
+    /// Klasör açılmış mı.
     pub open: bool,
 }
 
+/// Proje panelindeki dosya ağacı.
 pub struct Tree {
+    /// Ağacın kökü.
     pub root: PathBuf,
+    /// Görünen satırlar, yukarıdan aşağıya.
     pub rows: Vec<Row>,
+    /// Git'in yok saydığı dosyalar da görünür.
     pub show_ignored: bool,
+    /// Açılmış klasörler.
     open: HashSet<PathBuf>,
 }
 
 impl Tree {
+    /// Kökü okuyup ağacı kurar.
     pub fn new(root: &Path) -> Self {
         let mut t =
             Self { root: root.into(), rows: Vec::new(), show_ignored: false, open: HashSet::new() };
@@ -61,6 +76,7 @@ impl Tree {
         Self { root: PathBuf::new(), rows: Vec::new(), show_ignored: false, open: HashSet::new() }
     }
 
+    /// Ağacı diskten yeniler; açık klasörler açık kalır.
     pub fn refresh(&mut self) {
         if self.root.as_os_str().is_empty() {
             return;
@@ -70,6 +86,7 @@ impl Tree {
         self.rows = rows;
     }
 
+    /// Klasörün satırlarını `out`'a ekler, açık olanların içine girer.
     fn fill(&self, dir: &Path, depth: usize, out: &mut Vec<Row>) {
         let mut v: Vec<(bool, String, PathBuf)> = walker(dir, self.show_ignored)
             .max_depth(Some(1))
@@ -91,6 +108,7 @@ impl Tree {
         }
     }
 
+    /// Klasörü açar ya da kapatır.
     pub fn toggle(&mut self, p: &Path) {
         if !self.open.remove(p) {
             self.open.insert(p.into());
@@ -148,24 +166,34 @@ pub fn fuzzy<'a>(
 
 // ---- projede arama ----
 
+/// Aramanın bulduğu yer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hit {
+    /// Köke göre dosya yolu.
     pub path: String,
+    /// Satır numarası, sıfırdan başlar.
     pub line: usize,
     /// Satır içindeki karakter aralığı.
     pub col: usize,
+    /// Eşleşmenin karakter uzunluğu.
     pub len: usize,
+    /// Eşleşmenin bulunduğu satır.
     pub text: String,
 }
 
+/// Aranan metin ve seçenekleri.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Query {
+    /// Aranan metin.
     pub text: String,
+    /// Metin düzenli ifadedir.
     pub regex: bool,
+    /// Büyük/küçük harf ayrılır.
     pub case: bool,
 }
 
 impl Query {
+    /// Aramayı düzenli ifadeye çevirir; hatalı ifadede açıklama döner.
     pub fn compile(&self) -> Result<regex::Regex, String> {
         let p = if self.regex { self.text.clone() } else { regex::escape(&self.text) };
         regex::RegexBuilder::new(&p)
@@ -176,6 +204,7 @@ impl Query {
     }
 }
 
+/// Aramanın durduğu sonuç sayısı.
 pub const MAX_HITS: usize = 5000;
 
 /// Yeni arama başlayınca eskisi `gen_id` üzerinden kendini durdurur.
@@ -217,6 +246,7 @@ pub fn search(root: PathBuf, files: Arc<Vec<String>>, q: Query, gen_id: Arc<Atom
     });
 }
 
+/// Metindeki bütün eşleşmeler.
 pub fn hits(path: &str, text: &str, re: &regex::Regex) -> Vec<Hit> {
     let mut out = Vec::new();
     for (i, l) in text.lines().enumerate() {
@@ -236,6 +266,7 @@ pub fn hits(path: &str, text: &str, re: &regex::Regex) -> Vec<Hit> {
 
 // ---- dizin ve izleme ----
 
+/// Projedeki dosyaları ve izlenecek klasörleri toplar.
 fn scan(root: &Path) -> (Vec<String>, BTreeSet<PathBuf>) {
     let mut files = Vec::new();
     let mut dirs = BTreeSet::from([root.to_path_buf()]);
@@ -253,7 +284,9 @@ fn scan(root: &Path) -> (Vec<String>, BTreeSet<PathBuf>) {
     (files, dirs)
 }
 
+/// Proje iş parçacığına gönderilen komutlar.
 pub enum ProjectCmd {
+    /// Dosya listesini baştan tara.
     Rescan,
     /// Proje dışındaki açık dosyanın klasörünü de izle.
     Watch(PathBuf),
@@ -262,15 +295,18 @@ pub enum ProjectCmd {
 /// Dizini çıkarır, değişiklikleri izler. Yok sayılan klasörler (`target`, `node_modules`) izlenmez.
 /// `root` yoksa (tek dosya) hiçbir şey taranmaz, yalnızca `Watch` ile verilen klasörler izlenir.
 pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
+    /// İş parçacığına gelen olaylar.
     enum Ev {
         /// Çalışma alanı kapandı.
         Stop,
+        /// Arayüzden gelen komut.
         Cmd(ProjectCmd),
+        /// Diskteki değişiklik.
         Fs(notify::Event),
     }
     let (tx, rx) = channel::<ProjectCmd>();
     std::thread::Builder::new()
-        .name("proje".into())
+        .name("project".into())
         .spawn(move || {
             let (ev_tx, ev_rx) = channel::<Ev>();
             let t2 = ev_tx.clone();
@@ -294,6 +330,7 @@ pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
             let mut watched: HashSet<PathBuf> = HashSet::new();
             // Linux'ta klasörler tek tek izlenir; diğer sistemlerde kök özyinelemeli izlenir.
             let per_dir = cfg!(any(target_os = "linux", target_os = "android"));
+            /// Klasörü izlemeye alır.
             fn watch(
                 p: &Path,
                 watched: &mut HashSet<PathBuf>,
@@ -407,6 +444,7 @@ mod tests {
     use super::*;
     use std::time::Instant;
 
+    /// Örnek dosyalı geçici proje.
     fn project() -> tempfile::TempDir {
         let t = tempfile::tempdir().unwrap();
         for (p, s) in [
@@ -423,6 +461,7 @@ mod tests {
         t
     }
 
+    /// Silinip yeniden oluşan klasör izlenmeye devam eder.
     #[test]
     fn folder_watched_alone() {
         // Klasör için gelen "silindi/oluştu" olayı izlemeyi düşürür; klasör duruyorsa yeniden kurulmalı.
@@ -448,6 +487,7 @@ mod tests {
         panic!("değişiklik görülmedi");
     }
 
+    /// Ağaç sıralanır, açılır, dosyaya kadar açılır.
     #[test]
     fn tree() {
         let t = project();
@@ -460,6 +500,7 @@ mod tests {
         assert!(names(&tree).contains(&"target".into()));
     }
 
+    /// Bulanık arama en iyi eşleşmeyi başa koyar.
     #[test]
     fn fuzzy_match() {
         let v = ["src/app/mod.rs", "src/main.rs", "README.md"];
@@ -467,6 +508,7 @@ mod tests {
         assert_eq!(fuzzy(v.into_iter(), "", true, 9).len(), 3);
     }
 
+    /// Dosyalar listelenir, aranır ve değişiklikler bildirilir.
     #[test]
     fn index_search_watch() {
         let t = project();

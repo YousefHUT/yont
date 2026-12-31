@@ -2,17 +2,26 @@
 
 use crate::{f, s};
 
+/// Komut satırından okunan istekler.
 #[derive(Debug, Default, PartialEq)]
 pub struct Cli {
+    /// Yardım metni istendi.
     pub help: bool,
+    /// Sürüm istendi.
     pub version: bool,
+    /// Kayıtlı oturumların listesi istendi.
     pub sessions: bool,
+    /// Son pencere yeniden açılacak (`--continue`).
     pub last: bool,
+    /// Açılacak oturumun adı.
     pub session: Option<String>,
     /// Kabuk tamamlaması için: her satırda ad, sekme, klasörler.
     pub session_names: bool,
+    /// Uygulama menüsü kaydı eklenecek.
     pub setup: bool,
+    /// Uygulama menüsü kaydı kaldırılacak.
     pub setup_remove: bool,
+    /// Açılacak dosya ve klasörler, yazıldığı gibi.
     pub paths: Vec<String>,
 }
 
@@ -67,12 +76,14 @@ pub fn parse(args: &[String], known: impl Fn(&str) -> bool) -> Result<Cli, Strin
 mod tests {
     use super::*;
 
+    /// Üç kayıtlı oturum varmış gibi çözer.
     fn p(a: &[&str]) -> Result<Cli, String> {
         parse(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>(), |n| {
             ["Balon BUM", "Balon", "iki söz uzun"].contains(&n)
         })
     }
 
+    /// Seçenekler ve boşluklu oturum adları doğru çözülür.
     #[test]
     fn options() {
         assert_eq!(p(&[]).unwrap(), Cli::default());

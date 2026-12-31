@@ -8,48 +8,64 @@ use crate::{f, syntax};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
+/// Bir dil ya da aracın tanımı. Takma adlar 0.5 ve öncesinin Türkçe anahtarlarıdır.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Pack {
+    /// Menülerde görünen ad.
     #[serde(alias = "ad")]
     pub name: String,
+    /// Dile ait dosya uzantıları.
     #[serde(alias = "uzantilar")]
     pub extensions: Vec<String>,
     /// Proje klasörünü tanıtan dosya adları; `*.uzanti` da olur.
     #[serde(alias = "isaretler")]
     pub markers: Vec<String>,
+    /// Derleyici ya da yorumlayıcının adı veya yolu.
     pub program: Option<String>,
+    /// Satır yorumunu başlatan işaret.
     #[serde(alias = "yorum")]
     pub comment: Option<String>,
+    /// Girinti genişliği.
     #[serde(alias = "girinti")]
     pub indent: Option<usize>,
+    /// Boşluk yerine sekme karakteri kullanılır.
     #[serde(alias = "sekme")]
     pub tabs: Option<bool>,
+    /// Dil sunucusunun komutu ve argümanları.
     #[serde(alias = "sunucu")]
     pub server: Vec<String>,
+    /// Aynı klasördeki `.sublime-syntax` dosyası.
     #[serde(alias = "sozdizimi")]
     pub syntax: Option<String>,
+    /// Özet paneli için düzenli ifade; son grup tanımın adıdır.
     #[serde(alias = "tanimlar")]
     pub symbols: Option<String>,
+    /// Çalıştır listesine eklenecek komutlar.
     #[serde(alias = "calistir")]
     pub run: Vec<Step>,
 }
 
+/// Pakette tanımlı bir çalıştırma seçeneği.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
+    /// Listede görünen ad.
     #[serde(alias = "ad", default)]
     pub name: String,
+    /// Yer tutuculu komut.
     #[serde(alias = "komut")]
     pub command: String,
 }
 
 impl Pack {
+    /// Uzantı bu dile ait; nokta ve harf büyüklüğü önemsizdir.
     pub fn has_ext(&self, ext: &str) -> bool {
         self.extensions.iter().any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
     }
 }
 
+/// Dil paketlerinin klasörü.
 pub fn dir() -> PathBuf {
     let new = config::config_path().with_file_name("languages");
     let old = new.with_file_name("diller");
@@ -57,6 +73,7 @@ pub fn dir() -> PathBuf {
     if old.is_dir() && !new.exists() { old } else { new }
 }
 
+/// Dosya bir dil paketi ya da onun renklendirme dosyası.
 pub fn is_pack(p: &Path) -> bool {
     in_dir(&dir(), p)
 }
@@ -200,6 +217,7 @@ extensions = ["{id}"]
 mod tests {
     use super::*;
 
+    /// Paketler okunur, hatalılar bildirilir, kullanıcı ayarı ezilmez.
     #[test]
     fn reads_packs() {
         let d = tempfile::tempdir().unwrap();
@@ -240,6 +258,7 @@ mod tests {
         assert!(h[0].len() >= 2 && h[0][0].len == 5, "{h:?}");
     }
 
+    /// 0.5'in `diller` klasörü, yenisi yoksa kullanılır.
     #[test]
     fn old_folder_still_works() {
         let new = config::config_path().with_file_name("languages");
@@ -251,6 +270,7 @@ mod tests {
         assert_eq!(dir(), new);
     }
 
+    /// Örnek paket iki dilde de geçerlidir.
     #[test]
     fn template_is_valid() {
         for tr in [true, false] {
@@ -271,6 +291,7 @@ mod tests {
         }
     }
 
+    /// Paket klasörü ya da dosyası bağ olsa da tanınır.
     #[cfg(unix)]
     #[test]
     fn symlinked_folder() {

@@ -6,15 +6,20 @@
 use crate::config::{self, State};
 use std::path::{Path, PathBuf};
 
+/// Uygulama menüsü kaydının şablonu.
 const DESKTOP: &str = include_str!("../assets/yont.desktop");
+/// KDE sağ tık menüsü kaydının şablonu.
 const MENU: &str = include_str!("../assets/yont-servicemenu.desktop");
+/// yont'un yazdığı kayıtları tanıtan satır.
 const MARK: &str = "X-Yont-Setup=true";
 /// Yeni bir parça eklenince artar; ilk açılış denetimi bir kez daha çalışır.
 const VERSION: u32 = 2;
 
+/// Kurulumun yazdığı bir dosya.
 struct Part {
     /// Veri klasörüne göre yol.
     path: &'static str,
+    /// Dosyanın içeriği.
     data: Vec<u8>,
     /// KDE, kullanıcı klasöründeki sağ tık menüsünü yalnızca çalıştırılabilirse gösterir.
     #[cfg_attr(not(unix), allow(dead_code))]
@@ -37,6 +42,7 @@ fn quoted(exe: &Path) -> String {
     format!("\"{}\"", s.replace('%', "%%"))
 }
 
+/// Kurulacak dosyalar; komutlar bu yont'un yolunu gösterir.
 fn parts(exe: &Path) -> Vec<Part> {
     let own = |s: &str| {
         s.replace("Exec=yont ", &format!("Exec={} ", quoted(exe))).replacen(
@@ -62,6 +68,7 @@ fn parts(exe: &Path) -> Vec<Part> {
     ]
 }
 
+/// Kullanıcının uygulama verileri klasörü.
 fn data_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
@@ -100,10 +107,12 @@ fn write(data: &Path, exe: &Path, replace: bool) -> std::io::Result<Vec<PathBuf>
     Ok(out)
 }
 
+/// Dosyayı yont yazmış; kullanıcının kendi dosyasına dokunulmaz.
 fn ours(p: &Part, data: &[u8]) -> bool {
     data == p.data || String::from_utf8_lossy(data).contains(MARK)
 }
 
+/// yont'un yazdığı dosyaları siler, silinenleri döndürür.
 fn erase(data: &Path, exe: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     for p in parts(exe) {
@@ -136,6 +145,7 @@ fn refresh(data: &Path) {
     run("dbus-send", &icons);
 }
 
+/// Menü kaydı bu sistemde destekleniyor.
 pub fn supported() -> bool {
     cfg!(all(unix, not(any(target_os = "macos", target_os = "android"))))
 }
@@ -145,6 +155,7 @@ pub fn packaged() -> bool {
     system("applications/yont.desktop") && system("kio/servicemenus/yont.desktop")
 }
 
+/// Menü kayıtlarını ekler, yazılanları döndürür.
 pub fn install() -> std::io::Result<Vec<PathBuf>> {
     let (data, exe) = (data_dir(), std::env::current_exe()?);
     let v = write(&data, &exe, true)?;
@@ -153,6 +164,7 @@ pub fn install() -> std::io::Result<Vec<PathBuf>> {
     Ok(v)
 }
 
+/// Menü kayıtlarını kaldırır, silinenleri döndürür.
 pub fn remove() -> std::io::Result<Vec<PathBuf>> {
     let (data, exe) = (data_dir(), std::env::current_exe()?);
     let v = erase(&data, &exe)?;
@@ -187,6 +199,7 @@ pub fn first_run() -> bool {
 mod tests {
     use super::*;
 
+    /// Menü kaydı eklenir; kullanıcının dosyası ne ezilir ne silinir.
     #[test]
     fn installs_keeps_removes() {
         let d = tempfile::tempdir().unwrap();

@@ -4,13 +4,18 @@ use ropey::Rope;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+/// Kelime hareketinde karakterin türü.
 #[derive(PartialEq, Clone, Copy)]
 enum Class {
+    /// Boşluk.
     Space,
+    /// Harf, rakam ya da alt çizgi.
     Word,
+    /// Diğer işaretler.
     Punct,
 }
 
+/// Karakterin türü.
 fn class(c: char) -> Class {
     if c.is_whitespace() {
         Class::Space
@@ -26,6 +31,7 @@ fn is_mark(c: char) -> bool {
     matches!(c as u32, 0x300..=0x36f | 0x200d | 0xfe0f)
 }
 
+/// Karakter kelimeye ait.
 pub fn is_word(c: char) -> bool {
     class(c) == Class::Word
 }
@@ -48,6 +54,7 @@ pub fn line_text(rope: &Rope, line: usize) -> String {
     rope.line(line).slice(..line_len(rope, line)).to_string()
 }
 
+/// Soldaki görünen karakterin başı.
 pub fn prev_grapheme(rope: &Rope, pos: usize) -> usize {
     if pos == 0 {
         return 0;
@@ -62,6 +69,7 @@ pub fn prev_grapheme(rope: &Rope, pos: usize) -> usize {
     pos - last
 }
 
+/// Sağdaki görünen karakterin sonu.
 pub fn next_grapheme(rope: &Rope, pos: usize) -> usize {
     let len = rope.len_chars();
     if pos >= len {
@@ -77,6 +85,7 @@ pub fn next_grapheme(rope: &Rope, pos: usize) -> usize {
     pos + text.graphemes(true).next().map_or(1, |g| g.chars().count())
 }
 
+/// Önceki kelimenin başı.
 pub fn word_left(rope: &Rope, pos: usize) -> usize {
     let mut p = pos;
     while p > 0 && class(rope.char(p - 1)) == Class::Space {
@@ -96,6 +105,7 @@ pub fn word_left(rope: &Rope, pos: usize) -> usize {
     p
 }
 
+/// Sonraki kelimenin sonu.
 pub fn word_right(rope: &Rope, pos: usize) -> usize {
     let len = rope.len_chars();
     let mut p = pos;
@@ -175,6 +185,7 @@ pub fn char_at_col(line: &str, target: usize, tab: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// Birleşik emoji ve harfler tek karakter sayılır.
     #[test]
     fn grapheme_boundaries() {
         let r = Rope::from_str("a👩‍💻i̇b");
@@ -184,6 +195,7 @@ mod tests {
         assert_eq!(next_grapheme(&r, 4), 6);
     }
 
+    /// Kelime hareketi satır başlarında ve noktalamada durur.
     #[test]
     fn word_boundaries() {
         let r = Rope::from_str("let şöyle_bir = x;\n  son");
@@ -195,6 +207,7 @@ mod tests {
         assert_eq!(word_right(&r, 18), 19);
     }
 
+    /// Sekme ve geniş karakterlerde sütun hesabı geri döner.
     #[test]
     fn visual_column_round_trip() {
         let s = "\tağ漢字x";

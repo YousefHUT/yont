@@ -11,23 +11,30 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
+/// Terminalin sakladığı eski satır sayısı.
 pub const SCROLLBACK: usize = 5000;
 /// Ana döngü yetişemezse okuma bekler; bellek şişmez.
 const IN_FLIGHT: usize = 1 << 20;
 
+/// Terminaldeki programın yont'tan istedikleri.
 #[derive(Default)]
 struct Events {
+    /// Programa gönderilecek yanıtlar.
     reply: Vec<u8>,
+    /// Programın verdiği başlık.
     title: Option<String>,
+    /// Programın kopyaladığı veri.
     clipboard: Option<Vec<u8>>,
     /// Temanın yazı ve zemin rengi; program koyu/açık seçimini buna göre yapar.
     colors: [(u8, u8, u8); 2],
 }
 
 impl vt100::Callbacks for Events {
+    /// Program sekme başlığını değiştirdi.
     fn set_window_title(&mut self, _: &mut vt100::Screen, t: &[u8]) {
         self.title = Some(String::from_utf8_lossy(t).into_owned());
     }
+    /// Program panoya kopyaladı.
     fn copy_to_clipboard(&mut self, _: &mut vt100::Screen, _: &[u8], data: &[u8]) {
         self.clipboard = unbase64(data);
     }
@@ -54,6 +61,7 @@ impl vt100::Callbacks for Events {
             _ => {}
         }
     }
+    /// Programın renk sorularını yanıtlar.
     fn unhandled_osc(&mut self, _: &mut vt100::Screen, params: &[&[u8]]) {
         // Arka plan rengi sorusu: koyu/açık tema seçimi için.
         if params.len() == 2 && params[1] == b"?" {
@@ -71,6 +79,7 @@ impl vt100::Callbacks for Events {
     }
 }
 
+/// Base64 çözer; bozuksa `None`.
 pub fn unbase64(d: &[u8]) -> Option<Vec<u8>> {
     let (mut out, mut acc, mut n) = (Vec::with_capacity(d.len() * 3 / 4), 0u32, 0);
     for &b in d.iter().filter(|b| **b != b'=' && !b.is_ascii_whitespace()) {
@@ -92,7 +101,9 @@ pub fn unbase64(d: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Base64'e çevirir.
 pub fn base64(d: &[u8]) -> String {
+    /// Base64 harfleri.
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut s = String::with_capacity(d.len().div_ceil(3) * 4);
     for c in d.chunks(3) {
@@ -106,15 +117,25 @@ pub fn base64(d: &[u8]) -> String {
     s
 }
 
+/// Gömülü terminal.
 pub struct Terminal {
+    /// Terminalin kimliği.
     pub id: u64,
+    /// Ekran içeriğini tutan çözümleyici.
     parser: vt100::Parser<Events>,
+    /// Programa yazan iş parçacığının kuyruğu.
     input: Sender<Vec<u8>>,
+    /// Sözde terminalin yont'taki ucu.
     master: Box<dyn MasterPty + Send>,
+    /// Süreci kapatır.
     killer: Box<dyn ChildKiller + Send + Sync>,
+    /// Okunup henüz işlenmemiş bayt; çok birikirse okuma bekler.
     pending: Arc<AtomicUsize>,
+    /// (satır, sütun) boyutu.
     size: (u16, u16),
+    /// Sekmede görünen başlık.
     pub title: String,
+    /// Süreç bitti.
     pub exited: bool,
     /// Programın değiştiremediği sekme adı.
     pub fixed: Option<String>,
@@ -122,10 +143,12 @@ pub struct Terminal {
     pub selection: Option<((u16, u16), (u16, u16))>,
 }
 
+/// Sıfır olamayan boyut.
 fn nz(v: u16) -> NonZeroU16 {
     NonZeroU16::new(v.max(1)).unwrap()
 }
 
+/// Kullanıcının kabuğu.
 pub fn default_shell() -> String {
     if cfg!(windows) {
         return "powershell.exe".into();
@@ -137,6 +160,7 @@ pub fn default_shell() -> String {
 }
 
 impl Terminal {
+    /// Programı yeni bir terminalde başlatır.
     pub fn spawn(
         id: u64,
         program: &str,
@@ -257,19 +281,23 @@ impl Terminal {
         let _ = self.killer.kill();
     }
 
+    /// Programın soracağı yazı ve zemin rengini ayarlar.
     pub fn set_colors(&mut self, fg: ratatui::style::Color, bg: ratatui::style::Color) {
         let c = |c| if let ratatui::style::Color::Rgb(r, g, b) = c { (r, g, b) } else { (0, 0, 0) };
         self.parser.callbacks_mut().colors = [c(fg), c(bg)];
     }
 
+    /// Ekranın içeriği.
     pub fn screen(&self) -> &vt100::Screen {
         self.parser.screen()
     }
 
+    /// Programa bayt gönderir.
     pub fn write(&self, b: Vec<u8>) {
         let _ = self.input.send(b);
     }
 
+    /// Tuşu programa gönderir.
     pub fn key(&mut self, k: &KeyEvent) {
         self.parser.screen_mut().set_scrollback(0);
         self.selection = None;
@@ -291,10 +319,12 @@ impl Terminal {
         }
     }
 
+    /// Program çok satırlı yapıştırmayı tek parça kabul ediyor.
     pub fn accepts_multiline(&self) -> bool {
         self.screen().bracketed_paste()
     }
 
+    /// Boyutu değiştirir ve programa bildirir.
     pub fn resize(&mut self, rows: u16, cols: u16) {
         let (rows, cols) = (rows.max(1), cols.max(1));
         if self.size != (rows, cols) {
@@ -305,6 +335,7 @@ impl Terminal {
         }
     }
 
+    /// Eski satırlarda gezinir.
     pub fn scroll(&mut self, up: bool, n: usize) {
         let s = self.parser.screen_mut();
         let cur = s.scrollback();
@@ -373,6 +404,7 @@ impl Terminal {
         true
     }
 
+    /// Fareyle seçilmiş metin.
     pub fn selected_text(&self) -> Option<String> {
         let (a, b) = self.selection?;
         let (a, b) = if a <= b { (a, b) } else { (b, a) };
@@ -383,11 +415,13 @@ impl Terminal {
 }
 
 impl Drop for Terminal {
+    /// Süreci kapatır.
     fn drop(&mut self) {
         let _ = self.killer.kill();
     }
 }
 
+/// Tuşu terminal dizisine çevirir; `app` uygulama imleç kipidir.
 pub fn encode_key(k: &KeyEvent, app: bool) -> Vec<u8> {
     let m = k.modifiers;
     let (ctrl, alt, shift) = (
@@ -458,6 +492,7 @@ mod tests {
     #[cfg(unix)]
     use std::time::Instant;
 
+    /// Koşul sağlanana kadar çıktıyı işler.
     #[cfg(unix)]
     fn until(t: &mut Terminal, rx: &crate::TestRx, f: impl Fn(&Terminal) -> bool) -> bool {
         let end = Instant::now() + Duration::from_secs(8);
@@ -477,6 +512,7 @@ mod tests {
         false
     }
 
+    /// Program çalışır, terminal sorularına yanıt alır.
     #[cfg(unix)]
     #[test]
     fn runs_and_answers_queries() {
@@ -492,6 +528,7 @@ mod tests {
         t.resize(5, 20);
     }
 
+    /// Tuşlar doğru terminal dizisine çevrilir.
     #[test]
     fn key_encoding() {
         let k = |c, m| encode_key(&KeyEvent::new(c, m), false);
@@ -502,6 +539,7 @@ mod tests {
         assert_eq!(k(KeyCode::F(5), KeyModifiers::NONE), b"\x1b[15~");
     }
 
+    /// Base64'e çevrilen veri aynen geri gelir.
     #[test]
     fn base64_round_trip() {
         for s in ["", "a", "ab", "abc", "ığdır 🙂"] {

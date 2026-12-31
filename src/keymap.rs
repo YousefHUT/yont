@@ -4,18 +4,24 @@ use crate::f;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::HashMap;
 
+/// Komut tablosunu `Command` türüne çevirir.
 macro_rules! commands {
     ($($id:ident, $name:literal, $title:literal, $en:literal, [$($key:literal),*];)*) => {
+        /// Tuşla, menüden ya da paletten çalıştırılabilen işler.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum Command { $($id),* }
+        pub enum Command { $(#[doc = $title] $id),* }
         impl Command {
+            /// Tablodaki sırayla bütün komutlar.
             pub const ALL: &'static [Command] = &[$(Command::$id),*];
             /// 0.5 ve öncesinin Türkçe ayar adı; eski ayar dosyaları çalışsın diye kabul edilir.
             fn old_name(self) -> &'static str { match self { $(Command::$id => $name),* } }
             /// Türkçe başlık: `Grup: iş`.
             fn title(self) -> &'static str { match self { $(Command::$id => $title),* } }
+            /// İngilizce başlık: `Group: action`.
             fn english(self) -> &'static str { match self { $(Command::$id => $en),* } }
+            /// Komutun koddaki adı.
             fn ident(self) -> &'static str { match self { $(Command::$id => stringify!($id)),* } }
+            /// Varsayılan tuşlar; ilki menüde gösterilir.
             fn keys(self) -> &'static [&'static str] { match self { $(Command::$id => &[$($key),*]),* } }
         }
     };
@@ -160,6 +166,7 @@ impl Command {
         (crate::lang::find(g), crate::lang::find(t))
     }
 
+    /// Seçili dilde `Grup: iş` biçiminde başlık.
     pub fn text(self) -> String {
         let (g, t) = self.parts();
         format!("{g}: {t}")
@@ -178,6 +185,7 @@ impl Command {
     }
 }
 
+/// Tuş ve basılı tutulan değiştiriciler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Key(pub KeyCode, pub KeyModifiers);
 
@@ -209,6 +217,7 @@ impl Key {
         Self(code, m)
     }
 
+    /// `ctrl+shift+left` gibi yazılmış tuşu çözer.
     pub fn parse(s: &str) -> Option<Self> {
         let s = s.trim().to_lowercase();
         let (mods, key) = match s.rfind('+') {
@@ -256,6 +265,7 @@ impl Key {
         Some(Self(code, m))
     }
 
+    /// Menülerde görünen yazılış, ör. `Ctrl+Shift+←`.
     pub fn label(&self) -> String {
         let mut s = String::new();
         for (m, n) in [
@@ -282,12 +292,16 @@ impl Key {
     }
 }
 
+/// Geçerli tuş atamaları.
 pub struct Keymap {
+    /// Tuştan komuta tablo.
     map: HashMap<Key, Command>,
+    /// Komutun menüde gösterilecek tuşu.
     labels: HashMap<Command, String>,
 }
 
 impl Default for Keymap {
+    /// Varsayılan tuşlar.
     fn default() -> Self {
         Self::new(&Default::default()).0
     }
@@ -330,10 +344,12 @@ impl Keymap {
         (Self { map, labels }, warn)
     }
 
+    /// Basılan tuşun komutu.
     pub fn lookup(&self, e: &KeyEvent) -> Option<Command> {
         self.map.get(&Key::from_event(e)).copied()
     }
 
+    /// Komutun tuşu; atanmamışsa boş.
     pub fn label(&self, c: Command) -> &str {
         self.labels.get(&c).map_or("", String::as_str)
     }
@@ -343,11 +359,13 @@ impl Keymap {
 mod tests {
     use super::*;
 
+    /// Yazılışı verilen tuşun komutu.
     fn cmd(s: &str) -> Option<Command> {
         let k = Key::parse(s).unwrap();
         Keymap::default().lookup(&KeyEvent::new(k.0, k.1))
     }
 
+    /// Tasarımda söz verilen tuşlar doğru komuta gider.
     #[test]
     fn designed_shortcuts() {
         for (k, c) in [
@@ -377,6 +395,7 @@ mod tests {
         );
     }
 
+    /// Aynı tuş iki komuta verilmemiştir.
     #[test]
     fn default_keys_do_not_clash() {
         let mut seen = HashMap::new();
@@ -389,6 +408,7 @@ mod tests {
         }
     }
 
+    /// Kullanıcının atamaları uygulanır; hatalı olanlar uyarı verir.
     #[test]
     fn user_keys() {
         let u =

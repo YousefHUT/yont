@@ -10,11 +10,17 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
+/// Pencere: açık çalışma alanları ve oturum.
 pub struct Shell {
+    /// Açık alanlar ve kimlikleri.
     pub apps: Vec<(u64, App)>,
+    /// Öndeki alanın sırası.
     pub active: usize,
+    /// Program kapanacak.
     pub quit: bool,
+    /// Ana döngüye giden kanal.
     tx: Sender<(u64, Msg)>,
+    /// Sıradaki alan kimliği.
     next: u64,
     /// Pencerenin ait olduğu adlı oturum.
     pub session: Option<String>,
@@ -24,10 +30,12 @@ pub struct Shell {
     carry: Vec<(PathBuf, (usize, usize))>,
     /// Son yazılan düzenin özeti ve bekleyen kaydın zamanı.
     shape: u64,
+    /// Oturumun yazılacağı an.
     save_due: Option<Instant>,
 }
 
 impl Shell {
+    /// Henüz alanı olmayan pencere.
     pub fn new(tx: Sender<(u64, Msg)>) -> Self {
         Self {
             apps: Vec::new(),
@@ -43,6 +51,7 @@ impl Shell {
         }
     }
 
+    /// Öndeki çalışma alanı.
     pub fn app(&mut self) -> &mut App {
         &mut self.apps[self.active].1
     }
@@ -93,6 +102,7 @@ impl Shell {
         self.app()
     }
 
+    /// Öne başka alanı getirir; panel ve terminal görünümü korunur.
     fn switch(&mut self, i: usize) {
         if i == self.active || i >= self.apps.len() {
             return;
@@ -161,6 +171,7 @@ impl Shell {
         draw
     }
 
+    /// Alanın istediği işleri yapar; ekran değiştiyse `true`.
     fn settle(&mut self) -> bool {
         let mut changed = false;
         if let Some(r) = self.app().request.take() {
@@ -291,6 +302,7 @@ impl Shell {
         self.report(r);
     }
 
+    /// Oturum yazma hatasını bildirir.
     fn report(&mut self, r: std::io::Result<()>) {
         if let Err(e) = r {
             self.app().say(
@@ -346,6 +358,7 @@ impl Shell {
         self.sync();
     }
 
+    /// Başka oturuma geçer; `how` şimdiki değişikliklere ne yapılacağını söyler.
     fn switch_session(&mut self, name: &str, how: Option<bool>) {
         let all = Sessions::load();
         let Some(name) = all.find(name).map(String::from) else {
@@ -403,6 +416,7 @@ impl Shell {
         drop(old);
     }
 
+    /// Oturuma ad verir; ad kullanılıyorsa üzerine yazmayı sorar.
     fn name_session(&mut self, name: String, over: bool) {
         if !over
             && self.session.as_ref() != Some(&name)
@@ -419,10 +433,12 @@ impl Shell {
         self.persist();
     }
 
+    /// Bütün alanların en yakın zamanlayıcısı.
     pub fn deadline(&self) -> Option<Instant> {
         self.apps.iter().filter_map(|(_, a)| a.deadline()).chain(self.save_due).min()
     }
 
+    /// Zamanı gelen işleri yapar ve oturumu saklar.
     pub fn tick(&mut self) {
         self.apps.iter_mut().for_each(|(_, a)| a.tick());
         if self.save_due.is_some_and(|t| t <= Instant::now()) {
@@ -430,11 +446,13 @@ impl Shell {
         }
     }
 
+    /// Öndeki alanı çizer.
     pub fn draw(&mut self, f: &mut Frame) {
         self.app().draw(f);
     }
 }
 
+/// Yolun son parçası.
 pub fn name(p: &Path) -> String {
     p.file_name()
         .map_or_else(|| p.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())

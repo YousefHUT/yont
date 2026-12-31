@@ -41,22 +41,33 @@ use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use viewer::Viewer;
 
+/// Klavyenin gittiği yer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
+    /// Metin ya da etkin sekme.
     Editor,
+    /// Kenar paneli.
     Sidebar,
+    /// Terminal.
     Terminal,
 }
 
+/// Kenar panelinde seçilebilen görünümler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Panel {
+    /// Dosya ağacı.
     Files,
     /// Açık dosyanın tanımları ve başlıkları.
     Outline,
+    /// Projede arama.
     Search,
+    /// Git durumu ve commit.
     Git,
+    /// Dosyanın bağlam grafı.
     Graph,
+    /// Dışarıdan değişen dosyalar.
     Changes,
+    /// Dil sunucusunun bulduğu sorunlar.
     Problems,
 }
 
@@ -74,41 +85,69 @@ const PANELS: [(&str, &str, Panel); 7] = [
 /// Tıklanabilir ya da listeden seçilebilir her iş.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Act {
+    /// Hiçbir şey yapmaz.
     None,
+    /// Komut çalıştırır.
     Cmd(Command),
+    /// Dosyayı açar; varsa (satır, sütun) konumuna gider.
     Open(PathBuf, Option<(usize, usize)>),
+    /// Ağaçtaki klasörü açar ya da kapatır.
     ToggleDir(PathBuf),
+    /// Paneli gösterir.
     Panel(Panel),
     /// Öndeki çalışma alanının dosya ağacını kapatır, açar.
     FoldTree,
+    /// Sekmeyi seçer: (bölme, sıra).
     SelectTab(usize, usize),
+    /// Sekmeyi kapatır: (bölme, sıra).
     CloseTab(usize, usize),
+    /// Bölmedeki sekmelerin listesini açar.
     Tabs(usize),
+    /// Belgeleri değişiklikleriyle birlikte kapatır.
     CloseDocs(Vec<u64>),
+    /// Belgeyi kaydedip kapatır.
     SaveThenClose(u64),
+    /// Değişiklikleri atarak çıkar.
     ForceQuit,
+    /// Her şeyi kaydedip çıkar.
     SaveAllQuit,
+    /// Belgeyi diskteki hâline döndürür.
     Reload(u64),
+    /// Diskteki değişikliği yok sayıp belgeyi korur.
     KeepMine(u64),
+    /// Belgeyi diskteki hâliyle karşılaştırır.
     CompareDisk(u64),
+    /// Belgeyi UTF-8 olarak kaydeder.
     SaveUtf8(u64),
+    /// Girintiyi değiştirir; `true` var olan satırları da dönüştürür.
     SetIndent(crate::text::Indent, bool),
+    /// Dosyaları commit'e hazırlar.
     Stage(Vec<String>),
+    /// Dosyaları hazırlananlardan çıkarır.
     Unstage(Vec<String>),
+    /// Değişiklikleri atmadan önce sorar.
     AskDiscard(String),
+    /// Dosyanın değişikliklerini atar.
     Discard(String),
+    /// Dosyanın farkını açar; `true` hazırlanmış değişiklikleri gösterir.
     GitDiff(String, bool),
+    /// Commit sayfasını açar.
     ShowCommit(String),
     /// Commit sayfasında dosya; `None` listeye döner.
     CommitFile(Option<usize>),
+    /// Hex sekmesinin görünümünü değiştirir.
     HexMode(hexview::Mode),
     /// Dışarıdan değişmiş olsa da yaz.
     HexSave(bool),
+    /// Hex dosyasını diskten yeniler.
     HexReload,
     /// Kapatmadan önce kaydet mi.
     HexClose(bool),
+    /// Listedeki seçeneği çalıştırır.
     RunChoice(usize),
+    /// Elle yazılmış komutu çalıştırır.
     RunCustom(String),
+    /// Seçeneğin program yolunu sorar.
     RunProgram(usize),
     /// Önce kaydet mi.
     RunGo(bool),
@@ -116,114 +155,198 @@ pub enum Act {
     Goto(usize),
     /// Başlığa sığmayan panellerin listesi.
     MorePanels(Vec<Panel>, u16),
+    /// Listeye daha eski commitleri ekler.
     OlderCommits,
+    /// Dala geçer; `true` ise dalı oluşturur.
     Branch(String, bool),
+    /// Komutu yeni terminalde çalıştırır.
     RunInTerminal(String),
+    /// Dış değişikliği görüldü sayar.
     Seen(PathBuf),
+    /// Bütün dış değişiklikleri görüldü sayar.
     SeenAll,
+    /// Dış değişikliğin farkını açar.
     ShowChange(PathBuf),
+    /// Fark parçasını commit'e hazırlar ya da çıkarır.
     HunkStage(usize),
+    /// Fark parçasını geri alır.
     HunkRevert(usize),
+    /// Grafın merkezine dosyayı koyar.
     GraphCenter(String),
+    /// Grafta önceki merkeze döner.
     GraphBack,
+    /// Grafı sekmede açar.
     GraphOpen,
+    /// Grafı kurdurur.
     BuildGraph,
+    /// Terminal sekmesini seçer.
     TermTab(usize),
+    /// Terminal sekmesini kapatır.
     TermClose(usize),
+    /// Aramada büyük/küçük harf ayrımını değiştirir.
     ToggleCase,
+    /// Aramada düzenli ifadeyi açar ya da kapatır.
     ToggleRegex,
+    /// Seçili sonucu değiştirir.
     ReplaceOne,
+    /// Dosyadaki bütün sonuçları değiştirir.
     ReplaceAll,
+    /// Projede değiştirmeden önce sorar.
     AskProjectReplace,
+    /// Projedeki bütün sonuçları değiştirir.
     ProjectReplace,
+    /// Arama alanını kapatır.
     FindClose,
+    /// Bu klasörde dil sunucusu çalışmasına izin verir ya da vermez.
     Trust(bool),
+    /// Seçilen kurtarma kopyalarını açar.
     Recover(Vec<usize>),
+    /// Kurtarma kopyalarını siler.
     DropRecovery,
+    /// Klasörde yeni dosya için ad sorar.
     NewFileIn(PathBuf),
+    /// Klasörde yeni klasör için ad sorar.
     NewDirIn(PathBuf),
+    /// Dosyanın ya da klasörün yeni adını sorar.
     RenamePath(PathBuf),
+    /// Silmeden önce sorar.
     AskDelete(PathBuf),
+    /// Dosyayı çöp kutusuna taşır.
     Delete(PathBuf),
+    /// Metni panoya kopyalar.
     CopyText(String),
+    /// Dosyanın AI bağlamını hazırlar; `true` ise terminale yapıştırır.
     ContextOf(String, bool),
+    /// Önizlemedeki bağlantıyı ya da görev kutusunu çalıştırır.
     Preview(crate::markdown::Action),
+    /// Tamamlama önerisini yazar.
     Complete(usize),
+    /// Metni onaydan sonra terminale yapıştırır.
     PasteTerm(String),
+    /// Üst menüyü açar.
     Menu(usize),
+    /// Temayı seçer.
     Theme(&'static str),
+    /// Arayüz dilini seçer.
     Lang(&'static str),
+    /// Klasör seçicide klasöre girer.
     Browse(PathBuf),
+    /// Klasörü çalışma alanı olarak ekler.
     AddSpace(PathBuf),
+    /// Çalışma alanına geçer.
     SwitchSpace(u64),
+    /// Çalışma alanını kapatır; gerekirse sorar.
     CloseSpace(u64),
+    /// Çalışma alanını hemen kapatır; `true` ise önce kaydeder.
     CloseSpaceNow(bool),
     /// Kaydedilmemişler sorulduysa yanıtı: kaydet ya da bırak.
     OpenSession(String, Option<bool>),
+    /// Oturumu adıyla kaydeder; `true` ise aynı addakinin üstüne yazar.
     SaveSession(String, bool),
+    /// Oturumu silmeden önce sorar.
     AskDeleteSession(String),
+    /// Oturumu siler.
     DeleteSession(String),
+    /// Dosyayı varsayılan programda açar.
     External(PathBuf),
 }
 
 /// Çalışma alanlarını tutan `Shell`'den istenen iş.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SpaceReq {
+    /// Klasörü yeni alan olarak ekler.
     Add(PathBuf),
+    /// Kimliği verilen alana geçer.
     Switch(u64),
+    /// Kimliği verilen alanı kapatır.
     Close(u64),
+    /// Sıradaki alana geçer.
     Next,
+    /// Oturumu açar; `Some(true)` önce kaydeder, `Some(false)` kaydetmez, `None` gerekirse sorar.
     OpenSession(String, Option<bool>),
     /// Aynı adda başka oturum varsa üzerine yazılsın mı.
     SaveSession(String, bool),
+    /// Oturumu siler.
     DeleteSession(String),
 }
 
 /// Fare olayının neye değdiği.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Hit {
+    /// Tıklanınca yapılacak iş.
     Act(Act),
+    /// Metin: bölme.
     Text(usize),
+    /// Satır numaraları: bölme.
     Gutter(usize),
+    /// Kaydırma çubuğu: bölme.
     Scrollbar(usize),
+    /// Minimap: bölme.
     Minimap(usize),
+    /// Fark ya da metin görünümü: bölme.
     View(usize),
+    /// Hex görünümü: bölme.
     Hex(usize),
+    /// Kenar panelindeki listenin boş yeri.
     List,
+    /// Kenar panelindeki liste satırı.
     ListRow(usize),
+    /// Açık kutudaki liste satırı.
     OverlayRow(usize),
+    /// Açık kutunun boş yeri.
     Overlay,
+    /// Başka hiçbir şeye ait olmayan yer.
     Outside,
+    /// Kenar panelinin sürüklenen kenarı.
     SplitX,
+    /// Alt panelin sürüklenen kenarı.
     SplitY,
+    /// Terminal.
     Terminal,
+    /// Dosyada arama alanı: (alan, yeri).
     FindField(usize, Rect),
+    /// Panelin giriş alanı: (alan, yeri).
     PanelField(usize, Rect),
+    /// Açık kutunun giriş alanı.
     OverlayField(Rect),
 }
 
+/// Editör sekmesi.
 pub enum Tab {
+    /// Düzenlenen metin.
     Doc {
+        /// Belgenin kimliği.
         id: u64,
+        /// Bu sekmedeki kaydırma yeri.
         scroll: Scroll,
     },
+    /// Belgenin önizlemesi.
     Preview {
+        /// Belgenin kimliği.
         id: u64,
+        /// Üstteki satır.
         scroll: usize,
     },
+    /// Fark, commit ya da salt okunur metin.
     View(Box<Viewer>),
     /// Yüklenene kadar yalnızca yolu bellidir.
     Image(PathBuf, Option<Box<crate::preview::Picture>>),
     /// Metin olmayan dosya.
     Hex(Box<hexview::HexTab>),
+    /// Bağlam grafı.
     Graph,
 }
 
+/// Editör bölmesi.
 #[derive(Default)]
 pub struct Pane {
+    /// Sekmeler, soldan sağa.
     pub tabs: Vec<Tab>,
+    /// Etkin sekmenin sırası.
     pub active: usize,
+    /// Son çizimdeki metin yerleşimi.
     pub geom: Geometry,
+    /// Son çizimdeki içerik alanı.
     pub area: Rect,
     /// Sonraki çizimde imleç görünür kılınsın.
     pub follow: bool,
@@ -235,95 +358,152 @@ pub struct Pane {
     pub sync: Option<usize>,
 }
 
+/// Açık belge ve ona bağlı hesaplar.
 pub struct Doc {
+    /// Belgenin kendisi.
     pub d: Document,
+    /// Satırların kod renkleri.
     pub hl: Vec<Spans>,
+    /// Renkler gelene kadar yapılan satır değişiklikleri: (sürüm, değişiklik).
     hl_log: Vec<(u64, LineChange)>,
+    /// Renklendirme kuralının adı.
     pub syntax: Option<&'static str>,
+    /// Renklendirilmesi istenen satırlar.
     hl_view: Range<usize>,
     /// Son commit'teki metin.
     pub base: Option<Arc<String>>,
+    /// Son commit'e göre değişiklikler.
     pub hunks: Vec<Hunk>,
+    /// Değişikliklerin hesaplandığı sürüm.
     hunks_at: u64,
+    /// Dil sunucusunun bulduğu sorunlar.
     pub diags: Vec<lsp::Diagnostic>,
+    /// Sunucuya gönderilen son sürüm; 0 ise sunucuda açık değil.
     lsp_at: u64,
+    /// Son değişikliğin zamanı.
     edited: Instant,
+    /// Markdown'da kod bloğundaki satırlar ve hesaplandıkları sürüm.
     pub code: (u64, Vec<bool>),
+    /// Özet panelindeki tanımlar.
     pub outline: Vec<crate::outline::Entry>,
     /// Özetin çıkarıldığı sürüm.
     outline_at: u64,
 }
 
+/// Dosyada arama ve değiştirme.
 pub struct Find {
+    /// Aranan metnin alanı.
     pub query: Buffer,
+    /// Yerine yazılacak metnin alanı.
     pub replace: Buffer,
+    /// Değiştirme alanı da açık.
     pub with_replace: bool,
     /// Klavye arama alanında mı, metinde mi.
     pub focus: bool,
+    /// Klavyenin olduğu alan: 0 arama, 1 değiştirme.
     pub field: usize,
+    /// Arama seçenekleri.
     pub q: project::Query,
+    /// Bulunan aralıklar.
     pub hits: Vec<Range<usize>>,
+    /// Düzenli ifade hatalı.
     pub error: bool,
+    /// Sonuçların hesaplandığı belge ve sürüm.
     at: (u64, u64),
 }
 
+/// Paneldeki listenin seçimi ve kaydırması.
 #[derive(Default)]
 pub struct ListState {
+    /// Seçili satır.
     pub sel: usize,
+    /// Üstteki satır.
     pub scroll: usize,
+    /// Bir sonraki çizimde seçili satır görünür yapılır.
     pub follow: bool,
+    /// Son çizimdeki satır sayısı.
     pub height: usize,
 }
 
+/// Projede arama paneli.
 pub struct SearchPanel {
+    /// Aranan metnin alanı.
     pub query: Buffer,
+    /// Yerine yazılacak metnin alanı.
     pub replace: Buffer,
+    /// Klavyenin olduğu alan: 0 arama, 1 değiştirme.
     pub field: usize,
+    /// Arama seçenekleri.
     pub q: project::Query,
+    /// Bulunan yerler.
     pub hits: Vec<project::Hit>,
+    /// Arama bitti.
     pub done: bool,
+    /// Son aramanın sırası; süren eski arama buna bakıp durur.
     generation: Arc<AtomicU64>,
+    /// Gösterilen sonuçların ait olduğu arama.
     current: u64,
+    /// Düzenli ifade hatalı.
     pub error: bool,
 }
 
+/// Açık tamamlama listesi.
 pub struct Completion {
+    /// Bütün öneriler.
     pub items: Vec<lsp::Item>,
+    /// Süzgeçten geçenlerin sıraları.
     pub shown: Vec<usize>,
+    /// Seçili satır.
     pub sel: usize,
+    /// Üstteki satır.
     pub scroll: usize,
+    /// Tamamlanan sözcüğün başladığı yer.
     pub start: usize,
+    /// Listenin ait olduğu belge.
     pub doc: u64,
 }
 
+/// Dışarıdan gelen dosya değişikliği.
 pub struct Change {
+    /// Değişen dosya.
     pub path: PathBuf,
+    /// Fark edildiği an.
     pub at: Instant,
+    /// Dosya silinmiş.
     pub deleted: bool,
 }
 
+/// Bildirimin türü.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
+    /// Bilgi.
     Info,
+    /// Başarı.
     Good,
+    /// Hata.
     Bad,
 }
 
+/// Pano.
 pub enum Clip {
+    /// Sistem panosu ve yont'ta son kopyalanan metin.
     #[cfg(not(target_os = "android"))]
     System(Option<arboard::Clipboard>, String),
+    /// Yalnızca yont içinde duran pano.
     Memory(String),
 }
 
 impl Clip {
+    /// Sistem panosunu açar; testlerde ve Android'de bellekte tutar.
     pub fn new() -> Self {
         #[cfg(not(target_os = "android"))]
-        if !cfg!(test) && std::env::var_os("YONT_PANO").is_none() {
+        if !cfg!(test) && std::env::var_os("YONT_CLIPBOARD").is_none() {
             return Self::System(arboard::Clipboard::new().ok(), String::new());
         }
         Self::Memory(String::new())
     }
 
+    /// Metni kopyalar. Sistem panosu yoksa terminale gönderilecek base64 metni döner.
     fn set(&mut self, s: &str) -> Option<String> {
         match self {
             #[cfg(not(target_os = "android"))]
@@ -336,11 +516,12 @@ impl Clip {
             }
             Self::Memory(m) => {
                 *m = s.into();
-                std::env::var_os("YONT_PANO").is_none().then(|| terminal::base64(s.as_bytes()))
+                std::env::var_os("YONT_CLIPBOARD").is_none().then(|| terminal::base64(s.as_bytes()))
             }
         }
     }
 
+    /// Panodaki metin.
     fn get(&mut self) -> String {
         match self {
             #[cfg(not(target_os = "android"))]
@@ -353,6 +534,7 @@ impl Clip {
 }
 
 impl Default for Clip {
+    /// Sistem panosu.
     fn default() -> Self {
         Self::new()
     }
@@ -361,113 +543,193 @@ impl Default for Clip {
 /// Sonra ana iş parçacığında çalışacak iş.
 type Later = Box<dyn FnOnce(&mut App) + Send>;
 
+/// Bir çalışma alanının bütün durumu.
 pub struct App {
+    /// Çalışma alanının klasörü.
     pub root: PathBuf,
     /// Klasör açık değil: yalnızca başlangıç ekranı.
     pub empty: bool,
+    /// Alanın kimliği.
     pub space: u64,
+    /// Açık alanlar: (kimlik, ad, klasör).
     pub spaces: Vec<(u64, String, PathBuf)>,
     /// Diğer çalışma alanlarındaki kaydedilmemiş dosyalar; çıkarken sorulur.
     pub other_dirty: Vec<String>,
+    /// Pencereden istenen iş; bir sonraki turda alınır.
     pub request: Option<SpaceReq>,
     /// Pencerenin ait olduğu adlı oturum.
     pub session: Option<String>,
     /// Kayıtlı oturumlar: ad, klasörler, son kullanım.
     pub saved: Vec<(String, String, u64)>,
+    /// Alan kapatılacak.
     pub close: bool,
+    /// Çıkarken diğer alanların değişiklikleri de kaydedilir.
     pub save_others: bool,
+    /// Ayarların kaçıncı kez yüklendiği; alanlar arasında eşitlemek içindir.
     pub cfg_rev: u32,
+    /// Minimap görünür.
     pub minimap: bool,
     /// Farenin son yeri ve altında parlayan alan.
     pub mouse: Option<(u16, u16)>,
+    /// Farenin altındaki düğmenin parlayan alanı.
     pub glow: Option<Rect>,
     /// Bu sıradan sonraki tıklama alanları açık kutuya aittir.
     pub overlay_from: usize,
+    /// Ekran yeniden çizilecek.
     pub redraw: bool,
+    /// Ayarlar.
     pub cfg: Config,
+    /// Tuş atamaları.
     pub keys: Keymap,
+    /// Geçerli tema.
     pub theme: Theme,
+    /// Kalıcı durum.
     pub state: State,
+    /// Açık belgeler.
     pub docs: Vec<Doc>,
+    /// Editör bölmeleri; en çok iki.
     pub panes: Vec<Pane>,
+    /// Etkin bölme.
     pub pane: usize,
+    /// Klavyenin gittiği yer.
     pub focus: Focus,
+    /// Yatay pencerede kenar paneli açık.
     pub sidebar: bool,
     /// Dikey pencerede panel açık mı.
     pub drawer: bool,
+    /// Seçili panel.
     pub panel: Panel,
+    /// Panellerin seçim ve kaydırma yerleri.
     pub lists: HashMap<Panel, ListState>,
+    /// Dosya ağacı.
     pub tree: Tree,
+    /// Ağaç, kök satırından kapatılmış.
     pub folded: bool,
     /// Özet panelinin süzgeci.
     pub outline_query: String,
+    /// Projedeki dosyalar, sıralı.
     pub files: Arc<Vec<String>>,
+    /// Git durumu; depo yoksa `None`.
     pub git: Option<Status>,
+    /// Git durumunun okunamama nedeni.
     pub git_error: Option<String>,
+    /// Dosyaların Git harfleri.
     pub git_letters: HashMap<PathBuf, char>,
+    /// Süren Git işinin adı.
     pub git_busy: Option<&'static str>,
+    /// Commit mesajının alanı.
     pub commit: Buffer,
+    /// Klavye commit alanında.
     pub commit_focus: bool,
+    /// Projede arama paneli.
     pub search: SearchPanel,
+    /// Klavye arama alanında.
     pub search_focus: bool,
+    /// Dosyada arama.
     pub find: Option<Find>,
+    /// Açık kutu: liste, giriş ya da soru.
     pub overlay: Option<Overlay>,
+    /// Tamamlama listesi.
     pub completion: Option<Completion>,
+    /// Açıklama kutusunun satırları.
     pub hover: Option<Vec<String>>,
+    /// Terminaller.
     pub terms: Vec<Terminal>,
+    /// Seçili terminal.
     pub term: usize,
+    /// Terminal paneli açık.
     pub term_open: bool,
+    /// Terminalin son çizimdeki alanı.
     pub term_area: Rect,
+    /// Bağlam grafı.
     pub graph: Arc<Graph>,
+    /// Graf kuruldu.
     pub graph_ready: bool,
+    /// Grafın elle seçilmiş merkezi.
     pub graph_center: Option<String>,
+    /// Önceki merkezler.
     pub graph_history: Vec<String>,
+    /// Graf sekmesinin kaydırması.
     pub graph_scroll: usize,
+    /// Grafta seçili komşu.
     pub graph_sel: usize,
+    /// Dışarıdan gelen değişiklikler, en yenisi başta.
     pub changes: Vec<Change>,
     /// İlk dış değişiklikten önceki metin; parça geri alma buna göre yapılır.
     pub snaps: HashMap<PathBuf, Arc<String>>,
+    /// Yeni olduğu taramadan sonra anlaşılacak dosyalar.
     maybe_new: Vec<PathBuf>,
+    /// yont'un yazdığı dosyalar ve yok sayılacakları süre.
     own: HashMap<PathBuf, Instant>,
+    /// Bu ana kadar gelen dış değişiklikler yok sayılır; Git işleri için.
     quiet: Option<Instant>,
+    /// Çalışan dil sunucuları.
     pub lsp: BTreeMap<String, lsp::Client>,
+    /// Sunucuların art arda çökme sayısı.
     lsp_fails: HashMap<String, u32>,
+    /// Sunucunun bildirdiği süren iş.
     pub lsp_busy: Option<String>,
+    /// Sunucunun başlatılamama nedeni.
     pub lsp_error: Option<String>,
+    /// Dosyalara göre sorunlar.
     pub problems: BTreeMap<PathBuf, Vec<lsp::Diagnostic>>,
+    /// Yeniden adlandırmada yazılan yeni ad.
     pub rename_to: Option<String>,
+    /// "Geri dön" ile gidilecek yerler.
     pub back: Vec<(PathBuf, usize)>,
+    /// Son çizimde ekrandaki şeyler; sonradan eklenen üsttedir.
     pub hits: Vec<(Rect, Hit)>,
+    /// Pencerenin (genişlik, yükseklik) değeri.
     pub size: (u16, u16),
+    /// Son çizimin yerleşimi.
     pub layout: Option<layout::Layout>,
+    /// Bildirim ve kapanacağı an.
     pub toast: Option<(String, Level, Instant)>,
+    /// Çökmeden kalan kurtarma kopyaları.
     pub recoveries: Vec<Recovery>,
+    /// Pano.
     pub clip: Clip,
     /// Terminale doğrudan yazılacak dizi (OSC 52).
     pub raw_out: Option<String>,
+    /// Program kapanacak.
     pub quit: bool,
+    /// Süren sürükleme.
     drag: Option<input::Drag>,
     /// Sürüklenen sekmenin bırakılacağı yer: (bölme, sıra).
     pub drop: Option<(usize, usize)>,
+    /// Son tık: (an, sütun, satır, art arda tık sayısı).
     click: Option<(Instant, u16, u16, u8)>,
+    /// Verilen son kimlik.
     next_id: u64,
+    /// Kullanıcının dil paketleri.
     pub packs: Arc<Vec<crate::packs::Pack>>,
+    /// Çalıştır'ın başlattığı süreç.
     pub running: Option<run::Running>,
+    /// Açık çalıştırma listesinin projesi.
     pub run_target: Option<crate::run::Target>,
+    /// Kaydetme sorusunun yanıtını bekleyen komut.
     run_next: Option<run::Saved>,
     /// Diğer çalışma alanlarında süren çalıştırmalar.
     pub other_runs: usize,
+    /// Git okunurken yeni okuma istendi.
     git_asked: bool,
+    /// Listelenen commit sayısı.
     log_size: usize,
+    /// Git durumu okunuyor.
     git_running: bool,
+    /// Kurtarma kopyasının yazılacağı an.
     recovery_due: Option<Instant>,
+    /// Arka plan işlerinin mesaj kutusu.
     pub tx: Tx,
+    /// Renklendirme iş parçacığı.
     high: Highlighter,
+    /// Dosya tarama iş parçacığı.
     project: Sender<ProjectCmd>,
     /// Graf yalnızca istenince kurulur (düğme, bağlam komutları, sunucusuz F12); büyük klasörlerde bellek ve işlemci ister.
     grapher: Option<Sender<graph::Cmd>>,
     /// Graf hazır olunca yapılacaklar.
     graph_then: Vec<Later>,
+    /// Dosya listesi en az bir kez geldi.
     scanned: bool,
 }
 
@@ -630,11 +892,13 @@ impl App {
         }
     }
 
+    /// Yeni kimlik verir.
     pub fn id(&mut self) -> u64 {
         self.next_id += 1;
         self.next_id
     }
 
+    /// Kısa süreli bildirim gösterir.
     pub fn say(&mut self, l: Level, s: impl Into<String>) {
         let s = s.into().replace('\n', " · ");
         self.toast =
@@ -673,6 +937,7 @@ impl App {
         (self.pane, panes.collect())
     }
 
+    /// Graf istenmiş ya da kurulmuş.
     pub fn graph_started(&self) -> bool {
         self.grapher.is_some()
     }
@@ -707,23 +972,28 @@ impl App {
         self.graph_ready
     }
 
+    /// Pencere dikey.
     pub fn vertical(&self) -> bool {
         layout::mode(self.size.0, self.size.1).tall()
     }
 
+    /// Köke göre yol.
     pub fn rel(&self, p: &Path) -> String {
         project::rel(&self.root, p)
     }
 
     // ---- belgeler ----
 
+    /// Kimliği verilen belge.
     pub fn doc(&self, id: u64) -> Option<&Doc> {
         self.docs.iter().find(|d| d.d.id == id)
     }
+    /// Kimliği verilen belge, değiştirmek için.
     pub fn doc_mut(&mut self, id: u64) -> Option<&mut Doc> {
         self.docs.iter_mut().find(|d| d.d.id == id)
     }
 
+    /// Etkin sekme.
     pub fn tab(&self) -> Option<&Tab> {
         let p = &self.panes[self.pane];
         p.tabs.get(p.active)
@@ -737,6 +1007,7 @@ impl App {
         }
     }
 
+    /// Etkin sekmede düzenlenen belge.
     pub fn current_doc(&mut self) -> Option<&mut Doc> {
         let id = match self.tab()? {
             Tab::Doc { id, .. } => *id,
@@ -745,10 +1016,12 @@ impl App {
         self.doc_mut(id)
     }
 
+    /// Etkin sekmedeki dosyanın yolu.
     pub fn current_path(&self) -> Option<PathBuf> {
         self.doc(self.current()?)?.d.path.clone()
     }
 
+    /// Belgeyi açık belgelere ekler ve renklendirmeyi başlatır.
     pub fn add_doc(&mut self, d: Document) -> u64 {
         let id = d.id;
         let first = d.buffer.line(0);
@@ -792,6 +1065,7 @@ impl App {
         id
     }
 
+    /// Dosyanın son commit'teki metnini arka planda okur.
     pub fn load_base(&mut self, id: u64) {
         let Some(d) = self.doc(id) else { return };
         let (Some(p), Some(top)) = (d.d.path.clone(), self.git.as_ref().map(|g| g.top.clone()))
@@ -888,6 +1162,7 @@ impl App {
         let _ = self.project.send(ProjectCmd::Watch(dir));
     }
 
+    /// Görseli sekmede açar; açıksa ona geçer.
     fn open_image(&mut self, path: PathBuf) {
         self.drawer = false;
         let has = self.panes.iter().enumerate().find_map(|(k, p)| {
@@ -938,6 +1213,7 @@ impl App {
         }
     }
 
+    /// Belgenin sekmesine geçer; yoksa açar.
     pub fn show_doc(&mut self, id: u64) {
         self.drawer = false;
         let has =
@@ -958,6 +1234,7 @@ impl App {
         self.sync_find();
     }
 
+    /// Sekmeyi etkin sekmenin sağına ekler.
     pub fn push_tab(&mut self, t: Tab) {
         let p = &mut self.panes[self.pane];
         let at = if p.tabs.is_empty() { 0 } else { p.active + 1 };
@@ -965,6 +1242,7 @@ impl App {
         p.active = at;
     }
 
+    /// Adsız boş belge açar.
     pub fn new_tab(&mut self) {
         let id = self.id();
         self.add_doc(Document::new_empty(id));
@@ -972,6 +1250,7 @@ impl App {
         self.focus = Focus::Editor;
     }
 
+    /// Belgeyi ve sekmelerini kapatır, kurtarma kopyasını siler.
     pub fn remove_doc(&mut self, id: u64) {
         let Some(i) = self.docs.iter().position(|d| d.d.id == id) else { return };
         let d = self.docs.remove(i);
@@ -998,6 +1277,7 @@ impl App {
         self.tidy_panes();
     }
 
+    /// Boş kalan bölmeyi kaldırır.
     pub fn tidy_panes(&mut self) {
         if self.panes.len() > 1 && self.panes.iter().any(|p| p.tabs.is_empty()) {
             self.panes.retain(|p| !p.tabs.is_empty());
@@ -1066,6 +1346,7 @@ impl App {
         }
     }
 
+    /// Görünen satırların renklendirilmesini ister.
     pub fn want_highlight(&mut self, id: u64, view: Range<usize>) {
         if let Some(d) = self.doc_mut(id)
             && d.syntax.is_some()
@@ -1078,6 +1359,7 @@ impl App {
 
     // ---- mesajlar ----
 
+    /// Mesajı işler; dikey pencerede gereksiz kalan paneli kapatır.
     pub fn handle(&mut self, m: Msg) {
         // Dikeyde açılan panel, sekmeler değişince yolundan çekilir; örtüyorsa editöre dönünce de.
         let covered = self.layout.as_ref().is_some_and(|l| l.covered);
@@ -1096,10 +1378,12 @@ impl App {
         if self.vertical() { self.drawer } else { self.sidebar }
     }
 
+    /// Kenar panelini açar ya da kapatır.
     pub fn set_side(&mut self, on: bool) {
         *if self.vertical() { &mut self.drawer } else { &mut self.sidebar } = on;
     }
 
+    /// Mesajı türüne göre ilgili yere iletir.
     fn dispatch(&mut self, m: Msg) {
         match m {
             Msg::Input(e) => self.input(e),
@@ -1167,6 +1451,7 @@ impl App {
         self.after_edit();
     }
 
+    /// Diskteki değişiklikleri ağaç, Git, belgeler ve grafa yansıtır.
     fn fs_changed(&mut self, paths: Vec<PathBuf>) {
         let git_dir = self.root.join(".git");
         let mut git = false;
@@ -1236,6 +1521,7 @@ impl App {
         }
     }
 
+    /// Dış değişikliği listenin başına ekler.
     fn add_change(&mut self, path: PathBuf, deleted: bool) {
         self.changes.retain(|c| c.path != path);
         self.changes.insert(0, Change { path, at: Instant::now(), deleted });
@@ -1272,10 +1558,12 @@ impl App {
     pub fn mark_own(&mut self, p: &Path) {
         self.own.insert(p.into(), Instant::now() + Duration::from_secs(2));
     }
+    /// Birkaç saniye dış değişiklik bildirmez.
     pub fn mark_quiet(&mut self) {
         self.quiet = Some(Instant::now() + Duration::from_secs(3));
     }
 
+    /// Git durumunu arka planda yeniler.
     pub fn refresh_git(&mut self) {
         if self.empty {
             return;
@@ -1324,6 +1612,7 @@ impl App {
 
     // ---- zamanlayıcı ----
 
+    /// Zamanlayıcıyla yapılacak ilk işin anı.
     pub fn deadline(&self) -> Option<Instant> {
         let mut v: Vec<Instant> = self
             .toast
@@ -1349,6 +1638,7 @@ impl App {
         v.into_iter().min()
     }
 
+    /// Zamanı gelen işleri yapar.
     pub fn tick(&mut self) {
         let now = Instant::now();
         if self.toast.as_ref().is_some_and(|t| t.2 <= now) {
@@ -1441,6 +1731,7 @@ impl App {
 
     // ---- oturum ----
 
+    /// Bu klasörün son düzenini açar.
     pub fn restore_session(&mut self) {
         if let Some(s) = self.state.sessions.get(&self.root).cloned() {
             self.restore(&s);
@@ -1540,6 +1831,7 @@ impl App {
         }
     }
 
+    /// Bu klasörün düzenini saklar.
     pub fn save_session(&mut self) {
         if self.empty {
             return;
@@ -1576,6 +1868,7 @@ impl App {
         w.or_else(|| (!kw.is_empty()).then(|| kw.join(", ")))
     }
 
+    /// Ayarları ve dil paketlerini yeniden yükler.
     pub fn reload_config(&mut self) {
         let w = self.load_config();
         self.cfg_rev += 1;
@@ -1585,11 +1878,13 @@ impl App {
         }
     }
 
+    /// Metni panoya kopyalar.
     pub fn copy(&mut self, s: &str) {
         self.raw_out = self.clip.set(s).map(|b| format!("\x1b]52;c;{b}\x07"));
     }
 }
 
+/// Yollar arasında ayar dosyası ya da dil paketi var.
 fn p_config(paths: &[PathBuf]) -> bool {
     paths.iter().any(|p| crate::config::is_settings(p) || crate::packs::is_pack(p))
 }

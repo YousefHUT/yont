@@ -15,15 +15,21 @@ use std::time::{Duration, Instant};
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Saved {
+    /// Yer tutuculu komut.
     pub cmd: String,
+    /// Aracın adı.
     pub tool: String,
+    /// Aracın yolu.
     pub program: Option<PathBuf>,
+    /// Çalışacağı klasör.
     pub dir: PathBuf,
 }
 
 /// Çalıştır'ın terminaldeki süreci.
 pub struct Running {
+    /// Sürecin terminali.
     pub term: u64,
+    /// Başladığı an.
     start: Instant,
     /// Bittiyse çıkış kodu.
     pub code: Option<u32>,
@@ -32,6 +38,7 @@ pub struct Running {
 }
 
 impl App {
+    /// Çalıştır'ın süreci sürüyor.
     pub fn is_running(&self) -> bool {
         self.running.as_ref().is_some_and(|r| r.code.is_none())
     }
@@ -62,6 +69,7 @@ impl App {
         }
     }
 
+    /// Açık dosyanın projesini ve seçeneklerini bulur.
     fn run_find(&mut self) -> Option<Target> {
         let file = self.current_path();
         let root = (!self.empty).then(|| self.root.clone());
@@ -96,6 +104,7 @@ impl App {
         Some(t)
     }
 
+    /// Çalıştırma seçeneklerini listeler.
     fn run_pick(&mut self, t: Target) {
         let needs = |c: &Choice| c.cmd.contains("{program}");
         let file = self.current_path();
@@ -130,6 +139,7 @@ impl App {
         self.overlay = Some(Overlay::Pick(p));
     }
 
+    /// Listedeki seçeneği çalıştırır; programı bulunamadıysa yolunu sorar.
     pub fn run_choice(&mut self, i: usize) {
         let Some(t) = &self.run_target else { return };
         let Some(c) = t.choices.get(i).cloned() else { return };
@@ -147,6 +157,7 @@ impl App {
         self.run_remember(key, Saved { cmd, dir, ..Default::default() });
     }
 
+    /// Seçimi proje için saklayıp çalıştırır.
     fn run_remember(&mut self, key: PathBuf, s: Saved) {
         let v = s.clone();
         self.state.update(|x| {
@@ -155,6 +166,7 @@ impl App {
         self.run_ask(s);
     }
 
+    /// Seçeneğin program yolunu sorar.
     pub fn run_ask_program(&mut self, i: usize) {
         let Some(c) = self.run_target.as_ref().and_then(|t| t.choices.get(i)) else { return };
         let old = c.program.as_ref().or(self.state.programs.get(&c.tool));
@@ -171,6 +183,7 @@ impl App {
         );
     }
 
+    /// Yazılan program yolunu saklayıp seçeneği çalıştırır.
     pub fn run_set_program(&mut self, i: usize, path: PathBuf) {
         if !path.is_file() {
             self.say(
@@ -214,6 +227,7 @@ impl App {
         );
     }
 
+    /// Bekleyen komutu başlatır; `save` ise önce kaydeder.
     pub fn run_go(&mut self, save: bool) {
         let Some(s) = self.run_next.take() else { return };
         if save {
@@ -242,6 +256,7 @@ impl App {
         }
     }
 
+    /// Komutu Çalıştır'ın terminal sekmesinde başlatır.
     fn run_start(&mut self, cmd: &str, dir: &Path) {
         // Önceki çalıştırmanın sekmesi yenilenir.
         if let Some(r) = self.running.take() {
@@ -297,10 +312,12 @@ impl App {
         r.kill_at = Some(Instant::now() + Duration::from_secs(3));
     }
 
+    /// Durdurulan sürecin zorla kapatılacağı an.
     pub fn run_deadline(&self) -> Option<Instant> {
         self.running.as_ref()?.kill_at
     }
 
+    /// Süresi dolan süreci zorla kapatır.
     pub fn run_tick(&mut self) {
         if self.run_deadline().is_some_and(|t| t <= Instant::now()) {
             let r = self.running.as_mut().unwrap();
@@ -349,6 +366,7 @@ impl App {
 
     // ---- dil paketleri ----
 
+    /// Dil paketlerini okur; hatalı olanların açıklamasını döndürür.
     pub fn load_packs(&mut self) -> Option<String> {
         let (p, bad) = crate::packs::load(&crate::packs::dir());
         crate::packs::apply(&p, &mut self.cfg);
@@ -360,6 +378,7 @@ impl App {
         (!bad.is_empty()).then(|| bad.join(" · "))
     }
 
+    /// Uzantının dil paketi.
     pub fn pack_for(&self, ext: &str) -> Option<&crate::packs::Pack> {
         self.packs.iter().find(|p| p.has_ext(ext))
     }

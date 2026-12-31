@@ -1,18 +1,23 @@
 //! Girinti algılama ve yapı düzeltme.
 
+/// Girinti ayarı.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Indent {
+    /// Boşluk yerine sekme karakteri kullanılır.
     pub tabs: bool,
+    /// Bir adımın sütun sayısı.
     pub width: usize,
 }
 
 impl Default for Indent {
+    /// Dört boşluk.
     fn default() -> Self {
         Self { tabs: false, width: 4 }
     }
 }
 
 impl Indent {
+    /// Bir adım girintinin metni.
     pub fn unit(self) -> String {
         if self.tabs { "\t".into() } else { " ".repeat(self.width) }
     }
@@ -27,10 +32,12 @@ impl Indent {
     }
 }
 
+/// Satır başındaki boşluklar.
 pub fn leading(line: &str) -> &str {
     &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
 }
 
+/// Boşlukların kapladığı sütun sayısı.
 pub fn columns(ws: &str, tab: usize) -> usize {
     ws.chars().fold(0, |c, ch| if ch == '\t' { c + tab - c % tab } else { c + 1 })
 }
@@ -84,6 +91,7 @@ pub fn convert(text: &str, from: Indent, to: Indent) -> String {
     })
 }
 
+/// Satır sonlarını koruyarak her satırı dönüştürür.
 fn map_lines(text: &str, mut f: impl FnMut(&str) -> String) -> String {
     let mut out = String::with_capacity(text.len());
     for raw in text.split_inclusive('\n') {
@@ -141,11 +149,16 @@ pub fn brace_language(ext: &str) -> bool {
 /// Parantez derinliğinden girinti hesaplar. Çok satırlı metin ve yorumların içine dokunmaz.
 /// Parantezler dengeli değilse `None` döner; yarım kod bozulmaz.
 pub fn reindent(text: &str, ind: Indent, base: usize) -> Option<String> {
+    /// Taramanın bulunduğu yer.
     #[derive(PartialEq, Clone, Copy)]
     enum St {
+        /// Kod.
         Code,
+        /// Blok yorum.
         Block,
+        /// Tırnağı verilen metin.
         Str(char),
+        /// Rust ham metni ve `#` sayısı.
         Raw(usize),
     }
     let mut st = St::Code;
@@ -286,6 +299,7 @@ pub fn reindent(text: &str, ind: Indent, base: usize) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Girinti dosyanın içeriğinden bulunur.
     #[test]
     fn detection() {
         assert_eq!(detect("a\n  b\n    c\n  d".lines()), Some(Indent { tabs: false, width: 2 }));
@@ -294,6 +308,7 @@ mod tests {
         assert_eq!(detect("a\nb".lines()), None);
     }
 
+    /// Boşluk ve sekme girintileri birbirine çevrilir.
     #[test]
     fn conversion() {
         let f = Indent { tabs: false, width: 4 };
@@ -304,6 +319,7 @@ mod tests {
         assert_eq!(convert("    b\r\n", f, Indent { tabs: true, width: 4 }), "\tb\r\n");
     }
 
+    /// Bozuk girintili kod düzelir, düzgün kod değişmez.
     #[test]
     fn structure_fix() {
         let broken =
@@ -313,12 +329,14 @@ mod tests {
         assert_eq!(reindent(good, Indent::default(), 0).unwrap(), good);
     }
 
+    /// Parantezi eksik koda dokunulmaz.
     #[test]
     fn reindent_keeps_unbalanced_code() {
         assert_eq!(reindent("fn a() {\n x\n", Indent::default(), 0), None);
         assert_eq!(reindent("}\n", Indent::default(), 0), None);
     }
 
+    /// Yorum, metin ve iç içe çağrılar girintiyi bozmaz.
     #[test]
     fn reindents_comments_and_calls() {
         let s = "a(b, {\n/* x {\n   y */\nc: '}',\n});\n";

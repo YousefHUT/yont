@@ -8,33 +8,41 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// Kaydedilmiş pencere.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Saved {
+    /// Çalışma alanları ve düzenleri.
     pub spaces: Vec<(PathBuf, Session)>,
+    /// Öndeki alanın sırası.
     pub active: usize,
     /// Son kullanım (Unix saniyesi).
     pub used: u64,
 }
 
 impl Saved {
+    /// Listede görünen, virgülle ayrılmış klasörler.
     pub fn folders(&self) -> String {
         self.spaces.iter().map(|s| short(&s.0)).collect::<Vec<_>>().join(", ")
     }
 }
 
+/// `sessions.json` içeriği.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Sessions {
+    /// Adlandırılmış oturumlar.
     pub named: BTreeMap<String, Saved>,
     /// Son kullanılan pencere ve adlıysa adı.
     pub last: Option<(Option<String>, Saved)>,
 }
 
+/// Oturum dosyasının yolu.
 pub fn path() -> PathBuf {
     config::state_dir().join("sessions.json")
 }
 
+/// Şu an, Unix saniyesiyle.
 pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -81,6 +89,7 @@ impl Sessions {
 mod tests {
     use super::*;
 
+    /// Bozuk oturum dosyası saklanır, adlar harf büyüklüğüne bakmadan bulunur.
     #[test]
     fn keeps_broken_file_and_finds_names() {
         std::fs::create_dir_all(config::state_dir()).unwrap();

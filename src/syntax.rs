@@ -20,31 +20,42 @@ use syntect::parsing::{
 };
 pub use two_face::theme::EmbeddedThemeName as ThemeName;
 
+/// Aynı biçimdeki yan yana karakterler.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Span {
     /// Karakter sayısı.
     pub len: usize,
+    /// Yazı rengi.
     pub fg: Color,
+    /// Kalın, italik gibi biçimler.
     pub mods: Modifier,
 }
+/// Bir satırın renk parçaları.
 pub type Spans = Arc<[Span]>;
 
+/// Bundan büyük metin renklendirilmez.
 pub const MAX_BYTES: usize = 5 << 20;
+/// Bundan uzun satır renklendirilmez.
 pub const MAX_LINE: usize = 10_000;
+/// Kaç satırda bir çözümleyici durumunun saklandığı.
 const STEP: usize = 64;
 
+/// yont ile gelen dil kuralları.
 pub fn set() -> &'static SyntaxSet {
+    /// yont ile gelen kurallar.
     static S: OnceLock<SyntaxSet> = OnceLock::new();
     S.get_or_init(two_face::syntax::extra_newlines)
 }
 
 /// Dil paketlerinin renklendirmeleri: uzantılar ve kendi kümesi.
 type User = Vec<(Vec<String>, &'static SyntaxSet)>;
+/// Kullanıcının dil paketlerinden gelen kurallar.
 static USER: RwLock<User> = RwLock::new(Vec::new());
 
 /// Paketlerin `.sublime-syntax` dosyalarını yükler; okunamayanları bildirir.
 /// Kümeler program sonuna kadar bellekte kalır, çünkü açık belgeler onlara bağlıdır.
 pub fn set_user(list: Vec<(Vec<String>, String, String)>) -> Vec<String> {
+    /// Bir kez yüklenmiş kullanıcı kuralları; yeniden yüklemede bellek büyümez.
     static KEPT: Mutex<Vec<(String, &'static SyntaxSet)>> = Mutex::new(Vec::new());
     let (mut out, mut bad) = (User::new(), Vec::new());
     for (exts, text, name) in list {
@@ -78,6 +89,7 @@ fn set_of(syn: &SyntaxReference) -> &'static SyntaxSet {
         .unwrap_or_else(set)
 }
 
+/// Kuralı adıyla bulur; kullanıcınınkiler önce gelir.
 fn by_name(name: &str) -> Option<&'static SyntaxReference> {
     let user = USER.read().unwrap();
     user.iter()
@@ -85,11 +97,14 @@ fn by_name(name: &str) -> Option<&'static SyntaxReference> {
         .or_else(|| set().find_syntax_by_name(name))
 }
 
+/// Adı verilen renk teması.
 fn theme(name: ThemeName) -> &'static Theme {
+    /// Gömülü temalar.
     static T: OnceLock<two_face::theme::EmbeddedLazyThemeSet> = OnceLock::new();
     T.get_or_init(two_face::theme::extra).get(name)
 }
 
+/// Dosyanın kuralı: uzantıya, sonra ilk satıra bakılır.
 pub fn syntax_for(path: Option<&Path>, first_line: &str) -> Option<&'static SyntaxReference> {
     if let Some(e) = path.map(ext_of) {
         let user = USER.read().unwrap();
@@ -128,18 +143,24 @@ pub fn syntax_by_token(t: &str) -> Option<&'static SyntaxReference> {
     syntax_for(Some(Path::new(&format!("x.{t}"))), "")
 }
 
+/// syntect rengini ekran rengine çevirir.
 fn color(c: syntect::highlighting::Color) -> Color {
     Color::Rgb(c.r, c.g, c.b)
 }
 
+/// Satır başındaki çözümleyici durumu.
 #[derive(Clone)]
 struct St {
+    /// Kuralın ait olduğu küme.
     set: &'static SyntaxSet,
+    /// Dil çözümleyicisi.
     parse: ParseState,
+    /// Renk durumu.
     hl: HighlightState,
 }
 
 impl St {
+    /// Dosya başındaki durum.
     fn new(syn: &SyntaxReference, h: &Hl) -> Self {
         Self {
             set: set_of(syn),
@@ -148,6 +169,7 @@ impl St {
         }
     }
 
+    /// Satırı renklendirir ve durumu ilerletir.
     fn line(&mut self, line: &str, h: &Hl) -> Spans {
         if line.len() > MAX_LINE {
             return Arc::from([]);
@@ -186,52 +208,77 @@ pub fn highlight_text(text: &str, syn: &SyntaxReference, name: ThemeName) -> Vec
     text.split_inclusive('\n').map(|l| st.line(l, &h)).collect()
 }
 
+/// Renklendirme iş parçacığına istek.
 pub enum Req {
+    /// Metin değişti.
     Update {
+        /// Belgenin kimliği.
         doc: u64,
+        /// Metnin sürümü.
         version: u64,
+        /// Metin.
         rope: Rope,
+        /// Kuralın adı.
         syntax: &'static str,
+        /// İlk değişen satır.
         from: usize,
+        /// Görünen satırlar.
         view: Range<usize>,
     },
+    /// Görünüm kaydı.
     View {
+        /// Belgenin kimliği.
         doc: u64,
+        /// Görünen satırlar.
         view: Range<usize>,
     },
+    /// Belge kapandı.
     Close(u64),
+    /// Renk teması değişti.
     Theme(ThemeName),
 }
 
+/// Bir belgenin renklendirme işi.
 struct Job {
+    /// Metnin sürümü.
     version: u64,
+    /// Metin.
     rope: Rope,
+    /// Kural.
     syntax: &'static SyntaxReference,
     /// `states[i]`, `i * STEP` numaralı satırın başındaki durumdur.
     states: Vec<St>,
+    /// Baştan buraya kadar kesin renklendirildi.
     done: usize,
+    /// Görünen satırlar; önce bunlar yapılır.
     view: Range<usize>,
+    /// Yukarısı bitmeden, tahminle renklendirilen satırlar.
     guessed: Range<usize>,
 }
 
+/// Renklendirme iş parçacığına bağlantı.
 pub struct Highlighter {
+    /// İstek kuyruğu.
     tx: Sender<Req>,
 }
 
 impl Highlighter {
+    /// İş parçacığını başlatır.
     pub fn spawn(out: Tx, name: ThemeName) -> Self {
         let (tx, rx) = channel();
         std::thread::Builder::new()
-            .name("renk".into())
+            .name("highlight".into())
             .spawn(move || work(rx, out, name))
             .expect("iş parçacığı");
         Self { tx }
     }
+    /// İstek gönderir.
     pub fn send(&self, r: Req) {
         let _ = self.tx.send(r);
     }
 }
 
+/// İstekleri alır, görünen satırlardan başlayarak renklendirir.
 fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
     let mut jobs: HashMap<u64, Job> = HashMap::new();
     'main: loop {
@@ -331,6 +378,7 @@ fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
 mod tests {
     use super::*;
 
+    /// Metni, düzenlemelerle birlikte renklendirip sonucu bekler.
     fn all(text: &str, syn: &'static str, edits: &[(usize, &str)]) -> Vec<Spans> {
         let (tx, rx) = crate::test_channel();
         let h = Highlighter::spawn(tx, ThemeName::CatppuccinMacchiato);
@@ -381,6 +429,7 @@ mod tests {
         res
     }
 
+    /// Parça parça renklendirme, baştan renklendirmeyle aynıdır.
     #[test]
     fn incremental_matches_full_highlight() {
         let base: String =
@@ -400,6 +449,7 @@ mod tests {
         assert!(want[0].len() > 3);
     }
 
+    /// Sık kullanılan uzantı ve dosya adlarının kuralı vardır.
     #[test]
     fn languages() {
         for e in [
