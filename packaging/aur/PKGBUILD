@@ -1,6 +1,6 @@
 # Maintainer: YousefHUT <73889780+YousefHUT@users.noreply.github.com>
 pkgname=yont-bin
-pkgver=0.5.0
+pkgver=0.6.0
 pkgrel=1
 pkgdesc='Terminal code editor with mouse support, Git, previews, an embedded terminal and a context graph'
 arch=('x86_64' 'aarch64')
@@ -19,8 +19,8 @@ conflicts=('yont')
 options=('!strip' '!debug')
 source_x86_64=("yont-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/yont-linux-x86_64.tar.gz")
 source_aarch64=("yont-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/yont-linux-aarch64.tar.gz")
-sha256sums_x86_64=('0ac404def36a1ae263688354e04e9f0cb0ea80876d2971e4a69d78df8b51e7c3')
-sha256sums_aarch64=('cacae8b3a6ea25d8a09fcbaa37fe689242a4835ea7bca9b7918bb6ed228ae7c6')
+sha256sums_x86_64=('eadfda2018ea97ee3ce69683d9d416dfa9dfa7237165de8818e65dd8239617c6')
+sha256sums_aarch64=('131200cdb2d4a7cb4583f9596deebf7f65369e5e172de72aa04142fd07d80115')
 
 package() {
   install -Dm755 yont "$pkgdir/usr/bin/yont"
