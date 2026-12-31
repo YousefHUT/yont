@@ -18,7 +18,7 @@ use yont::app::{shell::Shell, strip_unc};
 use yont::cli::{self, Cli};
 use yont::config::{Config, State};
 use yont::sessions::Sessions;
-use yont::{Msg, f, s, setup, theme};
+use yont::{Msg, f, handoff, s, setup, theme};
 
 /// `--help` metni.
 fn help() -> String {
@@ -199,6 +199,19 @@ fn main() -> std::process::ExitCode {
         }
     }
     if !stdout().is_terminal() {
+        // Tek dosya penceresi zaten açıksa dosya oraya sekme olarak gider.
+        if yont::window::from_desktop() && c.session.is_none() && !c.last {
+            let files: Option<Vec<_>> = c
+                .paths
+                .iter()
+                .map(|a| split_pos(a))
+                .map(|(p, at)| Some((strip_unc(p.canonicalize().ok()?), at)))
+                .collect();
+            let files = files.unwrap_or_default();
+            if handoff::allowed(&files) && handoff::send(&files, Duration::from_millis(1500)) {
+                return 0.into();
+            }
+        }
         if let Some(code) = yont::window::reopen(&args) {
             return (code as u8).into();
         }
@@ -326,6 +339,7 @@ fn run(c: Cli) -> std::io::Result<()> {
             ),
         );
     }
+    let mail = tx.clone();
     std::thread::spawn(move || {
         while let Ok(e) = crossterm::event::read() {
             if tx.send((0, Msg::Input(e))).is_err() {
@@ -334,8 +348,12 @@ fn run(c: Cli) -> std::io::Result<()> {
         }
     });
 
+    if setup::supported() {
+        shell.mailbox = handoff::Mailbox::new(mail);
+    }
     let mut draw = true;
     let mut block = false;
+    let mut title = None;
     while !shell.quit {
         if std::mem::take(&mut draw) {
             execute!(stdout(), BeginSynchronizedUpdate)?;
@@ -356,6 +374,15 @@ fn run(c: Cli) -> std::io::Result<()> {
                 execute!(stdout(), style)?;
             }
             execute!(stdout(), EndSynchronizedUpdate)?;
+            shell.advertise();
+            // Tek dosya penceresinin başlığı öndeki sekmeyi izler.
+            let now = shell.title();
+            if now != title {
+                if let Some(t) = &now {
+                    execute!(stdout(), SetTitle(t))?;
+                }
+                title = now;
+            }
         }
         if let Some(s) = shell.app().raw_out.take() {
             execute!(stdout(), Print(s))?;

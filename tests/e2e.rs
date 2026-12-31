@@ -56,6 +56,9 @@ fn start_in(home: tempfile::TempDir, root: &Path, args: &[&str], w: u16, h: u16)
     c.env("SHELL", "/bin/sh");
     c.env("TERM", "xterm-256color");
     c.env("COLORTERM", "truecolor");
+    // Testler gerçek masaüstünde pencere öne getirmesin.
+    c.env_remove("XDG_CURRENT_DESKTOP");
+    c.env_remove("WINDOWID");
     let child = pair.slave.spawn_command(c).unwrap();
     drop(pair.slave);
     let nz = |v| NonZeroU16::new(v).unwrap();
@@ -388,4 +391,54 @@ fn vim_cursor_shape() {
     y.send(":wq\r");
     y.until("kapandı", |s| !s.contains("a.txt"));
     assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "yeni iki\n");
+}
+
+/// Dosya yöneticisinden açılan ikinci dosya, açık tek dosya penceresine sekme olarak gelir.
+#[cfg(target_os = "linux")]
+#[test]
+fn second_file_joins_open_window() {
+    // Geçici klasördeki dosyalar gönderilmez; bu yüzden derleme klasörü kullanılır.
+    let t = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    for n in ["bir.txt", "iki not.txt", "uc.txt"] {
+        std::fs::write(t.path().join(n), format!("{n} metni\n")).unwrap();
+    }
+    std::fs::create_dir(t.path().join("proje")).unwrap();
+    let (log, term) = (t.path().join("log"), t.path().join("terminal"));
+    std::fs::write(&term, format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 7\n", log.display()))
+        .unwrap();
+    std::fs::set_permissions(&term, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let desktop = |home: &Path, n: &str| {
+        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_yont"));
+        c.arg(t.path().join(n)).env("YONT_HOME", home).env("TERMINAL", &term).env("DISPLAY", ":99");
+        c.env_remove("YONT_WINDOW").env_remove("XDG_CURRENT_DESKTOP");
+        c.stdin(std::process::Stdio::null()).output().unwrap().status.code().unwrap()
+    };
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().to_path_buf();
+    // Açık pencere yokken yeni terminal açılır.
+    std::fs::create_dir_all(path.join("state/windows/999999999")).unwrap();
+    assert_eq!((desktop(&path, "bir.txt"), log.exists()), (7, true));
+    std::fs::remove_file(&log).unwrap();
+    let first = t.path().join("bir.txt");
+    let mut y = start_in(home, t.path(), &[first.to_str().unwrap()], 110, 30);
+    y.wait("bir.txt metni");
+    y.send("taslak ");
+    y.wait("taslak bir");
+    assert_eq!(desktop(&path, "iki not.txt"), 0);
+    y.wait("iki not.txt metni");
+    // İlk sekme ve kaydedilmemiş yazısı durur; kenar paneli açılmaz.
+    assert!(y.text().contains("bir.txt") && !y.text().contains("Özet"), "{}", y.text());
+    let sent =
+        |y: &Yont, s: &str| y.raw.lock().unwrap().windows(s.len()).any(|w| w == s.as_bytes());
+    y.until("başlık", |_| sent(&y, "yont · iki not.txt"));
+    y.click("bir.txt");
+    y.wait("taslak bir");
+    assert!(!log.exists());
+    // Aynı dosya ikinci kez açılınca yeni sekme oluşmaz.
+    assert_eq!(desktop(&path, "iki not.txt"), 0);
+    y.wait("iki not.txt metni");
+    assert_eq!(y.text().lines().next().unwrap().matches("iki not.txt").count(), 1);
+    // Kapanan pencerenin kutusu kalmaz.
+    drop(y);
+    assert_eq!(desktop(&path, "uc.txt"), 7);
 }

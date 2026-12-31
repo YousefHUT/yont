@@ -29,7 +29,7 @@ makepkg -si
 
 更新时在该文件夹中运行 `git pull` 和 `makepkg -si`;卸载运行 `sudo pacman -R yont-bin`。
 
-**桌面集成(Linux):** pacman 软件包会添加应用启动器、KDE 右键菜单和 Tab 补全。其他安装方式在首次从 `~/.local/bin` 或 `~/.cargo/bin` 运行时添加;`yont --setup` 更新,`yont --setup-remove` 移除。使用 zsh 时,请将 `~/.local/share/zsh/site-functions` 加入 `fpath`。
+**桌面集成(Linux):** pacman 软件包会添加应用启动器、KDE 右键菜单和 Tab 补全。其他安装方式在首次从 `~/.local/bin` 或 `~/.cargo/bin` 运行时添加;`yont --setup` 更新,`yont --setup-remove` 移除。使用 zsh 时,请将 `~/.local/share/zsh/site-functions` 加入 `fpath`。从文件管理器打开的文件会作为标签页加入已打开的单文件窗口。
 
 **从源码安装:** 使用 Rust 1.92 或更高版本运行 `cargo install --git https://github.com/YousefHUT/yont`。
 

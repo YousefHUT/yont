@@ -29,7 +29,7 @@ makepkg -si
 
 Güncellemek için klasörde `git pull` ve `makepkg -si`, kaldırmak için `sudo pacman -R yont-bin` yeterlidir.
 
-**Masaüstü (Linux):** pacman paketi başlat kısayolunu, KDE sağ tık menüsünü ve Tab tamamlamasını ekler. Diğer kurulumlarda bunları Yont, `~/.local/bin` veya `~/.cargo/bin` içinden ilk açılışında ekler; `yont --setup` yeniler, `yont --setup-remove` kaldırır. zsh için `~/.local/share/zsh/site-functions` klasörünü `fpath`'e ekle.
+**Masaüstü (Linux):** pacman paketi başlat kısayolunu, KDE sağ tık menüsünü ve Tab tamamlamasını ekler. Diğer kurulumlarda bunları Yont, `~/.local/bin` veya `~/.cargo/bin` içinden ilk açılışında ekler; `yont --setup` yeniler, `yont --setup-remove` kaldırır. zsh için `~/.local/share/zsh/site-functions` klasörünü `fpath`'e ekle. Dosya yöneticisinden açılan dosya, açık tek dosya penceresine sekme olarak eklenir.
 
 **Kaynaktan:** Rust 1.92 veya üstüyle `cargo install --git https://github.com/YousefHUT/yont`.
 

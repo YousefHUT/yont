@@ -30,11 +30,29 @@ pub struct Shell {
     carry: Vec<(PathBuf, (usize, usize))>,
     /// Son yazılan düzenin özeti ve bekleyen kaydın zamanı.
     shape: u64,
+    /// Tek dosya penceresine dışarıdan dosya getiren kutu.
+    pub mailbox: Option<crate::handoff::Mailbox>,
     /// Oturumun yazılacağı an.
     save_due: Option<Instant>,
 }
 
 impl Shell {
+    /// Klasörsüz pencereyse dışarıdan gelen dosyaları kabul eder.
+    pub fn advertise(&mut self) {
+        let open = !self.quit && self.apps.get(self.active).is_some_and(|a| a.1.empty);
+        if let Some(m) = &mut self.mailbox {
+            m.advertise(open);
+        }
+    }
+
+    /// Pencerenin başlığı; klasörsüz pencerede öndeki dosyanın adı.
+    pub fn title(&self) -> Option<String> {
+        let a = &self.apps.get(self.active)?.1;
+        let p = a.panes.get(a.pane)?;
+        let name = (a.empty && !p.tabs.is_empty()).then(|| a.tab_title(a.pane, p.active))?;
+        Some(format!("yont · {name}"))
+    }
+
     /// Henüz alanı olmayan pencere.
     pub fn new(tx: Sender<(u64, Msg)>) -> Self {
         Self {
@@ -47,6 +65,7 @@ impl Shell {
             missing: Vec::new(),
             carry: Vec::new(),
             shape: 0,
+            mailbox: None,
             save_due: None,
         }
     }
@@ -160,6 +179,8 @@ impl Shell {
             Msg::Input(_) => self.active,
             _ => match self.apps.iter().position(|a| a.0 == space) {
                 Some(i) => i,
+                // Pencerenin kendisine gelen mesaj; alan kimlikleri 1'den başlar.
+                None if space == 0 => self.active,
                 None => return false,
             },
         };

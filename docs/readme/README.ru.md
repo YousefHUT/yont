@@ -29,7 +29,7 @@ makepkg -si
 
 Для обновления выполните в этой папке `git pull` и `makepkg -si`, для удаления — `sudo pacman -R yont-bin`.
 
-**Рабочий стол (Linux):** пакет pacman добавляет ярлык, контекстное меню KDE и дополнение по Tab. При другой установке Yont добавляет их при первом запуске из `~/.local/bin` или `~/.cargo/bin`; `yont --setup` обновляет, `yont --setup-remove` удаляет. Для zsh добавьте `~/.local/share/zsh/site-functions` в `fpath`.
+**Рабочий стол (Linux):** пакет pacman добавляет ярлык, контекстное меню KDE и дополнение по Tab. При другой установке Yont добавляет их при первом запуске из `~/.local/bin` или `~/.cargo/bin`; `yont --setup` обновляет, `yont --setup-remove` удаляет. Для zsh добавьте `~/.local/share/zsh/site-functions` в `fpath`. Файл, открытый из файлового менеджера, добавляется вкладкой в уже открытое окно одиночного файла.
 
 **Из исходников:** с Rust 1.92 или новее — `cargo install --git https://github.com/YousefHUT/yont`.
 

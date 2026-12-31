@@ -29,7 +29,7 @@ makepkg -si
 
 Para atualizar, execute `git pull` e `makepkg -si` nessa pasta; para remover, `sudo pacman -R yont-bin`.
 
-**Área de trabalho (Linux):** o pacote pacman adiciona o atalho, o menu de contexto do KDE e o autocompletar com Tab. Nas outras instalações, isso ocorre na primeira execução a partir de `~/.local/bin` ou `~/.cargo/bin`; `yont --setup` atualiza e `yont --setup-remove` remove. No zsh, adicione `~/.local/share/zsh/site-functions` ao `fpath`.
+**Área de trabalho (Linux):** o pacote pacman adiciona o atalho, o menu de contexto do KDE e o autocompletar com Tab. Nas outras instalações, isso ocorre na primeira execução a partir de `~/.local/bin` ou `~/.cargo/bin`; `yont --setup` atualiza e `yont --setup-remove` remove. No zsh, adicione `~/.local/share/zsh/site-functions` ao `fpath`. Um arquivo aberto pelo gerenciador de arquivos entra como aba na janela de arquivo único já aberta.
 
 **Do código-fonte:** com Rust 1.92 ou mais novo, `cargo install --git https://github.com/YousefHUT/yont`.
 

@@ -19,6 +19,9 @@ const KNOWN: &[&str] = &[
     "konsole",
     "gnome-terminal",
     "ptyxis",
+    "kgx",
+    "mate-terminal",
+    "tilix",
     "xfce4-terminal",
     "xterm",
 ];
@@ -35,6 +38,7 @@ fn prefix(term: &str) -> Vec<String> {
         }
         "gnome-terminal" => &["--wait", "--"],
         "ptyxis" => &["--standalone", "--"],
+        "mate-terminal" => &["--disable-factory", "-x"],
         "wezterm" => &["start", "--always-new-process", "--"],
         "xfce4-terminal" => &["--disable-server", "-x"],
         "kitty" | "foot" | "xdg-terminal-exec" => &[],
@@ -57,15 +61,18 @@ fn kde_terminal(config: &str) -> Option<&str> {
     None
 }
 
+/// Dosya yöneticisi gibi bir masaüstü programından, terminalsiz başlatıldı.
+pub fn from_desktop() -> bool {
+    let var = |k| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let shell = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
+    let screen = var("DISPLAY").is_some() || var("WAYLAND_DISPLAY").is_some();
+    crate::setup::supported() && !shell && var(GUARD).is_none() && screen
+}
+
 /// Uygunsa yont'u terminal penceresinde açar, kapanınca çıkış kodunu verir.
 pub fn reopen(args: &[String]) -> Option<i32> {
     let var = |k| std::env::var(k).ok().filter(|v| !v.is_empty());
-    let shell = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
-    if cfg!(any(windows, target_os = "macos", target_os = "android"))
-        || shell
-        || var(GUARD).is_some()
-        || (var("DISPLAY").is_none() && var("WAYLAND_DISPLAY").is_none())
-    {
+    if !from_desktop() {
         return None;
     }
     let exe = std::env::current_exe().ok()?;

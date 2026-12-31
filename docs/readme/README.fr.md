@@ -29,7 +29,7 @@ makepkg -si
 
 Pour mettre à jour, lancez `git pull` et `makepkg -si` dans ce dossier ; pour le retirer, `sudo pacman -R yont-bin`.
 
-**Bureau (Linux) :** le paquet pacman ajoute le lanceur, le menu contextuel de KDE et la complétion par Tab. Sinon, Yont les ajoute à son premier lancement depuis `~/.local/bin` ou `~/.cargo/bin` ; `yont --setup` les renouvelle, `yont --setup-remove` les retire. Pour zsh, ajoutez `~/.local/share/zsh/site-functions` à `fpath`.
+**Bureau (Linux) :** le paquet pacman ajoute le lanceur, le menu contextuel de KDE et la complétion par Tab. Sinon, Yont les ajoute à son premier lancement depuis `~/.local/bin` ou `~/.cargo/bin` ; `yont --setup` les renouvelle, `yont --setup-remove` les retire. Pour zsh, ajoutez `~/.local/share/zsh/site-functions` à `fpath`. Un fichier ouvert depuis le gestionnaire de fichiers rejoint, sous forme d'onglet, la fenêtre de fichier seul déjà ouverte.
 
 **Depuis les sources :** avec Rust 1.92 ou plus récent, `cargo install --git https://github.com/YousefHUT/yont`.
 

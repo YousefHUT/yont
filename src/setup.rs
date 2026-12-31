@@ -13,7 +13,7 @@ const MENU: &str = include_str!("../assets/yont-servicemenu.desktop");
 /// yont'un yazdığı kayıtları tanıtan satır.
 const MARK: &str = "X-Yont-Setup=true";
 /// Yeni bir parça eklenince artar; ilk açılış denetimi bir kez daha çalışır.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// Kurulumun yazdığı bir dosya.
 struct Part {
@@ -81,19 +81,35 @@ fn system(path: &str) -> bool {
     ["/usr/share", "/usr/local/share"].iter().any(|d| Path::new(d).join(path).exists())
 }
 
-/// Parçaları yazar, yazılanları döndürür. `replace` yoksa yalnızca eksikler yazılır; varsa kullanıcının
-/// kendi eklediği dosya `.yedek` adıyla saklanır.
-fn write(data: &Path, exe: &Path, replace: bool) -> std::io::Result<Vec<PathBuf>> {
+/// Kurulumun ne kadarını yazacağı.
+#[derive(Clone, Copy, PartialEq)]
+enum Write {
+    /// Hepsini; kullanıcının kendi eklediği dosya `.backup` adıyla saklanır.
+    All,
+    /// Eksikleri ve yont'un eski sürümünün yazdıklarını.
+    Missing,
+    /// Yalnızca yont'un yazmış olduğu, içeriği eskiyenleri. Silinmiş parça geri gelmez.
+    Update,
+}
+
+/// Parçaları yazar, yazılanları döndürür.
+fn write(data: &Path, exe: &Path, how: Write) -> std::io::Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     for p in parts(exe) {
         let to = data.join(p.path);
         let old = std::fs::read(&to);
-        if old.as_ref().is_ok_and(|o| *o == p.data) || (to.exists() && !replace) {
+        let mine = old.as_ref().is_ok_and(|o| ours(&p, o));
+        let skip = match how {
+            Write::All => false,
+            Write::Missing => to.exists() && !mine,
+            Write::Update => !mine,
+        };
+        if skip || old.as_ref().is_ok_and(|o| *o == p.data) {
             continue;
         }
-        if old.is_ok_and(|o| !ours(&p, &o)) {
+        if old.is_ok() && !mine {
             let mut name = to.clone().into_os_string();
-            name.push(".yedek");
+            name.push(".backup");
             std::fs::rename(&to, name)?;
         }
         config::write_atomic(&to, &p.data)?;
@@ -158,7 +174,7 @@ pub fn packaged() -> bool {
 /// Menü kayıtlarını ekler, yazılanları döndürür.
 pub fn install() -> std::io::Result<Vec<PathBuf>> {
     let (data, exe) = (data_dir(), std::env::current_exe()?);
-    let v = write(&data, &exe, true)?;
+    let v = write(&data, &exe, Write::All)?;
     refresh(&data);
     State::load().update(|s| s.setup = VERSION);
     Ok(v)
@@ -189,10 +205,12 @@ pub fn first_run() -> bool {
         return false;
     }
     let data = data_dir();
-    let done = write(&data, &exe, false);
+    // Daha önce kurulmuşsa yalnızca eski kayıtlar yenilenir ve kullanıcıya bir şey söylenmez.
+    let first = State::load().setup == 0;
+    let done = write(&data, &exe, if first { Write::Missing } else { Write::Update });
     State::load().update(|s| s.setup = VERSION);
     refresh(&data);
-    done.is_ok_and(|v| !v.is_empty())
+    first && done.is_ok_and(|v| !v.is_empty())
 }
 
 #[cfg(all(test, unix))]
@@ -208,7 +226,7 @@ mod tests {
         std::fs::create_dir_all(app.parent().unwrap()).unwrap();
         std::fs::write(&app, "[Desktop Entry]\nExec=elle\n").unwrap();
         // İlk açılış kullanıcının kendi dosyasına dokunmaz, eksikleri tamamlar.
-        assert_eq!(write(data, exe, false).unwrap().len(), 9);
+        assert_eq!(write(data, exe, Write::Missing).unwrap().len(), 9);
         assert!(std::fs::read_to_string(&app).unwrap().contains("elle"));
         let menu = data.join("kio/servicemenus/yont.desktop");
         let text = std::fs::read_to_string(&menu).unwrap();
@@ -216,12 +234,21 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&menu).unwrap().permissions().mode() & 0o777, 0o755);
         // `--setup` yeniler, elle yazılanı yedekler; ikinci kez yapacak iş kalmaz.
-        assert_eq!(write(data, exe, true).unwrap(), std::slice::from_ref(&app));
-        let old = data.join("applications/yont.desktop.yedek");
+        assert_eq!(write(data, exe, Write::All).unwrap(), std::slice::from_ref(&app));
+        let old = data.join("applications/yont.desktop.backup");
         assert!(std::fs::read_to_string(&old).unwrap().contains("elle"));
-        assert!(write(data, exe, true).unwrap().is_empty());
+        assert!(write(data, exe, Write::All).unwrap().is_empty());
+        // Yeni sürüm eski kaydı yeniler; silinmiş parçayı geri getirmez, kullanıcınınkine dokunmaz.
+        let now = std::fs::read_to_string(&app).unwrap();
+        std::fs::write(&app, now.replace("Terminal=false", "Terminal=true")).unwrap();
+        let gone = data.join("icons/hicolor/48x48/apps/yont.png");
+        std::fs::remove_file(&gone).unwrap();
+        assert_eq!(write(data, exe, Write::Update).unwrap(), std::slice::from_ref(&app));
+        assert_eq!(std::fs::read_to_string(&app).unwrap(), now);
+        assert!(!gone.exists());
+        assert_eq!(write(data, exe, Write::Missing).unwrap(), std::slice::from_ref(&gone));
         // Program taşınınca kendi dosyaları yedeksiz yenilenir.
-        assert_eq!(write(data, Path::new("/usr/local/bin/yont"), true).unwrap().len(), 2);
+        assert_eq!(write(data, Path::new("/usr/local/bin/yont"), Write::All).unwrap().len(), 2);
         assert_eq!(erase(data, exe).unwrap().len(), 10);
         assert!(!app.exists() && old.exists());
     }

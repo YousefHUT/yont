@@ -29,7 +29,7 @@ makepkg -si
 
 Zum Aktualisieren im Ordner `git pull` und `makepkg -si` ausführen, zum Entfernen `sudo pacman -R yont-bin`.
 
-**Desktop (Linux):** Das pacman-Paket richtet Starter, KDE-Kontextmenü und Tab-Vervollständigung ein. Sonst geschieht das beim ersten Start aus `~/.local/bin` oder `~/.cargo/bin`; `yont --setup` erneuert, `yont --setup-remove` entfernt sie. Für zsh `~/.local/share/zsh/site-functions` zu `fpath` hinzufügen.
+**Desktop (Linux):** Das pacman-Paket richtet Starter, KDE-Kontextmenü und Tab-Vervollständigung ein. Sonst geschieht das beim ersten Start aus `~/.local/bin` oder `~/.cargo/bin`; `yont --setup` erneuert, `yont --setup-remove` entfernt sie. Für zsh `~/.local/share/zsh/site-functions` zu `fpath` hinzufügen. Eine im Dateimanager geöffnete Datei wird als Tab im offenen Einzeldatei-Fenster geöffnet.
 
 **Aus dem Quellcode:** mit Rust 1.92 oder neuer `cargo install --git https://github.com/YousefHUT/yont`.
 

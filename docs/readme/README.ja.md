@@ -29,7 +29,7 @@ makepkg -si
 
 更新はそのフォルダーで `git pull` と `makepkg -si`、削除は `sudo pacman -R yont-bin` です。
 
-**デスクトップ連携 (Linux):** pacman パッケージはランチャー、KDE の右クリックメニュー、Tab 補完を追加します。それ以外では、`~/.local/bin` か `~/.cargo/bin` から初めて起動したときに追加します。`yont --setup` で更新、`yont --setup-remove` で削除できます。zsh では `~/.local/share/zsh/site-functions` を `fpath` に加えてください。
+**デスクトップ連携 (Linux):** pacman パッケージはランチャー、KDE の右クリックメニュー、Tab 補完を追加します。それ以外では、`~/.local/bin` か `~/.cargo/bin` から初めて起動したときに追加します。`yont --setup` で更新、`yont --setup-remove` で削除できます。zsh では `~/.local/share/zsh/site-functions` を `fpath` に加えてください。ファイルマネージャーから開いたファイルは、開いている単一ファイルウィンドウにタブとして追加されます。
 
 **ソースから:** Rust 1.92 以降で `cargo install --git https://github.com/YousefHUT/yont` を実行します。
 

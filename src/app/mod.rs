@@ -933,6 +933,28 @@ impl App {
         }
     }
 
+    /// Başka bir yont'un gönderdiği dosyaları sekme olarak açar ve pencereyi öne getirir.
+    pub fn receive(&mut self, files: Vec<crate::handoff::Target>) {
+        let old = self.tab().map(|_| self.tab_title(self.pane, self.panes[self.pane].active));
+        for (p, at) in files {
+            self.open(&p, at);
+        }
+        let new = self.tab().map(|_| self.tab_title(self.pane, self.panes[self.pane].active));
+        let titles: Vec<String> =
+            [new, old].into_iter().flatten().map(|t| format!("yont · {t}")).collect();
+        // Destekleyen terminal kendini öne alır; ötekiler bu diziyi yok sayar.
+        self.raw_out = Some("\x1b[5t".into());
+        self.job(
+            move || crate::handoff::raise(&titles),
+            |a, done| {
+                if !done {
+                    // Öne gelemeyen pencere görev çubuğunda dikkat çeker.
+                    a.raw_out = Some("\x07".into());
+                }
+            },
+        );
+    }
+
     /// Yeni kimlik verir.
     pub fn id(&mut self) -> u64 {
         self.next_id += 1;

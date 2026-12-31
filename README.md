@@ -29,7 +29,7 @@ makepkg -si
 
 To update, run `git pull` and `makepkg -si` in that folder. To remove it, run `sudo pacman -R yont-bin`.
 
-**Desktop (Linux):** the pacman package adds the app launcher, the KDE right-click menu and Tab completion. Other installs add them when you first run Yont from `~/.local/bin` or `~/.cargo/bin`; `yont --setup` refreshes them and `yont --setup-remove` removes them. For zsh, add `~/.local/share/zsh/site-functions` to `fpath`.
+**Desktop (Linux):** the pacman package adds the app launcher, the KDE right-click menu and Tab completion. Other installs add them when you first run Yont from `~/.local/bin` or `~/.cargo/bin`; `yont --setup` refreshes them and `yont --setup-remove` removes them. For zsh, add `~/.local/share/zsh/site-functions` to `fpath`. A file opened from the file manager joins the open single-file window as a tab.
 
 **From source:** with Rust 1.92 or newer, run `cargo install --git https://github.com/YousefHUT/yont`.
 
