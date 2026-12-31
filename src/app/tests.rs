@@ -2061,17 +2061,16 @@ fn broken_venv_in_menu() {
 
 /// Hata ayıklanan satır ve breakpoint'ler; ekranda beklenen yazı görünene kadar bekler.
 fn stopped_at(t: &mut T, line: usize) {
+    // Derleme ile oturumun açılması arasında kısa bir boşluk olur; uzunu oturumun bittiğini gösterir.
+    let idle = std::cell::Cell::new(0);
     t.within(60, &format!("{line}. satırda durma"), |t| {
         let at = t.a.debug_stopped() && {
             let p = t.a.current_path().unwrap();
             t.a.debug_signs(&p).contains(&(line - 1, 2))
         };
-        assert!(
-            t.a.debugging() || t.a.is_running() || at,
-            "oturum bitti: {}\n{}",
-            t.toast(),
-            t.screen()
-        );
+        let on = t.a.debugging() || t.a.is_running() || at;
+        idle.set(if on { 0 } else { idle.get() + 1 });
+        assert!(idle.get() < 60, "oturum bitti: {}\n{}", t.toast(), t.screen());
         at
     });
 }
@@ -2664,5 +2663,40 @@ fn debug_boards() {
         t.within(20, "duraklama", |t| t.a.debug_stopped());
         t.keys("shift+f5");
         t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+    }
+}
+
+/// Makefile projesi: assembly ve C dosyası, kendi işlemcimizde ve öykünücüde.
+#[cfg(target_os = "linux")]
+#[test]
+fn debug_makefile_project() {
+    if !asm_ready("riscv64") || crate::run::Env::system().which("make").is_none() {
+        return;
+    }
+    let make = "prog: a.s\n\tclang --target=riscv64 -march=rv64gc -g -c a.s -o a.o && ld.lld a.o -o prog\n";
+    let src =
+        ".globl _start\n_start:\n    li a0, 5\n    addi a0, a0, 7\n    li a7, 93\n    ecall\n";
+    let c = "int main(void) {\n    int t = 5;\n    t += 7;\n    return t;\n}\n";
+    let files = [
+        ("rv/Makefile", make),
+        ("rv/a.s", src),
+        ("c/Makefile", "prog: a.c\n\tcc -g a.c -o prog\n"),
+        ("c/a.c", c),
+    ];
+    let mut t = T::new(&files, 140, 50);
+    for (f, line, want) in [("rv/a.s", 4, "0x5"), ("c/a.c", 3, "t = 5")] {
+        let p = t.path(f);
+        t.a.open(&p, None);
+        t.a.breakpoints.clear();
+        t.a.toggle_breakpoint(&p, line - 1);
+        t.keys("shift+f5").text("Hata ayıkla · make");
+        t.keys("enter");
+        stopped_at(&mut t, line);
+        shows(&mut t, want);
+        t.keys("f5");
+        t.within(20, "bitiş", |t| !t.a.debugging());
+        t.within(10, "sonuç", |t| {
+            t.a.terms.last().unwrap().screen().contents().contains("Hata kodu 12")
+        });
     }
 }

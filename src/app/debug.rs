@@ -123,14 +123,6 @@ impl Session {
     pub fn has_source(&self) -> bool {
         self.frames.get(self.frame).is_some_and(|f| f.path.is_some())
     }
-
-    /// Programın adres genişliği.
-    pub fn machine_bits(&self) -> u8 {
-        match &self.plan.kind {
-            Kind::Asm { arch, .. } => crate::asm::by_id(arch).map_or(64, |a| a.bits.max(32)),
-            _ => usize::BITS as u8,
-        }
-    }
 }
 
 /// Hata ayıklamanın oturumlar arasında kalan durumu.
@@ -352,7 +344,7 @@ impl App {
         }
         let Some(t) = self.run_find() else { return };
         if let Some(mut s) = self.state.debugs.get(&t.key).cloned() {
-            self.run_refresh_python(&mut s);
+            self.run_refresh(&mut s);
             return self.debug_ask(s);
         }
         let v: Vec<usize> = self.debug_choices(&t).collect();
@@ -481,8 +473,17 @@ impl App {
     /// Derleme bitti: başarılıysa programı bulup başlatır.
     pub fn debug_built(&mut self, code: u32) {
         let Some(plan) = self.debug.build.take().filter(|_| code == 0) else { return };
-        if let Kind::Asm { arch, .. } = plan.kind.clone() {
-            return self.debug_asm(plan, &arch);
+        match plan.kind.clone() {
+            Kind::Asm { arch, .. } => {
+                let program = crate::asm::output(&arch);
+                return self.debug_asm(plan, &arch, program, true);
+            }
+            Kind::Native { find: find @ debug::Find::Newest(_), .. } => {
+                let dir = plan.dir.clone();
+                return self
+                    .job(move || debug::locate(&find, &dir), move |a, p| a.debug_found(plan, p));
+            }
+            _ => {}
         }
         // Programın yazacağı terminal önceden açılır; hata ayıklayıcı ona yönlendirir.
         let tty = self.debug_console(&plan.dir);
@@ -508,12 +509,25 @@ impl App {
         );
     }
 
-    /// Derlenmiş assembly programını başlatır; başka işlemcininki öykünücüde, yont'un terminalinde açılır.
-    fn debug_asm(&mut self, plan: Plan, id: &str) {
+    /// Makefile'ın çıkardığı program bulundu. İşlemcisi başlığından okunur; başka işlemcininki öykünülür.
+    fn debug_found(&mut self, plan: Plan, p: Option<PathBuf>) {
+        let Some(p) = p else {
+            let e = s!("derlenen program bulunamadı", "the built program was not found");
+            return self.say(Level::Bad, e);
+        };
+        let ext = self.current_path().map(|p| ext_of(&p)).unwrap_or_default();
+        let raw = crate::asm::is_asm(&ext);
+        // Tabloda olmayan işlemciyi gdb'nin kendisi dener.
+        let id = crate::asm::of_program(&p).map_or("x86-64", |a| a.id.as_str());
+        self.debug_asm(plan, id, p, raw);
+    }
+
+    /// Derlenmiş programı doğrudan gdb ile başlatır; başka işlemcininki öykünücüde, yont'un terminalinde açılır.
+    fn debug_asm(&mut self, plan: Plan, id: &str, program: PathBuf, raw: bool) {
         let Some(a) = crate::asm::by_id(id) else { return };
         // Hiç breakpoint yoksa program ilk komutunda bekler; kaynak satırı olmayan FASM da böyle gezilir.
-        let hold = !self.current_path().is_some_and(|p| self.breakpoints.contains_key(&p));
-        let program = crate::asm::output(id);
+        let hold = raw && !self.current_path().is_some_and(|p| self.breakpoints.contains_key(&p));
+        let bits = a.bits.max(32);
         let (mut tty, mut socket) = (None, None);
         if a.native() && a.board.is_empty() {
             tty = self.debug_console(&plan.dir);
@@ -540,7 +554,8 @@ impl App {
                     a.debug_open(plan, l, false);
                     if let Some(d) = a.debug.session.as_mut() {
                         let m = &mut d.machine;
-                        (m.raw, m.enter, m.hold, m.remote) = (true, far, hold, far);
+                        (m.raw, m.enter, m.hold, m.remote) = (raw, far, hold, far);
+                        m.bits = bits;
                     }
                 }
                 Err(e) => {

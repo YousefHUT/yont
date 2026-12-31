@@ -61,6 +61,8 @@ pub struct Machine {
     pub hold: bool,
     /// Program öykünücüde, yont'un terminalinde çalışıyor.
     pub remote: bool,
+    /// Adres genişliği; bilinmiyorsa 0 ve bilgisayarınki sayılır.
+    pub bits: u8,
     /// Yazmaçlar bölümü açık.
     pub open: bool,
     /// Yazmaçlar.
@@ -163,6 +165,13 @@ fn row(spans: Vec<(String, Style)>) -> Line {
     Line { spans, bg: None, hunk: None, at: None, act: None }
 }
 
+impl Machine {
+    /// Yığındaki bir değerin bayt sayısı.
+    fn word(&self) -> u64 {
+        if self.bits == 32 { 4 } else { 8 }
+    }
+}
+
 impl App {
     /// Etkin assembly dosyasının işlemcileri; assembly değilse boş.
     pub fn asm_seen(&mut self) -> Vec<&'static Arch> {
@@ -233,7 +242,7 @@ impl App {
         let repl = |e: &str| json!({"expression": e, "context": "repl", "frameId": frame});
         if d.machine.raw || d.machine.open {
             d.client.ask(Ask::Regs, "evaluate", repl("info registers"));
-            let unit = if d.machine_bits() == 64 { "g" } else { "w" };
+            let unit = if d.machine.word() == 8 { "g" } else { "w" };
             d.client.ask(Ask::Stack2, "evaluate", repl(&format!("x/16x{unit} $sp")));
         }
         if view || d.machine.raw && !d.has_source() {
@@ -260,7 +269,7 @@ impl App {
     /// Yığının yanıtı; okunamıyorsa bölüm görünmez.
     pub fn machine_stack(&mut self, b: Option<&Value>) {
         let Some(d) = self.debug.session.as_mut() else { return };
-        let size = d.machine_bits() as u64 / 8;
+        let size = d.machine.word();
         d.machine.stack =
             b.map_or(Vec::new(), |b| memory(b["result"].as_str().unwrap_or(""), size));
     }

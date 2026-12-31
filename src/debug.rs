@@ -82,6 +82,8 @@ pub enum Find {
     Path(PathBuf),
     /// Klasörün içinde adı aranır.
     Name(PathBuf, String),
+    /// Klasörün içinde en son derlenen program.
+    Newest(PathBuf),
     /// `cargo build` çıktısından okunur: cargo'nun yolu ve derleme argümanları.
     Cargo(PathBuf, Vec<String>),
 }
@@ -182,6 +184,12 @@ pub fn plan(
             );
             own(Kind::Native { build, find: Find::Path(out), args: Vec::new() })
         }
+        // Makefile ne derlediğini söylemez; çıkan program klasörde aranır.
+        "make" if rest.is_empty() && file.is_some_and(compiled) => own(Kind::Native {
+            build: quote(&exe.to_string_lossy()),
+            find: Find::Newest(dir.into()),
+            args: Vec::new(),
+        }),
         "cmake" => {
             // `… && ./build/ad`: çalıştırılacak program son sözcüktür.
             let last = cmd.rsplit("&&").next().filter(|_| cmd.matches("&&").count() == 2)?;
@@ -227,6 +235,34 @@ fn output(cmd: &mut Command) -> Option<String> {
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
+/// Derlenen dillerin kaynak dosyası.
+fn compiled(p: &Path) -> bool {
+    let e = crate::document::ext_of(p);
+    crate::asm::is_asm(&e) || ["c", "h", "cc", "cpp", "cxx", "hpp", "hh", "hxx"].contains(&&*e)
+}
+
+/// Dosya çalıştırılabilir bir program: nesne dosyası ve kitaplık değil.
+fn runs(p: &Path) -> bool {
+    use std::io::Read;
+    let mut b = [0u8; 18];
+    let Some(name) = p.file_name().map(|n| n.to_string_lossy().into_owned()) else { return false };
+    if name.ends_with(".o")
+        || name.contains(".so")
+        || p.components().any(|c| c.as_os_str() == ".git")
+    {
+        return false;
+    }
+    let read = std::fs::File::open(p).and_then(|mut f| f.read_exact(&mut b));
+    if read.is_err() {
+        return false;
+    }
+    // ELF'te tür: 2 sabit adresli, 3 konumdan bağımsız program.
+    let kind = if b[5] == 2 { b[17] } else { b[16] };
+    &b[..4] == b"\x7fELF" && (kind == 2 || kind == 3)
+        || cfg!(windows) && name.ends_with(".exe")
+        || cfg!(target_os = "macos") && b[..4] == [0xcf, 0xfa, 0xed, 0xfe] && b[12] == 2
+}
+
 /// Derlenmiş programı bulur.
 pub fn locate(find: &Find, dir: &Path) -> Option<PathBuf> {
     match find {
@@ -240,6 +276,12 @@ pub fn locate(find: &Find, dir: &Path) -> Option<PathBuf> {
                 .flatten();
             walk.map(|e| e.into_path())
                 .find(|p| p.is_file() && p.file_name().is_some_and(|n| n == name.as_str()))
+        }
+        Find::Newest(root) => {
+            let walk =
+                ignore::WalkBuilder::new(root).standard_filters(false).max_depth(Some(5)).build();
+            let all = walk.flatten().map(|e| e.into_path()).filter(|p| runs(p));
+            all.max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
         }
         Find::Cargo(cargo, args) => {
             let mut c = Command::new(cargo);
@@ -770,6 +812,8 @@ mod tests {
         assert_eq!(at("{program} run --project A.csproj -- x", "dotnet"), net("A.csproj", &["x"]));
         assert_eq!(at("{program} run {file}", "dotnet"), net("/p/iki söz/a.py", &[]));
         assert_eq!(dotnet_build(exe, "iki söz/A.csproj"), "/b/x build 'iki söz/A.csproj'");
+        let make = |f: &str| plan("{program}", "make", Some(exe), d, Some(Path::new(f)));
+        assert!(make("/p/a.c").is_some() && make("/p/a.s").is_some() && make("/p/a.py").is_none());
         for (c, t) in [
             ("{program} test", "dotnet"),
             ("{program} run dev", "bun"),

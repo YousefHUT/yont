@@ -54,7 +54,7 @@ impl App {
         }
         let Some(t) = self.run_find() else { return };
         if let Some(mut s) = self.state.runs.get(&t.key).cloned() {
-            self.run_refresh_python(&mut s);
+            self.run_refresh(&mut s);
             return self.run_ask(s, false);
         }
         // HTML dosyası çalışmaz, tarayıcıda açılır.
@@ -68,7 +68,15 @@ impl App {
     }
 
     /// Python sonradan seçildiyse ya da eskisi silindiyse hatırlanan komut yenisini kullanır.
-    pub fn run_refresh_python(&self, s: &mut Saved) {
+    /// Assembly'nin derleme komutu da dosyanın bugünkü metnine göre yeniden kurulur.
+    pub fn run_refresh(&self, s: &mut Saved) {
+        if let (Some(a), Some(p)) = (crate::asm::of_command(&s.cmd), self.current_path()) {
+            let env = run::Env::system();
+            if let Some((_, tool, cmd)) = crate::asm::choices(&p, Some(&a.id), &env).pop() {
+                s.program = env.which(&tool);
+                (s.tool, s.cmd) = (tool, cmd);
+            }
+        }
         if s.tool == "python" {
             let old = s.program.take().filter(|p| p.is_file());
             s.program = self.python_chosen().or(old).or_else(|| self.python_path());

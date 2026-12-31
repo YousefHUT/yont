@@ -22,6 +22,8 @@ const SERVERS: &[(&[&str], &str, &[&str])] = &[
     (&["jsx"], "javascriptreact", &["typescript-language-server", "--stdio"]),
     (&["go"], "go", &["gopls"]),
     (&["lua"], "lua", &["lua-language-server"]),
+    (&["cs"], "csharp", &["csharp-ls"]),
+    (&["asm", "nasm", "fasm", "s"], "asm", &["asm-lsp"]),
 ];
 
 /// Uzantının dili ve sunucu komutu; kullanıcının ayarı önce gelir.
