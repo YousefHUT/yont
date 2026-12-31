@@ -248,8 +248,9 @@ fn run(c: Cli) -> std::io::Result<()> {
             None => shell.session = Some(n),
         }
     }
-    // İlk verilen klasör önde kalır.
-    for r in roots.into_iter().rev() {
+    // Klasörler yazıldığı sırada açılır; son adım ilkini yeniden öne getirir.
+    let first = roots.first().cloned();
+    for r in roots.into_iter().chain(first) {
         if files.is_empty() {
             shell.add_restored(r, size);
         } else {
