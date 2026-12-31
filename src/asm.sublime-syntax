@@ -1,0 +1,80 @@
+%YAML 1.2
+---
+# GNU yazımıyla assembly; bütün işlemciler için ortak. Komut, satırın ilk sözcüğü olarak tanınır.
+name: Assembly (GNU)
+file_extensions: [s, S]
+scope: source.asm.gnu
+variables:
+  reg: '(?:[re]?[abcd]x|[re]?[sd]i|[re]?[sb]p|[re]?ip|[abcd][lh]|[sd]il|[sb]pl|[c-g]s|ss|[xyz]mm\d+|k[0-7]|st|[rxwvdqshf]\d{1,2}[dwb]?|zero|ra|gp|tp|fp|lr|pc|sp|wsp|xzr|wzr|at|[atsv]\d{1,2}|f[tsa]\d{1,2}|k[01]|cpsr|apsr|spsr|msp|psp|primask|fcsr|frm|mstatus|mtvec|mepc|mcause|mie|mip|mhartid|sstatus|stvec|sepc|satp|SP[HL]?|SREG|[XYZ][HL]?|[goli][0-7]|cr\d|ctr|xer)'
+contexts:
+  main:
+    - include: comments
+    - match: '^\s*(#)\s*(include|define|undef|if|ifdef|ifndef|elif|else|endif|error|pragma)\b'
+      scope: keyword.control.import.asm
+      push: rest
+    - match: '^\s*([\w.$]+)\s*(:)'
+      captures:
+        1: entity.name.function.asm
+    - match: '^\s*(?=[.\w])|(?<=:)\s*(?=[.\w])|(?<=;)\s*(?=[.\w])'
+      push: word
+    - include: operands
+  word:
+    - match: '\.(?:macro|endm|if\w*|else\w*|endif|rept|irpc?|endr|include|incbin)\b'
+      scope: keyword.control.asm
+      set: rest
+    - match: '\.[\w.]+'
+      scope: storage.type.asm
+      set: rest
+    - match: '[A-Za-z_][\w.]*(?=\s*=)'
+      scope: entity.name.constant.asm
+      set: rest
+    - match: '[A-Za-z_][\w.]*'
+      scope: support.function.mnemonic.asm
+      set: rest
+    - match: ''
+      pop: true
+  rest:
+    - match: '$'
+      pop: true
+    - match: '(?=;)'
+      pop: true
+    - include: comments
+    - include: operands
+  comments:
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block.asm
+        - match: '\*/'
+          pop: true
+    - match: '//.*$'
+      scope: comment.line.asm
+    - match: ';.*$'
+      scope: comment.line.asm
+    - match: '^\s*[#@!|*].*$'
+      scope: comment.line.asm
+    - match: '(?<=[\s\w)])@(?!(?:function|object|progbits|nobits|notype|common|tls_object|ha|l|h|hi|lo|plt|PLT|got\w*|GOT\w*)\b).*$'
+      scope: comment.line.asm
+    - match: '(?<![,\[{(])(?<!, )(?<=\s)#(?![-+:(\d]).*$'
+      scope: comment.line.asm
+    - match: '(?<=\s)!\s.*$'
+      scope: comment.line.asm
+  operands:
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double.asm
+        - match: '\\.'
+          scope: constant.character.escape.asm
+        - match: '"|$'
+          pop: true
+    - match: "'\\\\?.'"
+      scope: constant.character.asm
+    - match: '[%$]{{reg}}\b'
+      scope: variable.parameter.register.asm
+    - match: '(?<![\w.$%]){{reg}}(?![\w.])'
+      scope: variable.parameter.register.asm
+    - match: '[#$]?-?\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d+)?(?:[eE][-+]?\d+)?)[bf]?\b'
+      scope: constant.numeric.asm
+    - match: '%[\w.]+(?=\()'
+      scope: support.type.relocation.asm
+    - match: '\\@|\\\w+'
+      scope: variable.other.macro.asm

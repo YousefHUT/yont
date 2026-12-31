@@ -348,6 +348,8 @@ pub struct State {
     pub runs: BTreeMap<PathBuf, crate::app::run::Saved>,
     /// Hata ayıklamanın proje başına hatırladığı komut.
     pub debugs: BTreeMap<PathBuf, crate::app::run::Saved>,
+    /// Assembly dosyaları için seçilmiş işlemciler.
+    pub asm: BTreeMap<PathBuf, String>,
     /// Dosyalardaki breakpoint satırları.
     pub breakpoints: crate::app::debug::Breakpoints,
     /// Çalışma alanı başına seçilmiş Python.

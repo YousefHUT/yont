@@ -134,6 +134,8 @@ commands! {
     StepIn, "", "Hata ayıklama: İçine gir", "Debug: Step into", ["f11"];
     StepOut, "", "Hata ayıklama: Dışına çık", "Debug: Step out", ["shift+f11"];
     DebugStop, "", "Hata ayıklama: Durdur (Shift+F5)", "Debug: Stop (Shift+F5)", [];
+    MachineCode, "", "Hata ayıklama: Makine kodunu göster", "Debug: Show machine code", [];
+    AsmArch, "", "Assembly: İşlemciyi seç…", "Assembly: Choose the processor…", [];
     PythonEnv, "", "Python: Sürüm ve sanal ortam…", "Python: Version and environment…", [];
     Manage, "", "Dosya: Temalar ve diller…", "File: Themes and languages…", [];
     AddTheme, "", "Görünüm: Yeni tema…", "View: New theme…", [];

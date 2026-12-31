@@ -124,6 +124,7 @@ fn comment_token(ext: &str) -> &'static str {
         | "gitignore" | "env" | "tf" | "graphql" => "#",
         "lua" | "sql" | "hs" | "elm" | "ada" => "--",
         "clj" | "lisp" | "el" | "asm" | "s" | "ini" => ";",
+        "wat" => ";;",
         "tex" | "erl" | "m" => "%",
         "vim" => "\"",
         _ => "//",
@@ -330,6 +331,9 @@ impl App {
                 let ext =
                     self.current_path().map(|p| crate::document::ext_of(&p)).unwrap_or_default();
                 let own = self.pack_for(&ext).and_then(|p| p.comment.clone());
+                // Assembly'de yorum işareti işlemciye bağlıdır.
+                let arch = self.asm_seen().first().map(|a| a.comment.clone());
+                let own = own.or(arch);
                 let token = own.unwrap_or_else(|| comment_token(&ext).into());
                 if let Some(d) = self.editable() {
                     d.d.buffer.toggle_comment(&token);
@@ -461,6 +465,8 @@ impl App {
             C::Breakpoint => self.breakpoint_here(),
             C::DebugContinue => self.debug_continue(),
             C::DebugStop => self.debug_stop(),
+            C::MachineCode => self.code_open(),
+            C::AsmArch => self.asm_menu(),
             C::StepOver => self.debug_step("next"),
             C::StepIn => self.debug_step("stepIn"),
             C::StepOut => self.debug_step("stepOut"),
@@ -2729,6 +2735,11 @@ impl App {
             Act::DebugChoice(i) => self.debug_choice(i),
             Act::DebugFrame(i) => self.debug_frame(i),
             Act::DebugVar(p) => self.debug_var(p),
+            Act::AsmArch(id) => self.asm_set(id),
+            Act::DebugRegs => self.debug_regs(),
+            Act::DebugReg(n) => self.reg_ask(n),
+            Act::DebugMemory => self.memory_ask(),
+            Act::CodeStop(a) => self.code_breakpoint(Some(a)),
             Act::DebugInstall => self.debug_install(),
             Act::Breakpoint(p, l) => self.toggle_breakpoint(&p, l),
             Act::PythonNew => self.python_new(),
@@ -3068,6 +3079,8 @@ impl App {
             }
             Ask::HexFind => self.hex_search(t),
             Ask::HexGoto => self.hex_goto(t),
+            Ask::Register(n) => self.reg_set(&n, t),
+            Ask::Memory => self.memory_read(t),
             Ask::Program(i) => {
                 let p = full(self, &self.root.clone());
                 self.run_set_program(i, p);
@@ -3196,8 +3209,8 @@ impl App {
         if d.d.buffer.rope().len_bytes() > syntax::MAX_BYTES {
             return;
         }
-        let first = d.d.buffer.line(0);
-        d.syntax = syntax::syntax_for(d.d.path.as_deref(), &first).map(|s| s.name.as_str());
+        let text = d.d.buffer.text();
+        d.syntax = syntax::syntax_of(d.d.path.as_deref(), &text).map(|s| s.name.as_str());
         if let Some(s) = d.syntax {
             let view = 0..d.hl_view.end.max(80);
             self.high.send(Req::Update {

@@ -1,6 +1,7 @@
 //! Uygulama durumu. Durumun tek sahibi ana iş parçacığıdır; arka plan işleri `Msg` ile döner.
 
 pub mod actions;
+mod asm;
 pub mod debug;
 pub mod editor_view;
 pub mod hexview;
@@ -160,7 +161,17 @@ pub enum Act {
     DebugFrame(usize),
     /// Değişkeni açar ya da kapatır; ağaçtaki yeri.
     DebugVar(Vec<usize>),
-    /// Python hata ayıklayıcısını indirir.
+    /// Dosyanın işlemcisini seçer.
+    AsmArch(String),
+    /// Yazmaçlar bölümünü açar ya da kapatır.
+    DebugRegs,
+    /// Yazmacın değerini değiştirir.
+    DebugReg(String),
+    /// Belleğe bakılacak adresi sorar.
+    DebugMemory,
+    /// Makine kodunun adresine breakpoint koyar ya da kaldırır.
+    CodeStop(String),
+    /// Hata ayıklayıcıyı indirir.
     DebugInstall,
     /// Satıra breakpoint koyar ya da kaldırır.
     Breakpoint(PathBuf, usize),
@@ -743,6 +754,8 @@ pub struct App {
     next_id: u64,
     /// Kullanıcının dil paketleri.
     pub packs: Arc<Vec<crate::packs::Pack>>,
+    /// Assembly dosyasında tanınan işlemci.
+    asm: asm::Seen,
     /// Hata ayıklama.
     pub debug: debug::DebugState,
     /// Dosyalardaki breakpoint'ler.
@@ -851,6 +864,7 @@ impl App {
             python: None,
             vim: Default::default(),
             debug: Default::default(),
+            asm: Default::default(),
             breakpoints,
             pythons: Vec::new(),
             python_busy: false,
@@ -1115,10 +1129,9 @@ impl App {
     /// Belgeyi açık belgelere ekler ve renklendirmeyi başlatır.
     pub fn add_doc(&mut self, d: Document) -> u64 {
         let id = d.id;
-        let first = d.buffer.line(0);
         let big = d.buffer.rope().len_bytes() > syntax::MAX_BYTES;
         let syn = (!big)
-            .then(|| syntax::syntax_for(d.path.as_deref(), &first))
+            .then(|| syntax::syntax_of(d.path.as_deref(), &d.buffer.text()))
             .flatten()
             .map(|s| s.name.as_str());
         let empty: Spans = Arc::from([]);

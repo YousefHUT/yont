@@ -2514,3 +2514,155 @@ fn debug_csharp_program() {
     t.keys("f5");
     t.within(20, "bitiş", |t| !t.a.debugging());
 }
+
+/// Bu bilgisayarda derleyicisi, öykünücüsü ve gdb'si bulunan işlemci mi.
+#[cfg(target_os = "linux")]
+fn asm_ready(id: &str) -> bool {
+    let env = crate::run::Env::system();
+    let a = crate::asm::by_id(id).unwrap();
+    let r = a.recipe("s", ".globl _start\n_start:\n", &env);
+    let cmd = format!("{} && {}", r.build, r.run);
+    let ok = env.which(&r.tool).is_some() && crate::asm::missing(&cmd, &env).is_none();
+    ok && env.which("gdb").is_some()
+}
+
+/// x86 assembly gerçek gdb ile: yazmaçlar, tek komut adım, değer değiştirme, yığın, makine kodu.
+#[cfg(target_os = "linux")]
+#[test]
+fn debug_nasm_program() {
+    let env = crate::run::Env::system();
+    if !asm_ready("x86-64") || env.which("nasm").is_none() || cfg!(not(target_arch = "x86_64")) {
+        return;
+    }
+    let src = "global _start\nsection .text\nkare:\n    imul rdi, rdi\n    ret\n_start:\n    mov rdi, 3\n    push rdi\n    call kare\n    add rdi, 3\n    mov rax, 60\n    syscall\n";
+    let mut t = T::new(&[("a.asm", src)], 140, 44);
+    let p = t.path("a.asm");
+    t.a.open(&p, None);
+    t.draw();
+    // İşlemci durum çubuğunda yazar; F5 derleyip çalıştırır.
+    assert!(last_line(&t).contains("x86 64"), "{}", last_line(&t));
+    t.keys("f5 enter");
+    t.within(20, "çalışma", |t| {
+        t.a.terms.last().is_some_and(|x| x.screen().contents().contains("Hata kodu 12"))
+    });
+    t.a.toggle_breakpoint(&p, 6);
+    t.keys("ctrl+f5");
+    stopped_at(&mut t, 7);
+    shows(&mut t, "Yazmaçlar");
+    t.keys("f11");
+    stopped_at(&mut t, 8);
+    shows(&mut t, "rdi    0x3");
+    t.keys("f11");
+    stopped_at(&mut t, 9);
+    // F10 çağrıyı tek adımda geçer.
+    t.keys("f10");
+    stopped_at(&mut t, 10);
+    shows(&mut t, "rdi    0x9");
+    t.a.act(Act::DebugReg("rdi".into()));
+    t.keys("ctrl+a").text("0x20").keys("enter");
+    shows(&mut t, "rdi    0x20");
+    t.a.act(Act::DebugReg("rdi".into()));
+    t.keys("ctrl+a").text("5; shell id").keys("enter");
+    assert!(t.toast().contains("sayı"), "{}", t.toast());
+    // Makine kodu görünümü: adres breakpoint'i ve komut komut ilerleme.
+    t.keys("esc");
+    t.a.run(Command::MachineCode);
+    shows(&mut t, "syscall");
+    assert!(t.screen().contains("▶ 0x"), "{}", t.screen());
+    t.keys("down down f9");
+    shows(&mut t, "● 0x");
+    t.keys("f5");
+    t.within(20, "adreste durma", |t| t.a.debug_stopped());
+    shows(&mut t, "rax    0x3c");
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    assert!(!t.a.panes[0].tabs.iter().any(|x| matches!(x, Tab::View(_))));
+    t.within(10, "sonuç", |t| t.a.terms[0].screen().contents().contains("Hata kodu 35"));
+}
+
+/// Satır bilgisi olmayan FASM programı makine kodunda gezilir.
+#[cfg(target_os = "linux")]
+#[test]
+fn debug_fasm_program() {
+    if !asm_ready("x86-64") || crate::run::Env::system().which("fasm").is_none() {
+        return;
+    }
+    let src = "format ELF64 executable 3\nentry a\nsegment readable executable\na:\n    mov edi, 5\n    add edi, 7\n    mov eax, 60\n    syscall\n";
+    let mut t = T::new(&[("f.asm", src)], 140, 44);
+    t.a.open(&t.path("f.asm"), None);
+    t.draw();
+    t.keys("ctrl+f5");
+    t.within(20, "başta durma", |t| t.a.debug_stopped());
+    shows(&mut t, "$0x7,%edi");
+    t.keys("f11");
+    t.within(10, "adım", |t| t.a.debug_stopped());
+    shows(&mut t, "rdi    0x5");
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+}
+
+/// Tablodaki her işlemcide oturum: breakpoint'te durma, yazmaç, tek komut, çıkış kodu. Aracı olmayan
+/// işlemci atlanır.
+#[cfg(target_os = "linux")]
+#[test]
+fn debug_every_processor() {
+    for (id, body) in crate::asm::tests::PROGRAMS {
+        if !asm_ready(id) {
+            eprintln!("{id}: araçları yok");
+            continue;
+        }
+        let mut t = T::new(&[("a.s", &crate::asm::tests::program(body))], 140, 60);
+        let p = t.path("a.s");
+        t.a.open(&p, None);
+        t.a.asm_set(id.to_string());
+        t.a.toggle_breakpoint(&p, 4);
+        t.keys("ctrl+f5");
+        stopped_at(&mut t, 5);
+        t.within(10, id, |t| {
+            t.draw();
+            t.screen().contains("Yazmaçlar") && t.screen().contains("0x")
+        });
+        t.keys("f11");
+        stopped_at(&mut t, 6);
+        t.within(10, &format!("{id}: 12"), |t| {
+            t.draw();
+            let s = t.screen();
+            s.contains("0xc ") || s.contains("0x0000000c") || s.contains("000000000c")
+        });
+        t.keys("f5");
+        t.within(20, "bitiş", |t| !t.a.debugging());
+        t.within(10, "sonuç", |t| t.a.terms[0].screen().contents().contains("Hata kodu 12"));
+    }
+}
+
+/// Kart öykünücüsündeki Cortex-M ve AVR programları; sonsuz döngü duraklatılır ve durdurulur.
+#[cfg(target_os = "linux")]
+#[test]
+fn debug_boards() {
+    let arm = ".syntax unified\n.cpu cortex-m3\n.thumb\n.section .vectors,\"a\"\n.word 0x20001000\n.word _start\n.text\n.thumb_func\n.globl _start\n_start:\n    movs r4, #5\n    adds r4, #7\nson:\n    b son\n";
+    let avr =
+        ".globl _start\n.text\n_start:\n    ldi r16, 5\n    subi r16, -7\nson:\n    rjmp son\n";
+    for (id, src, line, reg) in [("cortex-m", arm, 12, "r4     0x5"), ("avr", avr, 5, "r16    0x5")]
+    {
+        if !asm_ready(id) {
+            eprintln!("{id}: araçları yok");
+            continue;
+        }
+        let mut t = T::new(&[("a.s", src)], 140, 60);
+        let p = t.path("a.s");
+        t.a.open(&p, None);
+        t.draw();
+        assert_eq!(t.a.asm_seen()[0].id, id);
+        t.a.toggle_breakpoint(&p, line - 1);
+        t.keys("ctrl+f5");
+        stopped_at(&mut t, line);
+        shows(&mut t, reg);
+        t.keys("f5");
+        shows(&mut t, "Çalışıyor");
+        t.settle();
+        t.keys("f5");
+        t.within(20, "duraklama", |t| t.a.debug_stopped());
+        t.keys("shift+f5");
+        t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+    }
+}

@@ -86,7 +86,8 @@ impl App {
     pub fn run_find(&mut self) -> Option<Target> {
         let file = self.current_path();
         let root = (!self.empty).then(|| self.root.clone());
-        let env = run::Env { python: self.python_path(), ..run::Env::system() };
+        let asm = file.as_deref().and_then(|p| self.asm_chosen(p));
+        let env = run::Env { python: self.python_path(), asm, ..run::Env::system() };
         let t = run::find(file.as_deref(), root.as_deref(), &self.packs, &env);
         let Some(mut t) = t.or_else(|| {
             let dir = root.or_else(|| file.as_deref()?.parent().map(Path::to_path_buf))?;
@@ -272,6 +273,10 @@ impl App {
             return self.debug_begin(&s);
         }
         let file = self.current_path();
+        let asm = crate::asm::of_command(&s.cmd);
+        if let Some(e) = asm.and_then(|_| crate::asm::missing(&s.cmd, &run::Env::system())) {
+            return self.say(Level::Bad, e);
+        }
         match run::expand(&s.cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
             Some(c) => self.run_start(&c, &s.dir),
             None => self.say(

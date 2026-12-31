@@ -44,6 +44,8 @@ struct Frame {
     path: Option<PathBuf>,
     /// Satır, sıfırdan başlar.
     line: usize,
+    /// Komutun adresi; bilinmiyorsa boş.
+    pc: String,
 }
 
 /// Değişken ağacının bir düğümü. İlk düzey `Locals` gibi gruplardır.
@@ -66,9 +68,9 @@ struct Var {
 /// Süren hata ayıklama.
 pub struct Session {
     /// Hata ayıklayıcıyla bağlantı.
-    client: Client,
+    pub client: Client,
     /// Hata ayıklayıcının adı; hatalarda gösterilir.
-    name: &'static str,
+    pub name: &'static str,
     /// Bağlantılara göre başlatma isteği (`launch` ya da `attach`) ve argümanları.
     launch: HashMap<u64, (String, Value)>,
     /// Aynı programın öteki bağlantıları: js-debug her süreç için ayrı bağlantı ister.
@@ -107,6 +109,28 @@ pub struct Session {
     kill_at: Option<Instant>,
     /// Programın bildirdiği çıkış kodu.
     exit: Option<u32>,
+    /// İşlemcinin durumu.
+    pub machine: super::asm::Machine,
+}
+
+impl Session {
+    /// Seçili çağrının numarası.
+    pub fn frame_id(&self) -> Option<i64> {
+        self.frames.get(self.frame).map(|f| f.id)
+    }
+
+    /// Seçili çağrının kaynağı biliniyor.
+    pub fn has_source(&self) -> bool {
+        self.frames.get(self.frame).is_some_and(|f| f.path.is_some())
+    }
+
+    /// Programın adres genişliği.
+    pub fn machine_bits(&self) -> u8 {
+        match &self.plan.kind {
+            Kind::Asm { arch, .. } => crate::asm::by_id(arch).map_or(64, |a| a.bits.max(32)),
+            _ => usize::BITS as u8,
+        }
+    }
 }
 
 /// Hata ayıklamanın oturumlar arasında kalan durumu.
@@ -219,6 +243,9 @@ impl App {
 
     /// F9: imlecin satırı.
     pub fn breakpoint_here(&mut self) {
+        if self.code_focused() {
+            return self.code_breakpoint(None);
+        }
         let Some(p) = self.current_path().filter(|p| debug::supports(&ext_of(p))) else {
             return self.say(
                 Level::Info,
@@ -423,6 +450,14 @@ impl App {
                 self.run_start(&build, &dir);
                 self.debug.build = self.running.is_some().then_some(plan);
             }
+            Kind::Asm { build, .. } => {
+                if let Some(e) = crate::asm::missing(&build, &Env::system()) {
+                    return self.say(Level::Bad, e);
+                }
+                let dir = plan.dir.clone();
+                self.run_start(&build, &dir);
+                self.debug.build = self.running.is_some().then_some(plan);
+            }
             Kind::Dotnet { exe, target, .. } => {
                 let dir = plan.dir.clone();
                 self.run_start(&debug::dotnet_build(&exe, &target), &dir);
@@ -446,6 +481,9 @@ impl App {
     /// Derleme bitti: başarılıysa programı bulup başlatır.
     pub fn debug_built(&mut self, code: u32) {
         let Some(plan) = self.debug.build.take().filter(|_| code == 0) else { return };
+        if let Kind::Asm { arch, .. } = plan.kind.clone() {
+            return self.debug_asm(plan, &arch);
+        }
         // Programın yazacağı terminal önceden açılır; hata ayıklayıcı ona yönlendirir.
         let tty = self.debug_console(&plan.dir);
         let p = plan.clone();
@@ -462,6 +500,49 @@ impl App {
             },
             move |a, r| match r {
                 Ok(l) => a.debug_open(plan, l, false),
+                Err(e) => {
+                    a.console_end(1);
+                    a.say(Level::Bad, e);
+                }
+            },
+        );
+    }
+
+    /// Derlenmiş assembly programını başlatır; başka işlemcininki öykünücüde, yont'un terminalinde açılır.
+    fn debug_asm(&mut self, plan: Plan, id: &str) {
+        let Some(a) = crate::asm::by_id(id) else { return };
+        // Hiç breakpoint yoksa program ilk komutunda bekler; kaynak satırı olmayan FASM da böyle gezilir.
+        let hold = !self.current_path().is_some_and(|p| self.breakpoints.contains_key(&p));
+        let program = crate::asm::output(id);
+        let (mut tty, mut socket) = (None, None);
+        if a.native() && a.board.is_empty() {
+            tty = self.debug_console(&plan.dir);
+        } else {
+            let s = debug::gdb_socket(self.id());
+            let cmd = a.runner(&program, Some(&s));
+            let run = format!("exec {cmd}");
+            let bad = crate::asm::missing(&cmd, &Env::system());
+            let open = |a: &mut App| a.debug_terminal("/bin/sh", &["-c", &run], &plan.dir, &[]);
+            if let Some(e) = bad.or_else(|| open(self).err()) {
+                return self.say(Level::Bad, e);
+            }
+            socket = Some(s);
+        }
+        let p = plan.clone();
+        let far = socket.is_some();
+        self.job(
+            move || {
+                let (tty, socket) = (tty.as_deref(), socket.as_deref());
+                debug::asm(&p, &program, tty, socket, hold, &Env::system())
+            },
+            move |a, r| match r {
+                Ok(l) => {
+                    a.debug_open(plan, l, false);
+                    if let Some(d) = a.debug.session.as_mut() {
+                        let m = &mut d.machine;
+                        (m.raw, m.enter, m.hold, m.remote) = (true, far, hold, far);
+                    }
+                }
                 Err(e) => {
                     a.console_end(1);
                     a.say(Level::Bad, e);
@@ -561,10 +642,11 @@ impl App {
             }
         };
         client.ask(Ask::Init, "initialize", debug::hello(l.name));
+        let how = if l.attach { "attach" } else { "launch" };
         self.debug.session = Some(Session {
             client,
             name: l.name,
-            launch: HashMap::from([(id, ("launch".to_string(), l.args))]),
+            launch: HashMap::from([(id, (how.to_string(), l.args))]),
             others: Vec::new(),
             waiting: Vec::new(),
             port: l.adapter.port,
@@ -583,6 +665,7 @@ impl App {
             before: None,
             kill_at: None,
             exit: None,
+            machine: Default::default(),
         });
     }
 
@@ -776,6 +859,17 @@ impl App {
                     self.breakpoint_placed(&p, l, &v);
                 }
             }
+            // Örneğin en dıştaki fonksiyonun dışına çıkılamaz; program olduğu yerde duruyordur.
+            (Ask::Step, Err(e)) => {
+                d.status = Status::Stopped;
+                self.say(Level::Info, e);
+            }
+            (Ask::Regs, Ok(b)) => self.machine_regs(&b),
+            (Ask::Stack2, r) => self.machine_stack(r.ok().as_ref()),
+            (Ask::Symbol, r) => self.machine_symbol(r.ok().as_ref()),
+            (Ask::Code, Ok(b)) => self.machine_code(&b),
+            (Ask::Memory, Ok(b)) => self.memory_show(&b),
+            (Ask::Memory, Err(e)) => self.say(Level::Bad, e),
             (Ask::Why, Ok(b)) => {
                 let text = b["description"].as_str().or_else(|| b["exceptionId"].as_str());
                 if let Some(t) = text.filter(|t| !t.is_empty() && d.crashed) {
@@ -786,7 +880,10 @@ impl App {
             (Ask::Scopes, Ok(b)) => {
                 let text = |v: &Value| v.as_str().unwrap_or("").to_string();
                 let all = b["scopes"].as_array().into_iter().flatten();
+                // gdb'nin yüzlerce satırlık yazmaç grubu yerine kendi bölümümüz gösterilir.
+                let gdb = d.name == "gdb";
                 d.vars = all
+                    .filter(|v| !gdb || v["name"] != json!("Registers"))
                     .map(|v| {
                         let hint = text(&v["presentationHint"]);
                         let name = text(&v["name"]);
@@ -947,9 +1044,20 @@ impl App {
                 name: f["name"].as_str().unwrap_or("?").to_string(),
                 path: f["source"]["path"].as_str().map(PathBuf::from).filter(|p| p.is_file()),
                 line: (f["line"].as_u64().unwrap_or(1).max(1) - 1) as usize,
+                pc: f["instructionPointerReference"].as_str().unwrap_or("").to_string(),
             })
             .collect();
         let first = d.frames.iter().position(|f| f.path.is_some()).unwrap_or(0);
+        // Öykünücü ilk komutta bekler. Orada breakpoint yoksa program kendiliğinden sürdürülür.
+        if std::mem::take(&mut d.machine.enter) && !d.machine.hold {
+            let at = d.frames.first().and_then(|f| Some((f.path.clone()?, f.line)));
+            let on =
+                |(p, l): (PathBuf, usize)| self.breakpoints.get(&p).is_some_and(|s| s.contains(&l));
+            if !at.is_some_and(on) {
+                return self.debug_step("continue");
+            }
+        }
+        let Some(d) = self.debug.session.as_mut() else { return };
         // İlk duruşta panel açılır; klavye editörde kalır.
         if d.before.is_none() {
             let side = self.side();
@@ -969,6 +1077,7 @@ impl App {
         let Some(f) = d.frames.get(i).cloned() else { return };
         d.frame = i;
         d.vars.clear();
+        d.machine.pc = f.pc.clone();
         d.client.ask(Ask::Scopes, "scopes", json!({"frameId": f.id}));
         if let Some(p) = f.path {
             let focus = self.focus;
@@ -978,6 +1087,15 @@ impl App {
                 self.focus = focus;
             }
         }
+        self.machine_read();
+    }
+
+    /// Yazmaçlar bölümünü açar ya da kapatır.
+    pub fn debug_regs(&mut self) {
+        if let Some(d) = self.debug.session.as_mut() {
+            d.machine.open = !d.machine.open;
+        }
+        self.machine_read();
     }
 
     /// Düğümün içini ister.
@@ -1010,11 +1128,17 @@ impl App {
 
     /// Duran programa adım attırır; çalışıyorsa bir şey yapmaz.
     pub fn debug_step(&mut self, command: &str) {
+        let view = self.code_focused();
         let Some(d) = self.debug.session.as_mut().filter(|d| d.status == Status::Stopped) else {
             return;
         };
         d.status = Status::Running;
-        d.client.ask(Ask::Other, command, json!({"threadId": d.thread}));
+        let mut args = json!({"threadId": d.thread});
+        // Assembly'de ve makine kodu görünümünde her adım tek komuttur.
+        if view || d.machine.raw {
+            args["granularity"] = "instruction".into();
+        }
+        d.client.ask(Ask::Step, command, args);
     }
 
     /// Duruyorsa sürdürür, çalışıyorsa duraklatır.
@@ -1076,6 +1200,7 @@ impl App {
             }
         }
         let code = d.exit.unwrap_or(code);
+        self.code_close();
         self.debug.close(d);
         self.console_end(code);
         self.hover = None;
@@ -1096,7 +1221,7 @@ impl App {
     pub fn debug_term_gone(&mut self, id: u64, code: u32) {
         let own = self.running.as_ref().is_some_and(|r| r.term == id);
         // Python ve Node.js'te terminaldeki süreç programın kendisidir.
-        let ends = |d: &Session| matches!(d.name, "debugpy" | "js-debug");
+        let ends = |d: &Session| matches!(d.name, "debugpy" | "js-debug") || d.machine.remote;
         if own && self.debug.session.as_ref().is_some_and(ends) {
             self.debug_end(code);
         }
@@ -1183,6 +1308,7 @@ impl App {
                 v.push(title(s!("Değişkenler", "Variables")));
                 self.var_rows(&d.vars, &mut Vec::new(), &mut v);
             }
+            self.machine_rows(&mut v);
             if !d.frames.is_empty() {
                 v.push(title(s!("Çağrı yığını", "Call stack")));
             }

@@ -44,6 +44,18 @@ pub enum Ask {
     Eval(String),
     /// Programı durduran hatanın açıklaması.
     Why,
+    /// Adım ya da sürdürme; olmazsa program durmuş kalır.
+    Step,
+    /// İşlemcinin yazmaçları.
+    Regs,
+    /// Yığının başı.
+    Stack2,
+    /// Durulan yerin hangi fonksiyonda olduğu.
+    Symbol,
+    /// Makine kodu.
+    Code,
+    /// Bellekten bir parça.
+    Memory,
     /// Yanıtında yapılacak iş olmayan istek.
     Other,
 }

@@ -556,7 +556,11 @@ impl App {
                 let v = self.python_seen().map_or_else(|| name.to_string(), |p| p.label());
                 (v, Some(Act::Cmd(Command::PythonEnv)))
             } else {
-                (name.to_string(), None)
+                // Assembly'de işlemci yazar; tıklayınca değişir.
+                match self.asm_seen().first() {
+                    Some(a) => (a.name.clone(), Some(Act::Cmd(Command::AsmArch))),
+                    None => (name.to_string(), None),
+                }
             };
             // Sürümler aranırken sondaki boşluğun yerine `…` gelir; düğmenin boyu değişmez.
             let end = if py && self.python_busy { "…" } else { " " };

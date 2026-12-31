@@ -40,6 +40,8 @@ pub struct Env {
     pub apps: Vec<PathBuf>,
     /// Seçilmiş ya da projede bulunmuş Python.
     pub python: Option<PathBuf>,
+    /// Assembly dosyası için seçilmiş işlemci.
+    pub asm: Option<String>,
 }
 
 impl Env {
@@ -67,7 +69,7 @@ impl Env {
         } else {
             Vec::new()
         };
-        Self { path, apps, python: None }
+        Self { path, apps, python: None, asm: None }
     }
 
     /// Programı `PATH`'te arar; yol verilmişse dosyanın varlığına bakar.
@@ -492,6 +494,13 @@ impl Find<'_> {
                 let (t, p) = self.python();
                 return self.put(&t, p, "", "{program} {file}");
             }
+            _ if crate::asm::is_asm(&e) => {
+                let env = self.env;
+                for (label, tool, cmd) in crate::asm::choices(file, env.asm.as_deref(), env) {
+                    self.add(&tool, &label, &cmd);
+                }
+                return;
+            }
             "sh" | "bash" => ("bash", "{program} {file}"),
             "fish" => ("fish", "{program} {file}"),
             "zsh" => ("zsh", "{program} {file}"),
@@ -607,7 +616,7 @@ pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env)
             // Projenin yanında açık dosyayı tek başına çalıştırmak da seçenektir.
             if let Some(p) = file.filter(|_| {
                 let own = ["py", "sh", "bash", "js", "mjs", "cjs", "ts", "mts", "cts", "lua"];
-                own.contains(&ext.as_str())
+                own.contains(&ext.as_str()) || crate::asm::is_asm(&ext)
             }) {
                 f.single(p);
             }
@@ -620,7 +629,12 @@ pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env)
         pack(&mut f, p);
     }
     f.single(file);
-    Some(Target { key: start.join(format!("*.{ext}")), dir: start, choices: f.out })
+    // Aynı klasördeki assembly dosyaları ayrı işlemciler için olabilir; seçim dosyaya aittir.
+    let key = match crate::asm::is_asm(&ext) {
+        true => file.to_path_buf(),
+        false => start.join(format!("*.{ext}")),
+    };
+    Some(Target { key, dir: start, choices: f.out })
 }
 
 /// Listede görünen satır: dosya ve proje adları yerine konmuş.
@@ -649,6 +663,10 @@ pub fn show(c: &Choice) -> String {
         }
         _ => c.tool.rsplit('/').next().unwrap_or(&c.tool).to_string(),
     };
+    // Assembly'nin uzun derleme zinciri yerine işlemci ve çevirici yazar.
+    if crate::asm::of_command(&c.cmd).is_some() {
+        return format!("{} · {tool}", c.label);
+    }
     let cmd = c.cmd.replace("{program}", &tool);
     if c.label.is_empty() { cmd } else { format!("{}: {cmd}", c.label) }
 }
@@ -677,7 +695,7 @@ mod tests {
             )
             .unwrap();
         }
-        let env = Env { path: vec![bin], apps: vec![t.path().join("apps")], python: None };
+        let env = Env { path: vec![bin], apps: vec![t.path().join("apps")], ..Default::default() };
         D(t, env)
     }
 

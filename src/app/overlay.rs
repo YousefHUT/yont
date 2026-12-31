@@ -103,6 +103,10 @@ pub enum Ask {
     HexFind,
     /// Hex'te gidilecek adres.
     HexGoto,
+    /// Yazmacın yeni değeri.
+    Register(String),
+    /// Bakılacak bellek adresi.
+    Memory,
 }
 
 /// Tek satırlık giriş kutusu.

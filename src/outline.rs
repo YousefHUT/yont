@@ -81,6 +81,10 @@ fn kind(sig: &str) -> Kind {
 /// Dil sunucusu olmadan, satır kurallarıyla.
 pub fn scan(path: &str, text: &str) -> Vec<Entry> {
     let lines: Vec<&str> = text.lines().collect();
+    if crate::asm::is_asm(&crate::document::ext_of(std::path::Path::new(path))) {
+        let all = crate::asm::symbols(text).into_iter();
+        return all.map(|(name, kind, line)| Entry { name, kind, line, depth: 0 }).collect();
+    }
     let mut found: Vec<(String, String, usize)> = graph::symbols(path, text)
         .into_iter()
         .map(|s| (s.name.into(), s.sig.into(), s.line as usize))

@@ -1,6 +1,7 @@
 //! yont: terminal kod editörü.
 
 pub mod app;
+pub mod asm;
 pub mod cli;
 pub mod config;
 pub mod dap;

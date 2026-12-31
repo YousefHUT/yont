@@ -42,6 +42,8 @@ pub enum Source {
     Commit,
     /// Düz metin.
     Text,
+    /// Hata ayıklanan programın makine kodu.
+    Code,
 }
 
 /// Görünümün bir satırı.

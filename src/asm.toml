@@ -1,0 +1,228 @@
+# Assembly işlemcileri. Dil paketi klasörüne aynı biçimde `*.asm.toml` koyarak yeni işlemci eklenebilir.
+#
+# id        dosya ve komutlarda geçen kısa ad
+# name      arayüzdeki ad
+# machine   ELF başlığındaki işlemci numarası; bits ve big ile birlikte derlenmiş programı tanır
+# hint      dosyada bu işlemciyi belli eden düzenli ifade; eşleşen satır sayısı puandır
+# gcc       işlemcinin kendi derleyicisi için aranan adlar
+# target    clang hedefi ve ek bayrakları
+# qemu      başka işlemcide programı çalıştıran öykünücü
+# board     işletim sistemsiz kart: öykünücü komutu; {out} derlenen program
+# memory    kartın bağlama betiğindeki bellek yerleşimi
+# comment   satır yorumu işareti
+# stack     yığın göstergesi
+
+[[arch]]
+id = "x86-64"
+name = "x86 64"
+machine = 62
+bits = 64
+hint = '(?i)\b([re]?[abcd]x|[re]?[sd]i|[re]?[sb]p|[abcd]l|r(8|9|1[0-5])[dwb]?|syscall)\b'
+sure = '(?i)\br([abcd]x|[sd]i|[sb]p|8|9|1[0-5])\b|bits\s+64|elf64|use64|default\s+rel'
+gcc = ["x86_64-linux-gnu-gcc"]
+target = "x86_64-linux-gnu"
+qemu = "qemu-x86_64"
+comment = ";"
+stack = "rsp"
+
+[[arch]]
+id = "x86-32"
+name = "x86 32"
+machine = 3
+bits = 32
+hint = '(?i)\b(e?[abcd]x|e?[sd]i|e?[sb]p|[abcd]l|int\s+\$?(0x80|80h))\b'
+sure = '(?i)\bint\s+\$?(0x80|80h)\b|bits\s+(32|16)|format\s+elf\s|use32|use16'
+gcc = ["i686-linux-gnu-gcc"]
+flags = ["-m32"]
+target = "i686-linux-gnu"
+qemu = "qemu-i386"
+comment = ";"
+stack = "esp"
+
+[[arch]]
+id = "riscv64"
+name = "RISC-V 64"
+machine = 243
+bits = 64
+hint = '\b(ecall|addi\s|sd\s|ld\s|addiw|csrr[wsc]?|auipc|jalr?|beqz|bnez)|(^|[\s,(])(zero|a[0-7]|t[0-6]|s1?[0-9])\s*,|rv64|\.option'
+sure = '\b(sd|ld|addiw|addw|subw|sllw|lwu)\b|rv64'
+gcc = ["riscv64-linux-gnu-gcc", "riscv64-unknown-linux-gnu-gcc", "riscv64-elf-gcc", "riscv64-unknown-elf-gcc"]
+flags = ["-march=rv64gc", "-mabi=lp64d"]
+target = "riscv64"
+qemu = "qemu-riscv64"
+comment = "#"
+stack = "sp"
+
+[[arch]]
+id = "riscv32"
+name = "RISC-V 32"
+machine = 243
+bits = 32
+hint = '\b(ecall|addi\s|csrr[wsc]?|auipc|jalr?|beqz|bnez)|(^|[\s,(])(zero|a[0-7]|t[0-6]|s1?[0-9])\s*,|rv32|\.option'
+sure = 'rv32'
+gcc = ["riscv32-linux-gnu-gcc", "riscv32-unknown-elf-gcc", "riscv64-linux-gnu-gcc", "riscv64-elf-gcc", "riscv64-unknown-elf-gcc"]
+flags = ["-march=rv32gc", "-mabi=ilp32d"]
+target = "riscv32"
+qemu = "qemu-riscv32"
+comment = "#"
+stack = "sp"
+
+[[arch]]
+id = "arm"
+name = "ARM 32"
+machine = 40
+bits = 32
+hint = '(?i)\b(svc|swi)\b|\b(bx\s+lr|ldmfd|stmfd|ldr\s+r\d+|push\s*\{|pop\s*\{)|\br([0-9]|1[0-5])\s*,\s*(#|r\d|=)|\.arm\b|\.syntax\s+unified'
+gcc = ["arm-linux-gnueabihf-gcc", "arm-linux-gnueabi-gcc"]
+target = "armv7a-linux-gnueabihf"
+qemu = "qemu-arm"
+comment = "@"
+stack = "sp"
+
+[[arch]]
+id = "cortex-m"
+name = "ARM Cortex-M"
+machine = 40
+bits = 32
+hint = '(?i)cortex-m|\.word\s+_?(estack|stack_top|reset_handler)|\bbkpt\b|\b(cpsi[de]|msp|psp|primask)\b'
+sure = '(?i)cortex-m|reset_handler|\bbkpt\b|\.vectors|isr_vector'
+gcc = ["arm-none-eabi-gcc"]
+flags = ["-mcpu=cortex-m3", "-mthumb"]
+target = "thumbv7m-none-eabi"
+board = "qemu-system-arm -M lm3s6965evb -nographic -semihosting -kernel {out}"
+memory = "FLASH (rx) : ORIGIN = 0, LENGTH = 256K  RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 64K"
+comment = "@"
+stack = "sp"
+
+[[arch]]
+id = "arm64"
+name = "ARM 64"
+machine = 183
+bits = 64
+hint = '(?i)\b[xw]([0-9]|[12][0-9]|30)\s*,|\b(xzr|wzr|stp|ldp|adrp|cbn?z)\b|aarch64|armv8'
+gcc = ["aarch64-linux-gnu-gcc"]
+target = "aarch64-linux-gnu"
+qemu = "qemu-aarch64"
+comment = "//"
+stack = "sp"
+
+[[arch]]
+id = "avr"
+name = "Arduino (AVR)"
+machine = 83
+bits = 8
+hint = '(?i)\b(ldi|rjmp|sbi|cbi|rcall|brne|breq|sbis|sbic|sts|lds|reti)\b|\bout\s+\w+\s*,\s*r\d|atmega|avr/io'
+gcc = ["avr-gcc"]
+flags = ["-mmcu=atmega328p"]
+target = "avr"
+board = "qemu-system-avr -M uno -nographic -bios {out}"
+memory = "FLASH (rx) : ORIGIN = 0, LENGTH = 32K  RAM (rw) : ORIGIN = 0x800100, LENGTH = 2K"
+comment = ";"
+stack = "SP"
+
+[[arch]]
+id = "mips"
+name = "MIPS 32"
+machine = 8
+bits = 32
+big = true
+hint = '\$(zero|v[01]|a[0-3]|t[0-9]|s[0-7]|sp|ra|fp|gp|at)\b|\b(addiu|lui|jr)\b'
+sure = '\bmips32\b'
+gcc = ["mips-linux-gnu-gcc"]
+target = "mips-linux-gnu"
+qemu = "qemu-mips"
+comment = "#"
+stack = "sp"
+
+[[arch]]
+id = "mipsel"
+name = "MIPS 32 (little endian)"
+machine = 8
+bits = 32
+hint = '\$(zero|v[01]|a[0-3]|t[0-9]|s[0-7]|sp|ra|fp|gp|at)\b|\b(addiu|lui|jr)\b'
+sure = 'mipsel'
+gcc = ["mipsel-linux-gnu-gcc"]
+target = "mipsel-linux-gnu"
+qemu = "qemu-mipsel"
+comment = "#"
+stack = "sp"
+
+[[arch]]
+id = "mips64"
+name = "MIPS 64"
+machine = 8
+bits = 64
+big = true
+hint = '\$(zero|v[01]|a[0-7]|t[0-9]|s[0-7]|sp|ra|fp|gp|at)\b|\b(addiu|lui|jr)\b'
+sure = '\b(daddiu?|dsubu|dli|dla)\b|mips64'
+gcc = ["mips64-linux-gnuabi64-gcc", "mips64-linux-gnu-gcc"]
+flags = ["-mabi=64"]
+target = "mips64-linux-gnuabi64"
+qemu = "qemu-mips64"
+comment = "#"
+stack = "sp"
+
+[[arch]]
+id = "ppc"
+name = "PowerPC 32"
+machine = 20
+bits = 32
+big = true
+hint = '\b(mflr|mtlr|blr|stwu|lwz|stw|addis|bctrl?|sc)\b|\bli\s+(r|%r)?\d+\s*,'
+gcc = ["powerpc-linux-gnu-gcc"]
+target = "powerpc-linux-gnu"
+qemu = "qemu-ppc"
+comment = "#"
+stack = "r1"
+
+[[arch]]
+id = "ppc64le"
+name = "PowerPC 64"
+machine = 21
+bits = 64
+hint = '\b(mflr|mtlr|blr|stdu|std|lwz|addis|bctrl?|sc)\b|\bli\s+(r|%r)?\d+\s*,'
+sure = '\b(stdu|std|ld)\b|abiversion|\.localentry'
+gcc = ["powerpc64le-linux-gnu-gcc"]
+target = "powerpc64le-linux-gnu"
+qemu = "qemu-ppc64le"
+comment = "#"
+stack = "r1"
+
+[[arch]]
+id = "loongarch64"
+name = "LoongArch 64"
+machine = 258
+bits = 64
+hint = '\b(addi\.[wd]|li\.[wd]|ld\.[bhwd]|st\.[bhwd]|la\.(local|global|pcrel)|jirl|lu12i\.w)\b'
+sure = '\b(addi|li|ld|st|lu12i)\.[bhwd]\b'
+gcc = ["loongarch64-linux-gnu-gcc", "loongarch64-unknown-linux-gnu-gcc"]
+target = "loongarch64-linux-gnu"
+qemu = "qemu-loongarch64"
+comment = "#"
+stack = "r3"
+
+[[arch]]
+id = "s390x"
+name = "IBM Z (s390x)"
+machine = 22
+bits = 64
+big = true
+hint = '\b(lghi|aghi|lgr|stmg|lmg|larl|brasl|lhi|ahi)\b|%r1?[0-9]\b'
+gcc = ["s390x-linux-gnu-gcc"]
+target = "s390x-linux-gnu"
+qemu = "qemu-s390x"
+comment = "#"
+stack = "r15"
+
+[[arch]]
+id = "sparc64"
+name = "SPARC 64"
+machine = 43
+bits = 64
+big = true
+hint = '%[goli][0-7]\b|\b(sethi|restore|save|retl)\b|\bta\s+0x'
+gcc = ["sparc64-linux-gnu-gcc"]
+target = "sparc64-linux-gnu"
+qemu = "qemu-sparc64"
+comment = "!"
+stack = "sp"

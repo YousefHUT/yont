@@ -80,11 +80,24 @@ pub fn set_user(list: Vec<(Vec<String>, String, String)>) -> Vec<String> {
     bad
 }
 
+/// GNU yazımlı assembly'nin kuralı; hazır kümede yoktur.
+fn asm_set() -> &'static SyntaxSet {
+    /// Bir kez derlenmiş küme.
+    static S: OnceLock<SyntaxSet> = OnceLock::new();
+    S.get_or_init(|| {
+        let text = include_str!("asm.sublime-syntax");
+        let mut b = SyntaxSetBuilder::new();
+        b.add(SyntaxDefinition::load_from_str(text, true, None).expect("asm.sublime-syntax"));
+        b.build()
+    })
+}
+
 /// Sözdiziminin ait olduğu küme.
 fn set_of(syn: &SyntaxReference) -> &'static SyntaxSet {
     let user = USER.read().unwrap();
     user.iter()
         .map(|u| u.1)
+        .chain([asm_set()])
         .find(|s| s.syntaxes().iter().any(|x| std::ptr::eq(x, syn)))
         .unwrap_or_else(set)
 }
@@ -94,6 +107,7 @@ fn by_name(name: &str) -> Option<&'static SyntaxReference> {
     let user = USER.read().unwrap();
     user.iter()
         .find_map(|u| u.1.find_syntax_by_name(name))
+        .or_else(|| asm_set().find_syntax_by_name(name))
         .or_else(|| set().find_syntax_by_name(name))
 }
 
@@ -102,6 +116,19 @@ fn theme(name: ThemeName) -> &'static Theme {
     /// Gömülü temalar.
     static T: OnceLock<two_face::theme::EmbeddedLazyThemeSet> = OnceLock::new();
     T.get_or_init(two_face::theme::extra).get(name)
+}
+
+/// Dosyanın kuralı; uzantısı yetmeyen dosyada metnine de bakılır.
+pub fn syntax_of(path: Option<&Path>, text: &str) -> Option<&'static SyntaxReference> {
+    // `.asm` hem x86'nın NASM yazımı hem RISC-V ve MIPS'in GNU yazımı için kullanılır.
+    let gnu = |p: &Path| {
+        let e = ext_of(p);
+        e == "asm" && crate::asm::dialect(&e, text) == crate::asm::Dialect::Gnu
+    };
+    if path.is_some_and(gnu) {
+        return asm_set().syntaxes().first();
+    }
+    syntax_for(path, text.split_inclusive('\n').next().unwrap_or(""))
 }
 
 /// Dosyanın kuralı: uzantıya, sonra ilk satıra bakılır.
@@ -126,6 +153,9 @@ pub fn syntax_for(path: Option<&Path>, first_line: &str) -> Option<&'static Synt
             "kts" => "kt",
             "markdown" => "md",
             "bashrc" | "zshrc" | "env" => "sh",
+            "fasm" | "nasm" => "asm",
+            "wat" => "lisp",
+            "s" => return asm_set().syntaxes().first(),
             e => e,
         };
         s.find_syntax_by_extension(e).or_else(|| s.find_syntax_by_token(e))

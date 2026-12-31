@@ -41,6 +41,13 @@ pub enum Kind {
         /// Programın argümanları.
         args: Vec<String>,
     },
+    /// Assembly dosyası.
+    Asm {
+        /// İşlemcinin kısa adı.
+        arch: String,
+        /// Önce terminalde çalışacak derleme komutu.
+        build: String,
+    },
     /// Node.js programı ya da `package.json` betiği.
     Js {
         /// `node` ya da paket yöneticisi.
@@ -127,6 +134,12 @@ pub fn plan(
     };
     if w.first()? != "{program}" {
         return None;
+    }
+    if let Some(a) = crate::asm::of_command(cmd) {
+        // Son adım programı çalıştırır; öncekiler derler.
+        let build = cmd.rsplit_once(" && ")?.0;
+        let build = crate::run::expand(build, program, tool, file, dir)?;
+        return Some(Plan { dir: dir.into(), kind: Kind::Asm { arch: a.id.clone(), build } });
     }
     let exe = program?.to_path_buf();
     let rest: Vec<String> = w[1..].iter().map(fill).collect::<Option<_>>()?;
@@ -313,8 +326,10 @@ pub struct Launch {
     pub adapter: Adapter,
     /// `initialize` için bağdaştırıcının adı.
     pub name: &'static str,
-    /// `launch` argümanları.
+    /// `launch` ya da `attach` argümanları.
     pub args: Value,
+    /// Çalışan bir öykünücüye bağlanılır.
+    pub attach: bool,
 }
 
 /// Python programını başlatır; program yont'un terminalinde çalışır.
@@ -335,6 +350,7 @@ pub fn python(p: &Plan, adapter: &Path) -> Option<Launch> {
         adapter: Adapter { cmd, dir: p.dir.clone(), ..Default::default() },
         name: "debugpy",
         args: v,
+        attach: false,
     })
 }
 
@@ -346,7 +362,11 @@ fn gdb_version(text: &str) -> Option<u32> {
 
 /// Derlenmiş programı başlatır. `tty` programın yazacağı terminaldir.
 pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result<Launch, String> {
-    let Kind::Native { find, args, .. } = &p.kind else { return Err(String::new()) };
+    let none = (Find::Path(PathBuf::new()), Vec::new());
+    let (find, args) = match &p.kind {
+        Kind::Native { find, args, .. } => (find, args),
+        _ => (&none.0, &none.1),
+    };
     let launch = json!({"program": program, "args": args, "cwd": p.dir});
     let gdb = env.which("gdb").filter(|g| {
         // Protokol desteği gdb 14 ile geldi.
@@ -375,7 +395,7 @@ pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result
             }
         }
         let adapter = Adapter { cmd, dir: p.dir.clone(), env: vars, port: None };
-        return Ok(Launch { adapter, name: "gdb", args: launch });
+        return Ok(Launch { adapter, name: "gdb", args: launch, attach: false });
     }
     let lldb = env.which("lldb-dap").or_else(|| {
         let at = output(Command::new("xcrun").args(["-f", "lldb-dap"]))
@@ -392,12 +412,53 @@ pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result
     let mut args = launch;
     args["runInTerminal"] = (!cfg!(windows)).into();
     let adapter = Adapter { cmd: vec![lldb.into()], dir: p.dir.clone(), ..Default::default() };
-    Ok(Launch { adapter, name: "lldb-dap", args })
+    Ok(Launch { adapter, name: "lldb-dap", args, attach: false })
 }
 
 /// Aracın yolu; yoksa adını söyleyen hata.
 fn found(p: Option<PathBuf>, name: &str) -> Result<PathBuf, String> {
     p.ok_or_else(|| f!("{name} bulunamadı", "{name} was not found"; name))
+}
+
+/// Öykünücünün gdb'yi beklediği yerel soket. Yalnızca bu kullanıcı bağlanabilir.
+pub fn gdb_socket(n: u64) -> PathBuf {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_dir());
+    dir.unwrap_or_else(std::env::temp_dir).join(format!("yont-gdb-{}-{n}", std::process::id()))
+}
+
+/// Assembly programını başlatır: kendi işlemcimizse doğrudan, değilse öykünücüdeki programa bağlanarak.
+/// `hold` ise ilk komutta durur.
+pub fn asm(
+    p: &Plan,
+    program: &Path,
+    tty: Option<&Path>,
+    socket: Option<&Path>,
+    hold: bool,
+    env: &Env,
+) -> Result<Launch, String> {
+    let mut l = native(p, program, tty, env)?;
+    let Some(s) = socket else {
+        l.args["stopOnEntry"] = hold.into();
+        return Ok(l);
+    };
+    if l.name != "gdb" {
+        return Err(s!(
+            "Öykünücüde hata ayıklamak için gdb 14 gerekir",
+            "Debugging in the emulator needs gdb 14"
+        )
+        .into());
+    }
+    // Öykünücü açılıp soketi kurana kadar beklenir.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    while !s.exists() {
+        if std::time::Instant::now() > end {
+            return Err(s!("öykünücü başlamadı", "the emulator did not start").into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    l.args = json!({"program": program, "target": s});
+    l.attach = true;
+    Ok(l)
 }
 
 /// Boş bir yerel kapı.
@@ -437,7 +498,7 @@ pub fn js(p: &Plan, env: &Env) -> Result<Launch, String> {
     }
     let cmd = vec![node.into(), server.into(), port.to_string().into(), "127.0.0.1".into()];
     let adapter = Adapter { cmd, dir: p.dir.clone(), port: Some(port), ..Default::default() };
-    Ok(Launch { adapter, name: "js-debug", args: v })
+    Ok(Launch { adapter, name: "js-debug", args: v, attach: false })
 }
 
 /// .NET projesini derleyen komut.
@@ -566,7 +627,7 @@ pub fn dotnet(p: &Plan, tool: Option<PathBuf>, tty: Option<&Path>) -> Result<Lau
         "type": "coreclr", "program": program, "args": list, "cwd": dir, "env": vars,
         "justMyCode": true, "stopAtEntry": false
     });
-    Ok(Launch { adapter, name: "netcoredbg", args: launch })
+    Ok(Launch { adapter, name: "netcoredbg", args: launch, attach: false })
 }
 
 /// Godot düzenleyicisinin varsayılan hata ayıklama kapısı.
@@ -599,7 +660,7 @@ pub fn godot(p: &Plan, own: bool) -> Option<Launch> {
             adapter.env.push((k.into(), own.join(k).into()));
         }
     }
-    Some(Launch { adapter, name: "godot", args })
+    Some(Launch { adapter, name: "godot", args, attach: false })
 }
 
 /// `initialize` isteğinin argümanları.
@@ -627,6 +688,10 @@ pub fn supports(ext: &str) -> bool {
             | "hh"
             | "hxx"
             | "ino"
+            | "asm"
+            | "nasm"
+            | "fasm"
+            | "s"
             | "js"
             | "mjs"
             | "cjs"
