@@ -55,8 +55,14 @@ pub fn dir() -> PathBuf {
 }
 
 pub fn is_pack(p: &Path) -> bool {
-    p.parent() == Some(&dir())
-        && p.extension().is_some_and(|e| e == "toml" || e == "sublime-syntax")
+    in_dir(&dir(), p)
+}
+
+/// Klasör ya da içindeki dosya bağ (symlink) olsa da tanınır.
+fn in_dir(dir: &Path, p: &Path) -> bool {
+    let (Some(name), Some(parent)) = (p.file_name(), p.parent()) else { return false };
+    p.extension().is_some_and(|e| e == "toml" || e == "sublime-syntax")
+        && (config::same(parent, dir) || config::same(&dir.join(name), p))
 }
 
 /// Paketleri okur; hatalı dosya atlanır ve bildirilir.
@@ -249,5 +255,26 @@ mod tests {
             let p = toml::from_str::<Pack>(&open).unwrap_or_else(|e| panic!("{e}\n{open}"));
             assert!(p.calistir.len() == 1 && p.program.is_some() && p.tanimlar.is_some());
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bag_olan_klasor() {
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path().canonicalize().unwrap();
+        for k in ["gercek", "depo", "duz"] {
+            std::fs::create_dir(r.join(k)).unwrap();
+        }
+        for p in ["gercek/a.toml", "depo/b.toml", "depo/c.toml", "gercek/a.txt"] {
+            std::fs::write(r.join(p), "").unwrap();
+        }
+        // Klasörün kendisi bağ.
+        std::os::unix::fs::symlink(r.join("gercek"), r.join("bag")).unwrap();
+        assert!(in_dir(&r.join("bag"), &r.join("gercek/a.toml")));
+        assert!(!in_dir(&r.join("bag"), &r.join("gercek/a.txt")));
+        // Yalnızca dosya bağ.
+        std::os::unix::fs::symlink(r.join("depo/b.toml"), r.join("duz/b.toml")).unwrap();
+        assert!(in_dir(&r.join("duz"), &r.join("depo/b.toml")));
+        assert!(!in_dir(&r.join("duz"), &r.join("depo/c.toml")));
     }
 }

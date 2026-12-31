@@ -806,7 +806,7 @@ impl App {
                     for c in self.lsp.values_mut() {
                         c.saved(&p);
                     }
-                    if p == crate::config::config_path() || crate::packs::is_pack(&p) {
+                    if crate::config::is_settings(&p) || crate::packs::is_pack(&p) {
                         self.reload_config();
                     } else {
                         self.say(Level::Good, f!("{name} kaydedildi", "{name} saved"; name));

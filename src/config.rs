@@ -162,6 +162,17 @@ fn dir(kind: &str, xdg: &str, fallback: &str) -> PathBuf {
     env_dir(xdg).unwrap_or_else(|| home().join(fallback)).join("yont")
 }
 
+/// İki yol aynı dosyayı mı gösteriyor; arada bağ (symlink) olabilir.
+pub fn same(a: &Path, b: &Path) -> bool {
+    let real = |p: &Path| p.canonicalize().ok();
+    a == b || real(a).is_some_and(|a| real(b) == Some(a))
+}
+
+/// Açık dosyanın yolu gerçek yoldur; ayar klasörü ise bağ olabilir.
+pub fn is_settings(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e == "toml") && same(p, &config_path())
+}
+
 pub fn config_path() -> PathBuf {
     dir("config", "XDG_CONFIG_HOME", ".config").join("config.toml")
 }

@@ -1565,7 +1565,7 @@ impl App {
 }
 
 fn p_config(paths: &[PathBuf]) -> bool {
-    paths.iter().any(|p| *p == crate::config::config_path() || crate::packs::is_pack(p))
+    paths.iter().any(|p| crate::config::is_settings(p) || crate::packs::is_pack(p))
 }
 
 /// Windows'un `\\?\` önekini atar.
