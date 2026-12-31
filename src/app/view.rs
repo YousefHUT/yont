@@ -114,10 +114,6 @@ impl App {
         if self.focus == Focus::Sidebar && !self.side() {
             self.focus = Focus::Editor;
         }
-        let shown = self.side() && self.panel == Panel::Graph;
-        if shown || self.panes.iter().flat_map(|p| &p.tabs).any(|t| matches!(t, Tab::Graph)) {
-            self.want_graph();
-        }
         let tall = self.vertical();
         let full = self.full_menu();
         // Kısa pencerede terminal editörü örter; editöre dönülünce çizilmez, içindekiler çalışır.
@@ -1119,14 +1115,14 @@ impl App {
         let t = self.theme;
         let dim = Style::new().fg(t.dim);
         if !self.graph_ready {
-            put(
-                c,
-                r.x + 2,
-                r.y + 1,
-                r.width - 2,
-                s!("Graf kuruluyor…", "Building the graph…"),
-                dim,
-            );
+            let at = Rect { x: r.x + 2, y: r.y + 1, width: r.width.saturating_sub(2), height: 1 };
+            put(c, at.x, at.y, at.width, &self.graph_note(), dim);
+            if !self.graph_started() && r.height > 3 {
+                let s = s!(" Grafı kur ", " Build the graph ");
+                let b = Rect { y: at.y + 2, width: (s.width() as u16).min(at.width), ..at };
+                put(c, b.x, b.y, b.width, s, Style::new().bg(t.raised).fg(t.accent));
+                self.hits.push((b, Hit::Act(Act::BuildGraph)));
+            }
             return;
         }
         let Some(f) = self.graph_file() else {

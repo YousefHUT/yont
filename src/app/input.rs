@@ -396,6 +396,10 @@ impl App {
             _ => 0,
         };
         if matches!(self.tab(), Some(Tab::Graph)) {
+            if !self.graph_started() && k.code == KeyCode::Enter {
+                self.want_graph();
+                return true;
+            }
             let f = self.graph_file().unwrap_or_default();
             let (a, b) = self.graph.neighbors(&f);
             let n = a.len() + b.len();

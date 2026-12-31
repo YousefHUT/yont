@@ -2520,6 +2520,7 @@ impl App {
                 self.graph_center = self.graph_history.pop();
                 (self.graph_scroll, self.graph_sel) = (0, 0);
             }
+            Act::BuildGraph => self.want_graph(),
             Act::GraphOpen => {
                 self.graph_center = self.graph_file();
                 let has = self.panes.iter().enumerate().find_map(|(k, p)| {

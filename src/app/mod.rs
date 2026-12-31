@@ -104,6 +104,7 @@ pub enum Act {
     GraphCenter(String),
     GraphBack,
     GraphOpen,
+    BuildGraph,
     TermTab(usize),
     TermClose(usize),
     ToggleCase,
@@ -425,7 +426,7 @@ pub struct App {
     pub tx: Tx,
     high: Highlighter,
     project: Sender<ProjectCmd>,
-    /// Graf ilk kullanıldığında kurulmaya başlar; büyük klasörlerde bellek ve işlemci ister.
+    /// Graf yalnızca istenince kurulur (düğme, bağlam komutları, sunucusuz F12); büyük klasörlerde bellek ve işlemci ister.
     grapher: Option<Sender<graph::Cmd>>,
     /// Graf hazır olunca yapılacaklar.
     graph_then: Vec<Later>,
@@ -620,6 +621,18 @@ impl App {
         };
         let panes = self.panes.iter().map(|p| (p.tabs.len(), p.tabs.get(p.active).map(name)));
         (self.pane, panes.collect())
+    }
+
+    pub fn graph_started(&self) -> bool {
+        self.grapher.is_some()
+    }
+
+    /// Graf hazır değilken gösterilen açıklama.
+    pub fn graph_note(&self) -> String {
+        if self.graph_started() {
+            return s!("Graf kuruluyor…", "Building the graph…").into();
+        }
+        f!("{} dosya taranacak", "Files to scan: {}", self.files.len())
     }
 
     /// Grafı gerekiyorsa kurdurur.

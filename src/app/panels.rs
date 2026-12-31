@@ -346,8 +346,18 @@ impl App {
 
     fn graph_rows(&self) -> Vec<RowItem> {
         let t = &self.theme;
+        if self.empty {
+            return self.start_rows();
+        }
         if !self.graph_ready {
-            return vec![self.note(s!("Graf kuruluyor…", "Building the graph…"))];
+            let mut v = vec![self.note(self.graph_note())];
+            if !self.graph_started() {
+                v.push(RowItem {
+                    right: vec![self.button(s!("Grafı kur", "Build the graph"), Act::BuildGraph)],
+                    ..Default::default()
+                });
+            }
+            return v;
         }
         let mut v = Vec::new();
         match self.graph.graphify {

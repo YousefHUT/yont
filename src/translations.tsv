@@ -27,6 +27,7 @@ Alt+click	Alt+Klick	Alt+clic	Alt+clic	Alt+clique	Alt+щелчок	Alt+单击	Alt
 Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	Спросить позже	稍后询问	後で確認
 Branch name	Branch-Name	Nombre de la rama	Nom de la branche	Nome da branch	Имя ветки	分支名称	ブランチ名
 Branch: {n}	Branch: {n}	Rama: {n}	Branche : {n}	Branch: {n}	Ветка: {n}	分支:{n}	ブランチ: {n}
+Build the graph	Graph erstellen	Crear el grafo	Construire le graphe	Montar o grafo	Построить граф	构建关系图	グラフを作成
 Building the graph…	Graph wird erstellt…	Creando el grafo…	Construction du graphe…	Montando o grafo…	Построение графа…	正在构建关系图…	グラフを作成中…
 Cancel	Abbrechen	Cancelar	Annuler	Cancelar	Отмена	取消	キャンセル
 Changed ({})	Geändert ({})	Modificados ({})	Modifiés ({})	Alterados ({})	Изменено ({})	已更改 ({})	変更 ({})
@@ -100,6 +101,7 @@ Enter diff · Space seen	Enter Diff · Leertaste gesehen	Enter diff · Espacio v
 Enter open · Right click menu	Enter öffnen · Rechtsklick Menü	Enter abrir · Clic derecho menú	Entrée ouvrir · Clic droit menu	Enter abrir · Clique direito menu	Enter открыть · ПКМ меню	Enter 打开 · 右键 菜单	Enter 開く · 右クリック メニュー
 Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jour	Tudo está atualizado	Всё уже обновлено	全部已是最新	すべて最新です
 FILE[:LINE[:COLUMN]]	DATEI[:ZEILE[:SPALTE]]	ARCHIVO[:LÍNEA[:COLUMNA]]	FICHIER[:LIGNE[:COLONNE]]	ARQUIVO[:LINHA[:COLUNA]]	ФАЙЛ[:СТРОКА[:СТОЛБЕЦ]]	文件[:行[:列]]	ファイル[:行[:列]]
+Files to scan: {}	Zu durchsuchende Dateien: {}	Archivos por analizar: {}	Fichiers à analyser : {}	Arquivos para analisar: {}	Файлов для анализа: {}	待扫描文件:{}	調べるファイル: {}
 Filter · Delete removes	Filtern · Entf löscht	Filtrar · Supr elimina	Filtrer · Suppr supprime	Filtrar · Delete exclui	Фильтр · Delete удаляет	筛选 · Delete 删除	絞り込み · Delete で削除
 FOLDER	ORDNER	CARPETA	DOSSIER	PASTA	ПАПКА	文件夹	フォルダー
 Fetch	Fetch	Fetch	Fetch	Fetch	Fetch	Fetch	Fetch

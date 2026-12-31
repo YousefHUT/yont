@@ -1064,6 +1064,9 @@ fn tek_dosya() {
     let scr = s.screen();
     assert!(scr.contains("fn a()") && !scr.contains("Proje") && !scr.contains("b.txt"), "{scr}");
     assert!(s.sh.app().empty && s.sh.app().overlay.is_none() && !s.sh.app().side());
+    s.act(Act::Panel(Panel::Graph));
+    assert!(s.screen().contains("Klasör aç"), "{}", s.screen());
+    s.act(Act::Cmd(Command::Sidebar));
     // Dosya dışarıdan değişince yenilenir; komşu dosya listeye girmez.
     std::fs::write(r.join("b.txt"), "yeni\n").unwrap();
     std::fs::write(r.join("a.rs"), "fn yeni() {}\n").unwrap();
@@ -1109,7 +1112,19 @@ fn graf_istenince_kurulur() {
     t.a.open(&t.path("a.rs"), None);
     t.keys("alt+b");
     t.until("bağlam", |t| t.toast().contains("Bağlam kopyalandı"));
+    // Paneli açmak başlatmaz; düğmesi başlatır.
     let mut t = T::new(&files, 120, 30);
     t.keys("alt+4");
+    t.settle();
+    assert!(!t.a.graph_started() && t.screen().contains("2 dosya taranacak"), "{}", t.screen());
+    t.click_on("Grafı kur");
     t.until("panel", |t| t.screen().contains("En bağlantılı"));
+    // Graf sekmesinde de düğme vardır, klavyeyle Enter başlatır.
+    let mut t = T::new(&files, 120, 30);
+    t.a.sidebar = false;
+    t.a.act(Act::GraphOpen);
+    t.settle();
+    assert!(!t.a.graph_started() && t.screen().contains("Grafı kur"), "{}", t.screen());
+    t.keys("enter");
+    t.until("sekme", |t| t.a.graph_ready);
 }
