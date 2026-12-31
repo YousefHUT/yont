@@ -71,7 +71,11 @@ impl T {
     }
     /// Koşul sağlanana kadar mesajları işler; sürede olmazsa ekranı yazıp düşer.
     fn until(&mut self, what: &str, f: impl Fn(&mut T) -> bool) {
-        let end = Instant::now() + Duration::from_secs(8);
+        self.within(8, what, f);
+    }
+    /// `until` gibi, bekleme süresi saniyeyle verilir.
+    fn within(&mut self, secs: u64, what: &str, f: impl Fn(&mut T) -> bool) {
+        let end = Instant::now() + Duration::from_secs(secs);
         while !f(self) {
             assert!(Instant::now() < end, "olmadı: {what}\n{}", self.screen());
             if let Ok(m) = self.rx.recv_timeout(Duration::from_millis(50)) {
@@ -1707,7 +1711,7 @@ fn python_environments() {
         last_line(t).contains("Python 3.")
     });
     t.a.run(Command::PythonEnv);
-    t.until("liste", |t| t.a.overlay.is_some());
+    t.within(30, "liste", |t| t.a.overlay.is_some());
     t.draw();
     t.text("Sanal ortam ol").keys("enter");
     // Birden çok sürüm kuruluysa önce hangisi olduğu sorulur.
@@ -1716,7 +1720,10 @@ fn python_environments() {
     }
     assert!(t.screen().contains(".venv"), "{}", t.screen());
     t.keys("enter");
-    t.until("oluştu", |t| t.a.python_chosen().is_some() || t.toast().contains("oluşturulamadı"));
+    // pip'in kurulması yavaş bilgisayarda uzun sürer.
+    t.within(90, "oluştu", |t| {
+        t.a.python_chosen().is_some() || t.toast().contains("oluşturulamadı")
+    });
     if t.a.python_chosen().is_none() {
         // Debian ve Ubuntu'da `venv` ayrı pakettir.
         return assert!(t.toast().contains("venv"), "{}", t.toast());
