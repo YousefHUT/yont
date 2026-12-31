@@ -61,6 +61,8 @@ impl Env {
                 ".deno/bin",
                 ".dotnet",
                 ".dotnet/tools",
+                ".platformio/penv/bin",
+                ".platformio/penv/Scripts",
             ]
             .map(|d| home.join(d)),
         );
@@ -322,6 +324,30 @@ impl Find<'_> {
         }
     }
 
+    /// PlatformIO işleri; birden çok kart ortamı varsa yükleme her biri için ayrı satırdır.
+    fn platformio(&mut self) {
+        let all = crate::serial::environments(&self.read("platformio.ini"));
+        let each = if all.len() > 1 { all } else { vec![String::new()] };
+        for e in &each {
+            let own = if e.is_empty() { String::new() } else { format!(" -e {}", quote(e)) };
+            for (label, t) in [
+                (s!("Derle ve karta yükle", "Build and upload"), " -t upload{port}"),
+                (s!("Yükle ve izle", "Upload and monitor"), " -t upload -t monitor{port}"),
+                (s!("Derle", "Build"), ""),
+            ] {
+                self.add("pio", label, &format!("{{program}} run{own}{t}"));
+            }
+        }
+        for (label, t) in [
+            (s!("Seri monitör", "Serial monitor"), "device monitor{port}"),
+            (s!("Kart üstünde test", "Test on the board"), "test"),
+            (s!("Temizle", "Clean"), "run -t clean"),
+            (s!("Kod tamamlamayı hazırla", "Prepare code completion"), "run -t compiledb"),
+        ] {
+            self.add("pio", label, &format!("{{program}} {t}"));
+        }
+    }
+
     /// .NET projelerinin çalıştırma, test ve derleme komutları.
     fn dotnet(&mut self, projects: &[String]) {
         let mut test = false;
@@ -416,13 +442,7 @@ impl Find<'_> {
             }
         }
         if has("platformio.ini") {
-            self.add(
-                "pio",
-                s!("Derle ve karta yükle", "Build and upload"),
-                "{program} run -t upload",
-            );
-            self.add("pio", s!("Derle", "Build"), "{program} run");
-            self.add("pio", s!("Seri monitör", "Serial monitor"), "{program} device monitor");
+            self.platformio();
         }
         if has("build.gradle")
             || has("build.gradle.kts")
@@ -667,7 +687,7 @@ pub fn show(c: &Choice) -> String {
     if crate::asm::of_command(&c.cmd).is_some() {
         return format!("{} · {tool}", c.label);
     }
-    let cmd = c.cmd.replace("{program}", &tool);
+    let cmd = c.cmd.replace("{program}", &tool).replace("{port}", "");
     if c.label.is_empty() { cmd } else { format!("{}: {cmd}", c.label) }
 }
 
@@ -759,6 +779,7 @@ mod tests {
                 ("app/app/build.gradle.kts", "plugins { id(\"com.android.application\") }"),
                 ("fl/pubspec.yaml", "dependencies:\n  flutter:\n    sdk: flutter\n"),
                 ("pio/platformio.ini", ""),
+                ("pio2/platformio.ini", "[env:uno]\n[env:esp32]\n"),
                 ("ros/src/paket/package.xml", ""),
                 ("ros/src/paket/CMakeLists.txt", ""),
                 ("ros/src/paket/src/d.cpp", ""),
@@ -799,7 +820,10 @@ mod tests {
         assert_eq!(t.at("mod/src/M.java", &[])[0], "Oyunu modla aç: gradle runClient");
         assert_eq!(t.at("app/settings.gradle.kts", &[])[0], "Telefona kur: gradle installDebug");
         assert_eq!(t.at("fl/pubspec.yaml", &[]), ["flutter run"]);
-        assert_eq!(t.at("pio/platformio.ini", &[]).len(), 3);
+        let v = t.at("pio/platformio.ini", &[]);
+        assert_eq!((v[0].as_str(), v.len()), ("Derle ve karta yükle: pio run -t upload", 7));
+        let v = t.at("pio2/platformio.ini", &[]);
+        assert_eq!(v[4], "Yükle ve izle: pio run -e esp32 -t upload -t monitor");
         assert_eq!(t.at("cm/CMakeLists.txt", &[]).len(), 2);
         assert_eq!(t.at("mk/Makefile", &[]), ["make run", "make", "make all"]);
         assert_eq!(t.at("go/go.mod", &[])[0], "go run .");

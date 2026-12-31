@@ -2700,3 +2700,57 @@ fn debug_makefile_project() {
         });
     }
 }
+
+/// Seri monitör gerçek `pio` ile, sanal bir seri kapıda: karttan gelen görünür, yazılan karta gider.
+#[cfg(target_os = "linux")]
+#[test]
+fn serial_monitor() {
+    use std::io::{Read, Write};
+    if crate::run::Env::system().which("pio").is_none() {
+        return;
+    }
+    let board =
+        portable_pty::native_pty_system().openpty(portable_pty::PtySize::default()).unwrap();
+    let port = board.master.tty_name().unwrap().to_string_lossy().into_owned();
+    let mut t = T::new(
+        &[("platformio.ini", "[env:uno]\nmonitor_speed = 57600\n"), ("src/a.cpp", "")],
+        120,
+        30,
+    );
+    t.a.open(&t.path("src/a.cpp"), None);
+    t.a.act(Act::SerialPort(port.clone()));
+    t.draw();
+    // Projede yazan hız başta durur.
+    assert!(t.screen().contains("platformio.ini"), "{}", t.screen());
+    t.keys("enter");
+    assert_eq!(State::load().serial, Some((port.clone(), 57600)));
+    t.within(20, "bağlantı", |t| t.a.terms[0].screen().contents().contains("Quit"));
+    let mut w = board.master.take_writer().unwrap();
+    w.write_all(b"sicaklik 21\r\n").unwrap();
+    t.within(10, "karttan gelen", |t| t.a.terms[0].screen().contents().contains("sicaklik 21"));
+    let mut r = board.master.try_clone_reader().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut b = [0u8; 64];
+        while let Ok(n) = r.read(&mut b) {
+            if n == 0 || tx.send(b[..n].to_vec()).is_err() {
+                return;
+            }
+        }
+    });
+    t.text("led").keys("enter");
+    let end = Instant::now() + Duration::from_secs(10);
+    let mut got = Vec::new();
+    while !String::from_utf8_lossy(&got).contains("led") {
+        assert!(Instant::now() < end, "karta gitmedi: {got:?}");
+        got.extend(rx.recv_timeout(Duration::from_millis(100)).unwrap_or_default());
+        t.settle();
+    }
+    // Takılı kapı yükleme komutuna eklenir; yeni çalıştırma monitörü kapatıp kapıyı boşaltır.
+    assert_eq!(t.a.serial_target(), format!(" -p {port}"));
+    let old = t.a.terms[0].id;
+    let dir = t.a.root.clone();
+    t.a.run_start("true", &dir);
+    assert!(t.a.terms.iter().all(|x| x.id != old));
+    drop(board.slave);
+}

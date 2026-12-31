@@ -285,7 +285,9 @@ impl App {
         if let Some(e) = asm.and_then(|_| crate::asm::missing(&s.cmd, &run::Env::system())) {
             return self.say(Level::Bad, e);
         }
-        match run::expand(&s.cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
+        // Yükleme ve monitör, seri monitörde seçilen kapıyı kullanır.
+        let cmd = s.cmd.replace("{port}", &self.serial_target());
+        match run::expand(&cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
             Some(c) => self.run_start(&c, &s.dir),
             None => self.say(
                 Level::Bad,

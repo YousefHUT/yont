@@ -13,6 +13,7 @@ pub mod overlay;
 pub mod panels;
 mod python;
 pub mod run;
+mod serial;
 pub mod shell;
 #[cfg(test)]
 mod tests;
@@ -161,6 +162,10 @@ pub enum Act {
     DebugFrame(usize),
     /// Değişkeni açar ya da kapatır; ağaçtaki yeri.
     DebugVar(Vec<usize>),
+    /// Seri kapıyı seçer, sonra hızı sorar.
+    SerialPort(String),
+    /// Seri monitörü bu kapı ve hızla açar.
+    SerialOpen(String, u32),
     /// Dosyanın işlemcisini seçer.
     AsmArch(String),
     /// Yazmaçlar bölümünü açar ya da kapatır.

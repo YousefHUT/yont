@@ -22,6 +22,7 @@ pub mod preview;
 pub mod project;
 pub mod python;
 pub mod run;
+pub mod serial;
 pub mod sessions;
 pub mod setup;
 pub mod syntax;
