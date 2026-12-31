@@ -8,7 +8,7 @@ Ein Code-Editor für das Terminal, der sich mit Maus und Tastatur bedienen läss
 
 *Yontmak* ist Türkisch und bedeutet, Stein oder Holz in Form zu hauen.
 
-![Yont: Dateibaum, Minimap und eingebautes Terminal](../../assets/screenshot.png)
+![Yont: Dateibaum, Minimap und eingebautes Terminal](../../assets/screenshots/en-main.png)
 
 ## Installation
 
@@ -61,6 +61,16 @@ yont -s work            # Sitzung „work“ öffnen
 
 Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einstellungsdatei ändern (**Datei → Einstellungsdatei öffnen**).
 
+## Screenshots
+
+| Commits und Diffs | Markdown-Vorschau |
+|---|---|
+| ![Commits und Diffs](../../assets/screenshots/en-git.png) | ![Markdown-Vorschau](../../assets/screenshots/en-markdown.png) |
+| **Startoptionen** | **Programminfos** |
+| ![Startoptionen](../../assets/screenshots/en-run.png) | ![Programminfos](../../assets/screenshots/en-hex.png) |
+| **Designs** | **Hohe Fenster** |
+| ![Designs](../../assets/screenshots/en-theme.png) | ![Hohe Fenster](../../assets/screenshots/en-tall.png) |
+
 ## Funktionen
 
 - **Editor:** 221 Syntaxen, mehrere Cursor, automatische Einrückung und Klammern, Suchen und Ersetzen, Projektsuche, Einrückung pro Datei, Minimap. Ungespeicherter Text wird nach einem Absturz wiederhergestellt.
@@ -69,7 +79,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen.
 - **Ausführen:** `F5` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich. Der Pfeil daneben (`Shift+F5`) öffnet die übrigen Optionen.
 - **Python:** Die Statusleiste zeigt Version und virtuelle Umgebung der offenen Datei. Ein Klick wählt eine installierte Version oder eine Umgebung im Projekt oder erstellt eine neue. Ausführen, neue Terminals und der Sprachserver verwenden die Auswahl.
-- **Sprachpakete:** **Datei → Sprache oder Werkzeug hinzufügen** erstellt eine kleine TOML-Datei, die für jede Sprache, auch deine eigene, Hervorhebung, Kommentare, Einrückung, Sprachserver, Gliederungsregeln und Startbefehle ergänzt.
+- **Sprachpakete:** **Datei → Designs und Sprachen** erstellt eine kleine TOML-Datei, die für jede Sprache, auch deine eigene, Hervorhebung, Kommentare, Einrückung, Sprachserver, Gliederungsregeln und Startbefehle ergänzt.
 - **Gliederung und Commits:** `Alt+2` listet Definitionen oder Überschriften der offenen Datei. Ein Klick auf einen Commit zeigt Nachricht und geänderte Dateien; jede öffnet sich als farbiger Diff.
 - **Binärdateien:** Programme und andere Nicht-Textdateien öffnen sich als Bytes, die du durchsuchen und überschreiben kannst. **Texte** listet enthaltene Zeichenketten; **Info** zeigt Architektur, Bibliotheken, Abschnitte und Symbole von ELF-, PE- und Mach-O-Dateien. **Ansicht → Als Hex öffnen** geht auch mit Textdateien.
 - **Vorschau:** Markdown, HTML, CSV und JSON; Bilder in PNG, JPEG, GIF, WebP und BMP.
@@ -77,7 +87,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Sprachserver:** Vervollständigung und Fehler über rust-analyzer, clangd, pyright, typescript-language-server, gopls und lua-language-server, sofern installiert.
 - **KI-Kompatibilität:** Kommandozeilenwerkzeuge wie `claude` und `opencode` laufen im eingebauten Terminal. Von anderen Programmen geänderte Zeilen werden markiert und lassen sich abschnittsweise zurücksetzen. Ungespeicherter Text wird nie überschrieben.
 - **Kontextgraph:** zeigt, warum Dateien zusammenhängen. `Alt+B` kopiert eine Zusammenfassung der aktuellen Datei und ihrer Nachbarn. Vorhandene Ausgaben von [graphify](https://github.com/Graphify-Labs/graphify) werden gelesen.
-- **Aussehen:** 14 Designs und 9 Oberflächensprachen (**Ansicht → Sprache**). Hohe Fenster haben zwei Menüarten: Die Schaltfläche **Menü** unten öffnet die Panels unter dem Editor; mit **Ansicht → Vollbildmenü** öffnet sie der Knopf oben links im Vollbild. Beide schließen sich, wenn du einen Tab öffnest oder wechselst.
+- **Aussehen:** 14 Designs, eigene Designs als kleine TOML-Dateien (**Datei → Designs und Sprachen**) und 9 Oberflächensprachen (**Ansicht → Sprache**). Hohe Fenster haben zwei Menüarten: Die Schaltfläche **Menü** unten öffnet die Panels unter dem Editor; mit **Ansicht → Vollbildmenü** öffnet sie der Knopf oben links im Vollbild. Beide schließen sich, wenn du einen Tab öffnest oder wechselst.
 
 ## Sicherheit und Datenschutz
 

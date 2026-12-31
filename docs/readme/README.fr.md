@@ -8,7 +8,7 @@ Un éditeur de code pour le terminal, utilisable à la souris comme au clavier. 
 
 *Yontmak* signifie en turc tailler la pierre ou le bois.
 
-![Yont : arborescence, minicarte et terminal intégré](../../assets/screenshot.png)
+![Yont : arborescence, minicarte et terminal intégré](../../assets/screenshots/en-main.png)
 
 ## Installation
 
@@ -61,6 +61,16 @@ yont -s work            # ouvre la session « work »
 
 Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier de réglages (**Fichier → Ouvrir le fichier de réglages**).
 
+## Captures d'écran
+
+| Commits et différences | Aperçu Markdown |
+|---|---|
+| ![Commits et différences](../../assets/screenshots/en-git.png) | ![Aperçu Markdown](../../assets/screenshots/en-markdown.png) |
+| **Options d'exécution** | **Informations du programme** |
+| ![Options d'exécution](../../assets/screenshots/en-run.png) | ![Informations du programme](../../assets/screenshots/en-hex.png) |
+| **Thèmes** | **Fenêtres verticales** |
+| ![Thèmes](../../assets/screenshots/en-theme.png) | ![Fenêtres verticales](../../assets/screenshots/en-tall.png) |
+
 ## Fonctionnalités
 
 - **Éditeur :** 221 syntaxes, curseurs multiples, indentation et parenthèses automatiques, rechercher et remplacer, recherche dans le projet, indentation par fichier, minicarte. Le texte non enregistré est restauré après un plantage.
@@ -69,7 +79,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Sessions :** **Fichier → Enregistrer la session** conserve sous un nom les espaces de travail, volets et onglets, et les met à jour pendant le travail. **Fichier → Ouvrir une session** (`Alt+L`) passe de l'une à l'autre.
 - **Exécuter :** `F5` ou **▶** trouve le projet du fichier ouvert et liste ce qui peut être lancé : Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou le fichier lui-même. Le choix est mémorisé par projet ; vous pouvez saisir votre commande ou le chemin d'un outil. La flèche voisine (`Maj+F5`) ouvre les autres options.
 - **Python :** la barre d'état affiche la version et l'environnement virtuel du fichier ouvert. Un clic permet de choisir une version installée ou un environnement du projet, ou d'en créer un. L'exécution, les nouveaux terminaux et le serveur de langage utilisent ce choix.
-- **Packs de langage :** **Fichier → Ajouter un langage ou un outil** crée un petit fichier TOML qui apporte coloration, commentaires, indentation, serveur de langage, règles de plan et commandes à n'importe quel langage, y compris le vôtre.
+- **Packs de langage :** **Fichier → Thèmes et langages** crée un petit fichier TOML qui apporte coloration, commentaires, indentation, serveur de langage, règles de plan et commandes à n'importe quel langage, y compris le vôtre.
 - **Plan et commits :** `Alt+2` liste les définitions ou titres du fichier ouvert. Un clic sur un commit affiche son message et les fichiers modifiés ; chacun s'ouvre en diff coloré.
 - **Fichiers binaires :** les programmes et autres fichiers non textuels s'ouvrent en octets que vous pouvez rechercher et remplacer. **Textes** liste les chaînes contenues ; **Infos** affiche architecture, bibliothèques, sections et symboles des fichiers ELF, PE et Mach-O. **Affichage → Ouvrir en hexadécimal** fait de même pour un fichier texte.
 - **Aperçus :** Markdown, HTML, CSV et JSON ; images PNG, JPEG, GIF, WebP et BMP.
@@ -77,7 +87,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Serveurs de langage :** complétion et erreurs avec rust-analyzer, clangd, pyright, typescript-language-server, gopls et lua-language-server s'ils sont installés.
 - **Compatibilité IA :** les outils en ligne de commande comme `claude` et `opencode` fonctionnent dans le terminal intégré. Les lignes modifiées par un autre programme sont signalées et peuvent être annulées bloc par bloc. Votre texte non enregistré n'est jamais écrasé.
 - **Graphe de contexte :** montre pourquoi les fichiers sont liés. `Alt+B` copie un résumé du fichier courant et de ses voisins. La sortie de [graphify](https://github.com/Graphify-Labs/graphify) est lue si elle existe.
-- **Apparence :** 14 thèmes et 9 langues (**Affichage → Langue**). Une fenêtre verticale propose deux types de menu : le bouton **Menu** en bas ouvre les panneaux sous l'éditeur ; avec **Affichage → Menu plein écran**, le bouton en haut à gauche les ouvre en plein écran. Les deux se ferment quand vous ouvrez ou changez d'onglet.
+- **Apparence :** 14 thèmes, vos propres thèmes sous forme de petits fichiers TOML (**Fichier → Thèmes et langages**) et 9 langues (**Affichage → Langue**). Une fenêtre verticale propose deux types de menu : le bouton **Menu** en bas ouvre les panneaux sous l'éditeur ; avec **Affichage → Menu plein écran**, le bouton en haut à gauche les ouvre en plein écran. Les deux se ferment quand vous ouvrez ou changez d'onglet.
 
 ## Sécurité et vie privée
 

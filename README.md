@@ -8,7 +8,7 @@ A code editor that runs in your terminal and works with the mouse as well as the
 
 *Yontmak* is Turkish for carving stone or wood into shape.
 
-![Yont: file tree, minimap and embedded terminal](assets/screenshot.png)
+![Yont: file tree, minimap and embedded terminal](assets/screenshots/en-main.png)
 
 ## Installation
 
@@ -61,6 +61,16 @@ yont -s work            # open the session named "work"
 
 Shortcuts follow the micro editor and can be changed in the settings file (**File → Open settings file**).
 
+## Screenshots
+
+| Commits and diffs | Markdown preview |
+|---|---|
+| ![Commits and diffs](assets/screenshots/en-git.png) | ![Markdown preview](assets/screenshots/en-markdown.png) |
+| **Run options** | **Program info** |
+| ![Run options](assets/screenshots/en-run.png) | ![Program info](assets/screenshots/en-hex.png) |
+| **Themes** | **Tall windows** |
+| ![Themes](assets/screenshots/en-theme.png) | ![Tall windows](assets/screenshots/en-tall.png) |
+
 ## Features
 
 - **Editor:** 221 syntaxes, multiple cursors, automatic indentation and brackets, find and replace, project search, per-file indentation, a minimap. Unsaved text is restored after a crash.
@@ -69,7 +79,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
 - **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool. The arrow next to it (`Shift+F5`) opens the other options.
 - **Python:** the status bar shows the version and virtual environment of the open file. Click it to choose an installed version, select an environment in the project or create a new one. Run, new terminals and the language server use your choice.
-- **Language packs:** **File → Add a language or tool** creates a small TOML file that adds highlighting, comments, indentation, a language server, outline rules and run commands for any language, including your own.
+- **Language packs:** **File → Themes and languages** creates a small TOML file that adds highlighting, comments, indentation, a language server, outline rules and run commands for any language, including your own.
 - **Outline and commits:** `Alt+2` lists the definitions or headings of the open file. Clicking a commit shows its message and changed files; each file opens as a colored diff.
 - **Binary files:** programs and other non-text files open as bytes that you can search and overwrite. **Strings** lists the text inside; **Info** shows architecture, libraries, sections and symbols of ELF, PE and Mach-O files. **View → Open as hex** does the same for text files.
 - **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images.
@@ -77,7 +87,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Language servers:** completion and errors through rust-analyzer, clangd, pyright, typescript-language-server, gopls and lua-language-server when they are installed.
 - **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
 - **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
-- **Look:** 14 themes and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
+- **Look:** 14 themes, your own themes as small TOML files (**File → Themes and languages**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
 
 ## Security and privacy
 

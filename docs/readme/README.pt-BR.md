@@ -8,7 +8,7 @@ Um editor de código para o terminal que funciona com mouse e teclado. Reúne ab
 
 *Yontmak* significa, em turco, esculpir pedra ou madeira.
 
-![Yont: árvore de arquivos, minimapa e terminal embutido](../../assets/screenshot.png)
+![Yont: árvore de arquivos, minimapa e terminal embutido](../../assets/screenshots/en-main.png)
 
 ## Instalação
 
@@ -61,6 +61,16 @@ yont -s work            # abre a sessão "work"
 
 Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Arquivo → Abrir configurações**).
 
+## Capturas de tela
+
+| Commits e diferenças | Visualização de Markdown |
+|---|---|
+| ![Commits e diferenças](../../assets/screenshots/en-git.png) | ![Visualização de Markdown](../../assets/screenshots/en-markdown.png) |
+| **Opções de execução** | **Informações do programa** |
+| ![Opções de execução](../../assets/screenshots/en-run.png) | ![Informações do programa](../../assets/screenshots/en-hex.png) |
+| **Temas** | **Janelas verticais** |
+| ![Temas](../../assets/screenshots/en-theme.png) | ![Janelas verticais](../../assets/screenshots/en-tall.png) |
+
 ## Recursos
 
 - **Editor:** 221 sintaxes, vários cursores, recuo e parênteses automáticos, localizar e substituir, busca no projeto, recuo por arquivo e minimapa. Texto não salvo é restaurado após uma falha.
@@ -69,7 +79,7 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Sessões:** **Arquivo → Salvar sessão** guarda com um nome os espaços de trabalho, painéis e abas e os atualiza enquanto você trabalha. **Arquivo → Abrir sessão** (`Alt+L`) alterna entre elas.
 - **Executar:** `F5` ou **▶** encontra o projeto do arquivo aberto e lista o que pode ser executado: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou o próprio arquivo. A escolha é lembrada por projeto; você também pode digitar seu comando ou o caminho da ferramenta. A seta ao lado (`Shift+F5`) abre as outras opções.
 - **Python:** a barra de status mostra a versão e o ambiente virtual do arquivo aberto. Clique para escolher uma versão instalada ou um ambiente do projeto, ou criar um novo. Executar, novos terminais e o servidor de linguagem usam a sua escolha.
-- **Pacotes de linguagem:** **Arquivo → Adicionar uma linguagem ou ferramenta** cria um pequeno arquivo TOML que adiciona realce, comentários, recuo, servidor de linguagem, regras de estrutura e comandos para qualquer linguagem, inclusive a sua.
+- **Pacotes de linguagem:** **Arquivo → Temas e linguagens** cria um pequeno arquivo TOML que adiciona realce, comentários, recuo, servidor de linguagem, regras de estrutura e comandos para qualquer linguagem, inclusive a sua.
 - **Estrutura e commits:** `Alt+2` lista as definições ou títulos do arquivo aberto. Clicar em um commit mostra a mensagem e os arquivos alterados; cada um abre como diff colorido.
 - **Arquivos binários:** programas e outros arquivos que não são texto abrem como bytes que você pode buscar e sobrescrever. **Textos** lista as cadeias contidas; **Info** mostra arquitetura, bibliotecas, seções e símbolos de arquivos ELF, PE e Mach-O. **Exibir → Abrir como hex** faz o mesmo com arquivos de texto.
 - **Visualização:** Markdown, HTML, CSV e JSON; imagens PNG, JPEG, GIF, WebP e BMP.
@@ -77,7 +87,7 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Servidores de linguagem:** autocompletar e erros com rust-analyzer, clangd, pyright, typescript-language-server, gopls e lua-language-server, se instalados.
 - **Compatibilidade com IA:** ferramentas de linha de comando como `claude` e `opencode` rodam no terminal embutido. Linhas alteradas por outro programa são marcadas e podem ser revertidas por partes. Seu texto não salvo nunca é sobrescrito.
 - **Grafo de contexto:** mostra por que os arquivos se relacionam. `Alt+B` copia um resumo do arquivo atual e de seus vizinhos. A saída do [graphify](https://github.com/Graphify-Labs/graphify) é lida quando existe.
-- **Aparência:** 14 temas e 9 idiomas (**Exibir → Idioma**). Janelas verticais têm dois tipos de menu: o botão **Menu** embaixo abre os painéis abaixo do editor; com **Exibir → Menu em tela cheia**, o botão no canto superior esquerdo os abre em tela cheia. Ambos fecham quando você abre ou troca de aba.
+- **Aparência:** 14 temas, seus próprios temas em pequenos arquivos TOML (**Arquivo → Temas e linguagens**) e 9 idiomas (**Exibir → Idioma**). Janelas verticais têm dois tipos de menu: o botão **Menu** embaixo abre os painéis abaixo do editor; com **Exibir → Menu em tela cheia**, o botão no canto superior esquerdo os abre em tela cheia. Ambos fecham quando você abre ou troca de aba.
 
 ## Segurança e privacidade
 

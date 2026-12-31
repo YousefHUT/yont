@@ -8,7 +8,7 @@ Un editor de código para la terminal que se maneja con ratón y teclado. Reúne
 
 *Yontmak* significa en turco tallar piedra o madera para darle forma.
 
-![Yont: árbol de archivos, minimapa y terminal integrada](../../assets/screenshot.png)
+![Yont: árbol de archivos, minimapa y terminal integrada](../../assets/screenshots/en-main.png)
 
 ## Instalación
 
@@ -61,6 +61,16 @@ yont -s work            # abre la sesión «work»
 
 Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archivo → Abrir archivo de ajustes**).
 
+## Capturas de pantalla
+
+| Commits y diferencias | Vista previa de Markdown |
+|---|---|
+| ![Commits y diferencias](../../assets/screenshots/en-git.png) | ![Vista previa de Markdown](../../assets/screenshots/en-markdown.png) |
+| **Opciones de ejecución** | **Información del programa** |
+| ![Opciones de ejecución](../../assets/screenshots/en-run.png) | ![Información del programa](../../assets/screenshots/en-hex.png) |
+| **Temas** | **Ventanas verticales** |
+| ![Temas](../../assets/screenshots/en-theme.png) | ![Ventanas verticales](../../assets/screenshots/en-tall.png) |
+
 ## Funciones
 
 - **Editor:** 221 sintaxis, varios cursores, sangría y paréntesis automáticos, buscar y reemplazar, búsqueda en el proyecto, sangría por archivo y minimapa. El texto sin guardar se recupera tras un fallo.
@@ -69,7 +79,7 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas.
 - **Ejecutar:** `F5` o **▶** encuentra el proyecto del archivo abierto y muestra lo que se puede ejecutar: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker o el propio archivo. La elección se recuerda por proyecto; también puedes escribir tu comando o la ruta de la herramienta. La flecha de al lado (`Shift+F5`) abre las demás opciones.
 - **Python:** la barra de estado muestra la versión y el entorno virtual del archivo abierto. Al pulsarla eliges una versión instalada o un entorno del proyecto, o creas uno nuevo. Ejecutar, las terminales nuevas y el servidor de lenguaje usan tu elección.
-- **Paquetes de lenguaje:** **Archivo → Añadir un lenguaje o herramienta** crea un pequeño archivo TOML que añade resaltado, comentarios, sangría, servidor de lenguaje, reglas de esquema y comandos para cualquier lenguaje, incluso el tuyo.
+- **Paquetes de lenguaje:** **Archivo → Temas y lenguajes** crea un pequeño archivo TOML que añade resaltado, comentarios, sangría, servidor de lenguaje, reglas de esquema y comandos para cualquier lenguaje, incluso el tuyo.
 - **Esquema y commits:** `Alt+2` lista las definiciones o títulos del archivo abierto. Al pulsar un commit ves su mensaje y los archivos cambiados; cada uno se abre como diff en color.
 - **Archivos binarios:** los programas y otros archivos que no son texto se abren como bytes que puedes buscar y sobrescribir. **Textos** lista las cadenas que contienen; **Info** muestra arquitectura, bibliotecas, secciones y símbolos de archivos ELF, PE y Mach-O. **Ver → Abrir como hex** hace lo mismo con archivos de texto.
 - **Vista previa:** Markdown, HTML, CSV y JSON; imágenes PNG, JPEG, GIF, WebP y BMP.
@@ -77,7 +87,7 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Servidores de lenguaje:** autocompletado y errores con rust-analyzer, clangd, pyright, typescript-language-server, gopls y lua-language-server si están instalados.
 - **Compatibilidad con IA:** herramientas de línea de comandos como `claude` y `opencode` funcionan en la terminal integrada. Las líneas cambiadas por otro programa se marcan y se pueden revertir por partes. Tu texto sin guardar nunca se sobrescribe.
 - **Grafo de contexto:** muestra por qué se relacionan los archivos. `Alt+B` copia un resumen del archivo actual y sus vecinos. También lee la salida de [graphify](https://github.com/Graphify-Labs/graphify) si existe.
-- **Aspecto:** 14 temas y 9 idiomas (**Ver → Idioma**). Las ventanas verticales tienen dos tipos de menú: el botón **Menú** de abajo abre los paneles debajo del editor; con **Ver → Menú a pantalla completa** los abre el botón de arriba a la izquierda. Ambos se cierran al abrir o cambiar de pestaña.
+- **Aspecto:** 14 temas, tus propios temas como pequeños archivos TOML (**Archivo → Temas y lenguajes**) y 9 idiomas (**Ver → Idioma**). Las ventanas verticales tienen dos tipos de menú: el botón **Menú** de abajo abre los paneles debajo del editor; con **Ver → Menú a pantalla completa** los abre el botón de arriba a la izquierda. Ambos se cierran al abrir o cambiar de pestaña.
 
 ## Seguridad y privacidad
 

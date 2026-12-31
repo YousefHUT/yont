@@ -8,7 +8,7 @@ Terminalde çalışan, klavyenin yanında fareyle de kullanılan kod editörü. 
 
 *Yontmak: taşı, ağacı keserek biçim vermek.*
 
-![Yont: dosya ağacı, minimap ve yerleşik terminal](../../assets/ekran.png)
+![Yont: dosya ağacı, minimap ve yerleşik terminal](../../assets/screenshots/tr-main.png)
 
 ## Kurulum
 
@@ -61,6 +61,16 @@ yont -s work            # "work" adlı oturumu aç
 
 Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar dosyasını aç**).
 
+## Ekran görüntüleri
+
+| Commit ve farklar | Markdown önizleme |
+|---|---|
+| ![Commit ve farklar](../../assets/screenshots/tr-git.png) | ![Markdown önizleme](../../assets/screenshots/tr-markdown.png) |
+| **Çalıştırma seçenekleri** | **Program bilgisi** |
+| ![Çalıştırma seçenekleri](../../assets/screenshots/tr-run.png) | ![Program bilgisi](../../assets/screenshots/tr-hex.png) |
+| **Temalar** | **Dikey pencere** |
+| ![Temalar](../../assets/screenshots/tr-theme.png) | ![Dikey pencere](../../assets/screenshots/tr-tall.png) |
+
 ## Özellikler
 
 - **Editör:** 221 sözdizimi, çoklu imleç, otomatik girinti ve parantez, bul/değiştir, projede arama, dosya bazında girinti, minimap. Kaydedilmemiş metin çökme sonrası geri yüklenir.
@@ -69,7 +79,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
 - **Çalıştır:** `F5` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin. Yanındaki ok (`Shift+F5`) diğer seçenekleri açar.
 - **Python:** Durum satırı açık dosyanın sürümünü ve sanal ortamını gösterir. Tıklayınca kurulu bir sürümü ya da projedeki bir ortamı seçer, yeni ortam oluşturursun. Çalıştır, yeni terminaller ve dil sunucusu seçimini kullanır.
-- **Dil paketleri:** **Dosya → Dil veya araç ekle** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
+- **Dil paketleri:** **Dosya → Temalar ve diller** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
 - **Özet ve commit'ler:** `Alt+2` açık dosyanın tanımlarını veya başlıklarını listeler. Commit'e tıklayınca mesajı ve değişen dosyalar görünür; her dosya renkli fark olarak açılır.
 - **Binary dosyalar:** programlar ve metin olmayan dosyalar, arayabildiğin ve üzerine yazabildiğin baytlar olarak açılır. **Metinler** içindeki yazıları listeler; **Bilgi** ELF, PE ve Mach-O dosyalarının mimarisini, kütüphanelerini, bölümlerini ve sembollerini gösterir. **Görünüm → Hex olarak aç** aynısını metin dosyası için yapar.
 - **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
@@ -77,7 +87,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Dil sunucuları:** kuruluysa rust-analyzer, clangd, pyright, typescript-language-server, gopls ve lua-language-server ile tamamlama ve hata gösterme.
 - **AI uyumluluğu:** `claude` ve `opencode` gibi komut satırı araçları yerleşik terminalde çalışır. Başka bir programın değiştirdiği satırlar işaretlenir ve parça parça geri alınabilir. Kaydetmediğin metnin üzerine yazılmaz.
 - **Bağlam grafı:** dosyaların birbirine neden bağlı olduğunu gösterir. `Alt+B` açık dosyanın ve komşularının özetini kopyalar. Varsa [graphify](https://github.com/Graphify-Labs/graphify) çıktısı da okunur.
-- **Görünüm:** 14 tema ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
+- **Görünüm:** 14 tema, küçük TOML dosyalarıyla kendi temaların (**Dosya → Temalar ve diller**) ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
 
 ## Güvenlik ve gizlilik
 

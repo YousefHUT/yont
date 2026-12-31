@@ -8,12 +8,19 @@
 (no upstream)	(kein Upstream)	(sin remoto)	(sans amont)	(sem remoto)	(нет upstream)	(无上游分支)	(上流なし)
 + Create a virtual environment…	+ Virtuelle Umgebung erstellen…	+ Crear un entorno virtual…	+ Créer un environnement virtuel…	+ Criar um ambiente virtual…	+ Создать виртуальное окружение…	+ 创建虚拟环境…	+ 仮想環境を作成…
 + New branch: {name}	+ Neuer Branch: {name}	+ Rama nueva: {name}	+ Nouvelle branche : {name}	+ Nova branch: {name}	+ Новая ветка: {name}	+ 新建分支:{name}	+ 新しいブランチ: {name}
++ New language or tool…	+ Neue Sprache oder neues Werkzeug…	+ Nuevo lenguaje o herramienta…	+ Nouveau langage ou outil…	+ Nova linguagem ou ferramenta…	+ Новый язык или инструмент…	+ 新建语言或工具…	+ 新しい言語やツール…
++ New theme…	+ Neues Design…	+ Nuevo tema…	+ Nouveau thème…	+ Novo tema…	+ Новая тема…	+ 新建主题…	+ 新しいテーマ…
++File	+Datei	+Archivo	+Fichier	+Arquivo	+Файл	+文件	+ファイル
++Folder	+Ordner	+Carpeta	+Dossier	+Pasta	+Папка	+文件夹	+フォルダー
++Session	+Sitzung	+Sesión	+Session	+Sessão	+Сеанс	+会话	+セッション
 - line {}: `{}`\n	- Zeile {}: `{}`\n	- línea {}: `{}`\n	- ligne {} : `{}`\n	- linha {}: `{}`\n	- строка {}: `{}`\n	- 第 {} 行:`{}`\n	- {} 行目: `{}`\n
 -c and -s cannot be used together	-c und -s lassen sich nicht zusammen verwenden	-c y -s no se pueden usar a la vez	-c et -s ne peuvent pas être utilisés ensemble	-c e -s não podem ser usados juntos	-c и -s нельзя использовать вместе	-c 和 -s 不能同时使用	-c と -s は同時に使えません
 -s, --session NAME [FOLDER…]	-s, --session NAME [ORDNER…]	-s, --session NOMBRE [CARPETA…]	-s, --session NOM [DOSSIER…]	-s, --session NOME [PASTA…]	-s, --session ИМЯ [ПАПКА…]	-s, --session 名称 [文件夹…]	-s, --session 名前 [フォルダー…]
 .	,	,	,	,	,	.	.
 0x1f40 or decimal	0x1f40 oder dezimal	0x1f40 o decimal	0x1f40 ou décimal	0x1f40 ou decimal	0x1f40 или десятичный	0x1f40 或十进制	0x1f40 または 10 進
 \n Binary file, no line differences.	\n Binärdatei, keine Zeilenunterschiede.	\n Archivo binario, sin diferencias por línea.	\n Fichier binaire, pas de différences par ligne.	\n Arquivo binário, sem diferenças por linha.	\n Двоичный файл, построчных различий нет.	\n 二进制文件,无逐行差异。	\n バイナリファイルのため行の差分はありません。
+a color must look like `#rrggbb`: {s}	eine Farbe muss wie `#rrggbb` aussehen: {s}	un color debe tener la forma `#rrggbb`: {s}	une couleur doit être de la forme `#rrggbb` : {s}	uma cor deve ter a forma `#rrggbb`: {s}	цвет должен иметь вид `#rrggbb`: {s}	颜色格式应为 `#rrggbb`:{s}	色は `#rrggbb` の形式で指定してください: {s}
+A copy of the current theme is created and opened for editing	Eine Kopie des aktuellen Designs wird erstellt und zum Bearbeiten geöffnet	Se crea una copia del tema actual y se abre para editarla	Une copie du thème actuel est créée et ouverte pour modification	Uma cópia do tema atual é criada e aberta para edição	Создаётся копия текущей темы и открывается для правки	将创建当前主题的副本并打开以供编辑	現在のテーマのコピーを作成して編集用に開きます
 A file with this name already exists	Eine Datei mit diesem Namen existiert bereits	Ya existe un archivo con este nombre	Un fichier porte déjà ce nom	Já existe um arquivo com este nome	Файл с таким именем уже есть	已存在同名文件	同じ名前のファイルがあります
 Add / remove the launcher, right-click menu and Tab completion	Starter, Kontextmenü und Tab-Vervollständigung hinzufügen / entfernen	Añade / quita el lanzador, el menú contextual y el autocompletado con Tab	Ajoute / retire le lanceur, le menu contextuel et la complétion par Tab	Adiciona / remove o atalho, o menu de contexto e o autocompletar com Tab	Добавить / убрать ярлык, контекстное меню и дополнение по Tab	添加 / 移除启动器、右键菜单和 Tab 补全	ランチャー、右クリックメニュー、Tab 補完を追加 / 削除
 Add a cursor	Cursor hinzufügen	Añadir un cursor	Ajouter un curseur	Adicionar um cursor	Добавить курсор	添加光标	カーソルを追加
@@ -58,6 +65,7 @@ Close without saving	Ohne Speichern schließen	Cerrar sin guardar	Fermer sans en
 Close workspace	Arbeitsbereich schließen	Cerrar espacio de trabajo	Fermer l'espace de travail	Fechar espaço de trabalho	Закрыть рабочую область	关闭工作区	ワークスペースを閉じる
 Close	Schließen	Cerrar	Fermer	Fechar	Закрыть	关闭	閉じる
 Code	Code	Código	Code	Código	Код	代码	コード
+Collapse all folders	Alle Ordner zuklappen	Contraer todas las carpetas	Réduire tous les dossiers	Recolher todas as pastas	Свернуть все папки	折叠所有文件夹	すべてのフォルダーを折りたたむ
 Command palette	Befehlspalette	Paleta de comandos	Palette de commandes	Paleta de comandos	Палитра команд	命令面板	コマンドパレット
 Commands	Befehle	Comandos	Commandes	Comandos	Команды	命令	コマンド
 Commit failed: {e}	Commit fehlgeschlagen: {e}	Falló el commit: {e}	Échec du commit : {e}	Falha no commit: {e}	Не удалось создать коммит: {e}	提交失败:{e}	コミットに失敗: {e}
@@ -168,6 +176,7 @@ Go	Gehe zu	Ir	Aller	Ir	Переход	转到	移動
 Graph	Graph	Grafo	Graphe	Grafo	Граф	关系	グラフ
 Heading "{h}" not found	Überschrift „{h}“ nicht gefunden	No se encontró el título «{h}»	Titre « {h} » introuvable	Título "{h}" não encontrado	Заголовок «{h}» не найден	未找到标题“{h}”	見出し「{h}」が見つかりません
 Help	Hilfe	Ayuda	Aide	Ajuda	Справка	帮助	ヘルプ
+Highlighting · {name}	Hervorhebung · {name}	Resaltado · {name}	Coloration · {name}	Realce · {name}	Подсветка · {name}	高亮 · {name}	ハイライト · {name}
 Hover info needs a running language server	Infos benötigen einen laufenden Sprachserver	La información necesita un servidor de lenguaje activo	Les infos nécessitent un serveur de langage actif	As informações precisam de um servidor de linguagem ativo	Для подсказок нужен работающий языковой сервер	显示信息需要运行中的语言服务器	情報表示には言語サーバーが必要です
 Hunk reverted	Abschnitt zurückgesetzt	Fragmento revertido	Bloc annulé	Trecho revertido	Фрагмент возвращён	已还原该块	ハンクを元に戻しました
 Hunk {}/{} · line {}	Abschnitt {}/{} · Zeile {}	Fragmento {}/{} · línea {}	Bloc {}/{} · ligne {}	Trecho {}/{} · linha {}	Фрагмент {}/{} · строка {}	块 {}/{} · 第 {} 行	ハンク {}/{} · {} 行目
@@ -188,6 +197,7 @@ Keeping your text. Saving will overwrite the version on disk.	Dein Text bleibt. 
 Keys can be changed in the settings file (File → Open settings file).	Tasten lassen sich in der Einstellungsdatei ändern (Datei → Einstellungsdatei öffnen).	Las teclas se cambian en el archivo de ajustes (Archivo → Abrir archivo de ajustes).	Les touches se changent dans le fichier de réglages (Fichier → Ouvrir le fichier de réglages).	As teclas podem ser alteradas nas configurações (Arquivo → Abrir configurações).	Клавиши меняются в файле настроек (Файл → Открыть файл настроек).	可在设置文件中更改按键(文件 → 打开设置文件)。	キーは設定ファイルで変更できます(ファイル → 設定ファイルを開く)。
 Kind	Art	Clase	Nature	Espécie	Вид	种类	区分
 Language	Sprache	Idioma	Langue	Idioma	Язык	语言	言語
+Language · {name}	Sprache · {name}	Lenguaje · {name}	Langage · {name}	Linguagem · {name}	Язык · {name}	语言 · {name}	言語 · {name}
 Language…	Sprache…	Idioma…	Langue…	Idioma…	Язык…	语言…	言語…
 Later	Später	Luego	Plus tard	Depois	Позже	稍后	後で
 Left	Links	Izquierda	Gauche	Esquerda	Влево	左	左
@@ -222,6 +232,7 @@ Move to the other pane	In den anderen Bereich verschieben	Mover al otro panel	D�
 Multi-cursor	Mehrfachcursor	Multicursor	Multicurseur	Multicursor	Мультикурсор	多光标	マルチカーソル
 Name of the environment	Name der Umgebung	Nombre del entorno	Nom de l'environnement	Nome do ambiente	Имя окружения	环境名称	環境の名前
 Name of the language or tool	Name der Sprache oder des Werkzeugs	Nombre del lenguaje o herramienta	Nom du langage ou de l'outil	Nome da linguagem ou ferramenta	Название языка или инструмента	语言或工具的名称	言語またはツールの名前
+Name of the new theme	Name des neuen Designs	Nombre del nuevo tema	Nom du nouveau thème	Nome do novo tema	Имя новой темы	新主题的名称	新しいテーマの名前
 New file	Neue Datei	Archivo nuevo	Nouveau fichier	Novo arquivo	Новый файл	新建文件	新規ファイル
 New file…	Neue Datei…	Archivo nuevo…	Nouveau fichier…	Novo arquivo…	Новый файл…	新建文件…	新規ファイル…
 New folder	Neuer Ordner	Carpeta nueva	Nouveau dossier	Nova pasta	Новая папка	新建文件夹	新規フォルダー
@@ -230,6 +241,7 @@ New line	Neue Zeile	Línea nueva	Nouvelle ligne	Nova linha	Новая строк
 New tab	Neuer Tab	Pestaña nueva	Nouvel onglet	Nova aba	Новая вкладка	新建标签页	新しいタブ
 New terminal	Neues Terminal	Terminal nueva	Nouveau terminal	Novo terminal	Новый терминал	新建终端	新しいターミナル
 New text	Neuer Text	Texto nuevo	Nouveau texte	Novo texto	Новый текст	新文本	新しい文字列
+New theme…	Neues Design…	Nuevo tema…	Nouveau thème…	Novo tema…	Новая тема…	新建主题…	新しいテーマ…
 Next change	Nächste Änderung	Cambio siguiente	Modification suivante	Próxima alteração	Следующее изменение	下一处更改	次の変更
 Next match	Nächster Treffer	Coincidencia siguiente	Occurrence suivante	Próxima ocorrência	Следующее совпадение	下一个匹配	次の一致
 Next pane	Nächster Bereich	Panel siguiente	Volet suivant	Próximo painel	Следующая область	下一个窗格	次のペイン
@@ -344,6 +356,7 @@ Save and switch	Speichern und wechseln	Guardar y cambiar	Enregistrer et changer	
 Save as UTF-8	Als UTF-8 speichern	Guardar como UTF-8	Enregistrer en UTF-8	Salvar como UTF-8	Сохранить в UTF-8	保存为 UTF-8	UTF-8 で保存
 Save as	Speichern unter	Guardar como	Enregistrer sous	Salvar como	Сохранить как	另存为	名前を付けて保存
 Save as…	Speichern unter…	Guardar como…	Enregistrer sous…	Salvar como…	Сохранить как…	另存为…	名前を付けて保存…
+Save session	Sitzung speichern	Guardar sesión	Enregistrer la session	Salvar sessão	Сохранить сеанс	保存会话	セッションを保存
 Save session…	Sitzung speichern…	Guardar sesión…	Enregistrer la session…	Salvar sessão…	Сохранить сеанс…	保存会话…	セッションを保存…
 Save your unsaved edits in this file first	Speichere zuerst deine Änderungen in dieser Datei	Primero guarda tus cambios en este archivo	Enregistrez d'abord vos modifications de ce fichier	Primeiro salve suas alterações neste arquivo	Сначала сохраните свои правки в этом файле	请先保存此文件中未保存的修改	先にこのファイルの未保存の編集を保存してください
 Save	Speichern	Guardar	Enregistrer	Salvar	Сохранить	保存	保存
@@ -403,6 +416,7 @@ That is a folder, add a file name	Das ist ein Ordner, gib einen Dateinamen an	Es
 The file changed meanwhile, diff refreshed	Die Datei wurde inzwischen geändert, Diff aktualisiert	El archivo cambió mientras tanto; diferencias actualizadas	Le fichier a changé entre-temps, diff actualisé	O arquivo mudou nesse meio-tempo, diff atualizado	Файл тем временем изменился, различия обновлены	文件已在此期间更改,差异已刷新	その間にファイルが変更されたため、差分を更新しました
 The file is empty	Die Datei ist leer	El archivo está vacío	Le fichier est vide	O arquivo está vazio	Файл пуст	文件为空	ファイルは空です
 The name must be a single folder name	Der Name muss ein einzelner Ordnername sein	El nombre debe ser un solo nombre de carpeta	Le nom doit être un simple nom de dossier	O nome deve ser um único nome de pasta	Имя должно быть именем одной папки	名称必须是单个文件夹名	名前は 1 つのフォルダー名にしてください
+The name needs a letter or digit	Der Name braucht einen Buchstaben oder eine Ziffer	El nombre necesita una letra o un número	Le nom doit contenir une lettre ou un chiffre	O nome precisa de uma letra ou número	В имени нужна буква или цифра	名称需要包含字母或数字	名前には文字か数字が必要です
 The name on the right is the command name used there.	Rechts steht der dort verwendete Befehlsname.	A la derecha aparece el nombre del comando que se usa allí.	À droite figure le nom de commande à y utiliser.	À direita está o nome do comando usado lá.	Справа указано имя команды для этого файла.	右侧是在其中使用的命令名称。	右側は設定で使うコマンド名です。
 The old version could not be decoded, so this hunk cannot be reverted	Die alte Version ist nicht dekodierbar, der Abschnitt kann nicht zurückgesetzt werden	La versión anterior no se pudo decodificar; no se puede revertir este fragmento	L'ancienne version n'a pas pu être décodée, ce bloc ne peut être annulé	A versão antiga não pôde ser decodificada; este trecho não pode ser revertido	Старую версию не удалось декодировать, фрагмент нельзя вернуть	旧版本无法解码,因此无法还原该块	以前の版を読み取れないため、このハンクは元に戻せません
 The previous Git action is still running	Die vorherige Git-Aktion läuft noch	La acción de Git anterior sigue en curso	L'action Git précédente est encore en cours	A ação anterior do Git ainda está em andamento	Предыдущее действие Git ещё выполняется	上一个 Git 操作仍在运行	前の Git 操作がまだ実行中です
@@ -413,6 +427,9 @@ The second table line must be a separator: |---|---|	Die zweite Tabellenzeile mu
 the session name is missing	der Name der Sitzung fehlt	falta el nombre de la sesión	le nom de la session manque	falta o nome da sessão	не указано имя сеанса	缺少会话名称	セッション名がありません
 The terminal program does not support bracketed paste. Context is on the clipboard (~{n} tokens).	Das Terminalprogramm unterstützt kein Einfügen als Block. Der Kontext ist in der Zwischenablage (~{n} Tokens).	El programa de la terminal no admite pegado en bloque. El contexto está en el portapapeles (~{n} tokens).	Le programme du terminal n'accepte pas le collage en bloc. Le contexte est dans le presse-papiers (~{n} tokens).	O programa do terminal não aceita colagem em bloco. O contexto está na área de transferência (~{n} tokens).	Программа в терминале не поддерживает блочную вставку. Контекст в буфере обмена (~{n} токенов).	终端程序不支持整段粘贴。上下文已在剪贴板中(约 {n} 个 token)。	ターミナルのプログラムは一括貼り付けに対応していません。コンテキストはクリップボードにあります(約 {n} トークン)。
 Theme	Design	Tema	Thème	Tema	Тема	主题	テーマ
+Theme · {name}	Design · {name}	Tema · {name}	Thème · {name}	Tema · {name}	Тема · {name}	主题 · {name}	テーマ · {name}
+Themes and languages	Designs und Sprachen	Temas y lenguajes	Thèmes et langages	Temas e linguagens	Темы и языки	主题和语言	テーマと言語
+Themes and languages…	Designs und Sprachen…	Temas y lenguajes…	Thèmes et langages…	Temas e linguagens…	Темы и языки…	主题和语言…	テーマと言語…
 Theme…	Design…	Tema…	Thème…	Tema…	Тема…	主题…	テーマ…
 There are unsaved files:\n{}	Es gibt ungespeicherte Dateien:\n{}	Hay archivos sin guardar:\n{}	Des fichiers ne sont pas enregistrés :\n{}	Há arquivos não salvos:\n{}	Есть несохранённые файлы:\n{}	有未保存的文件:\n{}	未保存のファイルがあります:\n{}
 There is already a session named {name}.	Es gibt bereits eine Sitzung namens {name}.	Ya existe una sesión llamada {name}.	Une session nommée {name} existe déjà.	Já existe uma sessão chamada {name}.	Сеанс с именем {name} уже есть.	已存在名为 {name} 的会话。	{name} という名前のセッションは既にあります。
@@ -439,6 +456,7 @@ Type to filter	Tippen zum Filtern	Escribe para filtrar	Tapez pour filtrer	Digite
 Type to filter · Enter goes to the bytes	Tippen filtert · Enter springt zu den Bytes	Escribe para filtrar · Enter va a los bytes	Tapez pour filtrer · Entrée va aux octets	Digite para filtrar · Enter vai aos bytes	Печатайте для фильтра · Enter — к байтам	输入以筛选 · Enter 跳转到字节	入力で絞り込み · Enter でバイトへ
 Undo	Rückgängig	Deshacer	Annuler	Desfazer	Отменить	撤销	元に戻す
 unknown	unbekannt	desconocido	inconnu	desconhecido	неизвестно	未知	不明
+unknown `base`: {b}	unbekanntes `base`: {b}	`base` desconocido: {b}	`base` inconnu : {b}	`base` desconhecido: {b}	неизвестный `base`: {b}	未知的 `base`:{b}	不明な `base`: {b}
 unknown option: {a}	unbekannte Option: {a}	opción desconocida: {a}	option inconnue : {a}	opção desconhecida: {a}	неизвестный параметр: {a}	未知选项:{a}	不明なオプション: {a}
 Unsaved changes will not show outside	Ungespeicherte Änderungen sind extern nicht sichtbar	Los cambios sin guardar no se verán fuera	Les modifications non enregistrées ne seront pas visibles	Alterações não salvas não aparecerão fora	Несохранённые изменения снаружи не видны	未保存的更改不会在外部显示	未保存の変更は外部では表示されません
 Unstage (h)	Vormerkung aufheben (h)	Quitar (h)	Désindexer (h)	Remover (h)	Убрать (h)	取消暂存 (h)	ステージ解除 (h)
@@ -446,6 +464,7 @@ Up	Oben	Arriba	Haut	Cima	Вверх	上	上
 Usage:	Verwendung:	Uso:	Utilisation :	Uso:	Использование:	用法:	使い方:
 Usages	Verwendungen	Usos	Utilisations	Usos	Использования	用法	使用箇所
 Use it	Verwenden	Usar	Utiliser	Usar	Использовать	使用	使う
+Use this theme	Dieses Design verwenden	Usar este tema	Utiliser ce thème	Usar este tema	Использовать эту тему	使用此主题	このテーマを使う
 Used by ({})	Verwendet von ({})	Usado por ({})	Utilisé par ({})	Usado por ({})	Используется в ({})	被使用 ({})	使用元 ({})
 Used by this file	Von dieser Datei verwendet	Usados por este archivo	Utilisés par ce fichier	Usados por este arquivo	Используется этим файлом	此文件使用的文件	このファイルが使うもの
 Used by	Verwendet von	Usado por	Utilisé par	Usado por	Используется в	被以下文件使用	使用元
@@ -561,13 +580,16 @@ Changed files: {}	{} Dateien geändert	{} archivos cambiados	{} fichiers modifi�
 {} stopped 3 times and will not be restarted	{} wurde 3-mal beendet und wird nicht neu gestartet	{} se detuvo 3 veces y no se reiniciará	{} s'est arrêté 3 fois et ne sera pas relancé	{} parou 3 vezes e não será reiniciado	{} остановился 3 раза и больше не запустится	{} 已停止 3 次,不会再重启	{} が 3 回停止したため、再起動しません
 {} unsaved files:\n{}	{} ungespeicherte Dateien:\n{}	{} archivos sin guardar:\n{}	{} fichiers non enregistrés :\n{}	{} arquivos não salvos:\n{}	Несохранённых файлов: {}\n{}	{} 个未保存的文件:\n{}	未保存のファイル {} 個:\n{}
 {} years	{} Jahre	{} años	{} ans	{} anos	{} г.	{} 年	{} 年
+{} · in use	{} · aktiv	{} · en uso	{} · utilisé	{} · em uso	{} · используется	{} · 使用中	{} · 使用中
 {}: encoding could not be read exactly, opened read-only	{}: Kodierung nicht exakt lesbar, schreibgeschützt geöffnet	{}: codificación no leída con exactitud, abierto en solo lectura	{} : encodage lu de façon inexacte, ouvert en lecture seule	{}: codificação não lida com exatidão, aberto somente para leitura	{}: кодировка прочитана неточно, открыт только для чтения	{}:编码无法准确读取,已以只读方式打开	{}: 文字コードを正確に読めないため読み取り専用で開きました
 · changed bytes: {}	· geänderte Bytes: {}	· bytes cambiados: {}	· octets modifiés : {}	· bytes alterados: {}	· изменено байтов: {}	· 已更改字节:{}	· 変更バイト: {}
 … {} more rows	… {} weitere Zeilen	… {} filas más	… {} lignes de plus	… mais {} linhas	… ещё строк: {}	… 另有 {} 行	… ほか {} 行
 ‹ Back	‹ Zurück	‹ Atrás	‹ Retour	‹ Voltar	‹ Назад	‹ 返回	‹ 戻る
 ‹ back	‹ zurück	‹ atrás	‹ retour	‹ voltar	‹ назад	‹ 返回	‹ 戻る
+‹ Back to the list	‹ Zurück zur Liste	‹ Volver a la lista	‹ Retour à la liste	‹ Voltar à lista	‹ Назад к списку	‹ 返回列表	‹ 一覧に戻る
 ‹ Commit	‹ Commit	‹ Commit	‹ Commit	‹ Commit	‹ Коммит	‹ 提交	‹ コミット
 ↑ {} lines back	↑ {} Zeilen zurück	↑ {} líneas atrás	↑ {} lignes plus haut	↑ {} linhas acima	↑ строк назад: {}	↑ 向上 {} 行	↑ {} 行前
 ◆ changed files: {}	◆ {} Dateien geändert	◆ {} archivos cambiados	◆ {} fichiers modifiés	◆ {} arquivos alterados	◆ изменено файлов: {}	◆ {} 个文件已更改	◆ {} 個のファイルが変更
+⚠ cannot be read · {}	⚠ nicht lesbar · {}	⚠ no se puede leer · {}	⚠ illisible · {}	⚠ não pode ser lido · {}	⚠ не читается · {}	⚠ 无法读取 · {}	⚠ 読み込めません · {}
 ✓ Open this folder: {}	✓ Diesen Ordner öffnen: {}	✓ Abrir esta carpeta: {}	✓ Ouvrir ce dossier : {}	✓ Abrir esta pasta: {}	✓ Открыть эту папку: {}	✓ 打开此文件夹:{}	✓ このフォルダーを開く: {}
 ⧉ copy	⧉ kopieren	⧉ copiar	⧉ copier	⧉ copiar	⧉ копировать	⧉ 复制	⧉ コピー
