@@ -830,6 +830,19 @@ impl App {
         let guides = self.cfg.indent_guides;
         let di = self.docs.iter().position(|d| d.d.id == id)?;
         let vim = self.vim_cursor(id, &self.docs[di].d.buffer);
+        // Görünen satırların hata ayıklama işaretleri.
+        let stop: Vec<(usize, u8)> = match self.docs[di].d.path.as_deref() {
+            Some(p) => self.debug_signs(p),
+            None => Vec::new(),
+        };
+        let stops = |l: usize| {
+            let i = stop.binary_search_by_key(&l, |s| s.0).ok()?;
+            Some(match stop[i].1 {
+                2 => ("▶", t.yellow, true),
+                1 => ("○", t.red, false),
+                _ => ("●", t.red, false),
+            })
+        };
         // Minimap yalnızca metne yer kaldığında görünür.
         let full = r;
         let mw = if self.minimap && r.width >= 64 && r.height >= 6 {
@@ -929,6 +942,7 @@ impl App {
                 hunks: &d.hunks,
                 marks: &d.d.marks,
                 signs: &signs,
+                stops: &stops,
                 numbers,
                 guides,
                 focused: on,

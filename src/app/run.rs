@@ -35,12 +35,16 @@ pub struct Running {
     pub code: Option<u32>,
     /// Durdurma istendiyse zorla kapatma zamanı.
     kill_at: Option<Instant>,
+    /// Hata ayıklanarak başlatıldı.
+    pub debug: bool,
+    /// Sekmede program yok; yalnızca çıktıya yer açar.
+    pub idle: bool,
 }
 
 impl App {
     /// Çalıştır'ın süreci sürüyor.
     pub fn is_running(&self) -> bool {
-        self.running.as_ref().is_some_and(|r| r.code.is_none())
+        self.debugging() || self.running.as_ref().is_some_and(|r| r.code.is_none())
     }
 
     /// Çalışıyorsa durdurur; değilse hatırlanan komutu çalıştırır ya da seçtirir.
@@ -50,12 +54,8 @@ impl App {
         }
         let Some(t) = self.run_find() else { return };
         if let Some(mut s) = self.state.runs.get(&t.key).cloned() {
-            // Python sonradan seçildiyse ya da eskisi silindiyse hatırlanan komut yenisini kullanır.
-            if s.tool == "python" {
-                let old = s.program.filter(|p| p.is_file());
-                s.program = self.python_chosen().or(old).or_else(|| self.python_path());
-            }
-            return self.run_ask(s);
+            self.run_refresh_python(&mut s);
+            return self.run_ask(s, false);
         }
         // HTML dosyası çalışmaz, tarayıcıda açılır.
         if t.choices.is_empty()
@@ -67,6 +67,14 @@ impl App {
         self.run_pick(t);
     }
 
+    /// Python sonradan seçildiyse ya da eskisi silindiyse hatırlanan komut yenisini kullanır.
+    pub fn run_refresh_python(&self, s: &mut Saved) {
+        if s.tool == "python" {
+            let old = s.program.take().filter(|p| p.is_file());
+            s.program = self.python_chosen().or(old).or_else(|| self.python_path());
+        }
+    }
+
     /// Seçim listesini her durumda açar.
     pub fn run_choose_again(&mut self) {
         if let Some(t) = self.run_find() {
@@ -75,7 +83,7 @@ impl App {
     }
 
     /// Açık dosyanın projesini ve seçeneklerini bulur.
-    fn run_find(&mut self) -> Option<Target> {
+    pub fn run_find(&mut self) -> Option<Target> {
         let file = self.current_path();
         let root = (!self.empty).then(|| self.root.clone());
         let env = run::Env { python: self.python_path(), ..run::Env::system() };
@@ -126,6 +134,14 @@ impl App {
                 Item::new(run::label(c, file.as_deref()), note, Act::RunChoice(i))
             })
             .collect();
+        for i in self.debug_choices(&t) {
+            let l = run::label(&t.choices[i], file.as_deref());
+            items.push(Item::new(
+                f!("Hata ayıkla · {l}", "Debug · {l}"; l),
+                "",
+                Act::DebugChoice(i),
+            ));
+        }
         let mut seen: Vec<&str> = Vec::new();
         for (i, c) in t.choices.iter().enumerate().filter(|(_, c)| needs(c)) {
             if !seen.contains(&c.tool.as_str()) {
@@ -168,7 +184,7 @@ impl App {
         self.state.update(|x| {
             x.runs.insert(key, v);
         });
-        self.run_ask(s);
+        self.run_ask(s, false);
     }
 
     /// Seçeneğin program yolunu sorar.
@@ -207,7 +223,8 @@ impl App {
     }
 
     /// Projede kaydedilmemiş dosya varsa sorar, yoksa hemen çalıştırır.
-    fn run_ask(&mut self, s: Saved) {
+    pub fn run_ask(&mut self, s: Saved, debug: bool) {
+        self.debug.next = debug;
         let cur = self.current();
         let dirty: Vec<String> = self
             .docs
@@ -251,6 +268,9 @@ impl App {
                 return;
             }
         }
+        if self.debug.next {
+            return self.debug_begin(&s);
+        }
         let file = self.current_path();
         match run::expand(&s.cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
             Some(c) => self.run_start(&c, &s.dir),
@@ -262,52 +282,97 @@ impl App {
     }
 
     /// Komutu Çalıştır'ın terminal sekmesinde başlatır.
-    fn run_start(&mut self, cmd: &str, dir: &Path) {
-        // Önceki çalıştırmanın sekmesi yenilenir.
+    pub fn run_start(&mut self, cmd: &str, dir: &Path) {
+        let _ = std::fs::create_dir_all(config::cache_dir());
+        let env = self.python_vars();
+        let title = format!("▶ {}", super::shell::name(dir));
+        let r = if cfg!(windows) {
+            // cmd'nin tırnak kuralları iç içe komutta bozulur; betik dosyası bundan etkilenmez.
+            let bat = config::cache_dir().join("run.bat");
+            let text = format!("@echo off\r\nchcp 65001 >nul\r\n{}\r\n", cmd.replace('%', "%%"));
+            std::fs::write(&bat, text).map_err(|e| e.to_string()).and_then(|()| {
+                self.run_spawn("cmd.exe", &["/C", &bat.to_string_lossy()], dir, &env, title)
+            })
+        } else {
+            let shell = self.cfg.shell.clone().unwrap_or_else(terminal::default_shell);
+            self.run_spawn(&shell, &["-c", cmd], dir, &env, title)
+        };
+        match r {
+            Ok(()) => {
+                if let Some(t) = self.terms.last_mut() {
+                    t.note(&format!("\x1b[2m$ {cmd}\x1b[0m\r\n"));
+                }
+            }
+            Err(e) => self.say(Level::Bad, f!("Çalıştırılamadı: {e}", "Could not run: {e}"; e)),
+        }
+    }
+
+    /// Programı Çalıştır'ın sekmesinde açar; önceki çalıştırmanın sekmesi kapanır.
+    pub fn run_spawn(
+        &mut self,
+        program: &str,
+        args: &[&str],
+        dir: &Path,
+        env: &[(String, std::ffi::OsString)],
+        title: String,
+    ) -> Result<(), String> {
         if let Some(r) = self.running.take() {
             self.drop_term(r.term);
         }
-        let shell = self.cfg.shell.clone().unwrap_or_else(terminal::default_shell);
         let id = self.id();
         let size = if self.term_area.width > 0 {
             (self.term_area.height, self.term_area.width)
         } else {
             (10, 80)
         };
-        let _ = std::fs::create_dir_all(config::cache_dir());
-        let env = self.python_vars();
-        let r = if cfg!(windows) {
-            // cmd'nin tırnak kuralları iç içe komutta bozulur; betik dosyası bundan etkilenmez.
-            let bat = config::cache_dir().join("run.bat");
-            let text = format!("@echo off\r\nchcp 65001 >nul\r\n{}\r\n", cmd.replace('%', "%%"));
-            std::fs::write(&bat, text).map_err(|e| e.to_string()).and_then(|()| {
-                let b = bat.to_string_lossy().into_owned();
-                Terminal::spawn(id, "cmd.exe", &["/C", &b], dir, &env, size, self.tx.clone())
-            })
-        } else {
-            Terminal::spawn(id, &shell, &["-c", cmd], dir, &env, size, self.tx.clone())
-        };
-        match r {
-            Ok(mut t) => {
-                t.set_colors(self.theme.fg, self.theme.deep);
-                t.fixed = Some(format!("▶ {}", super::shell::name(dir)));
-                t.note(&format!("\x1b[2m$ {cmd}\x1b[0m\r\n"));
-                self.terms.push(t);
-                self.term = self.terms.len() - 1;
-                (self.term_open, self.drawer) = (true, false);
-                // Kısa pencerede terminal editörü örter ve yalnızca odaktayken görünür.
-                if self.vertical() && self.size.1 < layout::SHORT {
-                    self.focus = Focus::Terminal;
-                }
-                self.running =
-                    Some(Running { term: id, start: Instant::now(), code: None, kill_at: None });
-            }
-            Err(e) => self.say(Level::Bad, f!("Çalıştırılamadı: {e}", "Could not run: {e}"; e)),
+        let mut t = Terminal::spawn(id, program, args, dir, env, size, self.tx.clone())?;
+        t.set_colors(self.theme.fg, self.theme.deep);
+        t.fixed = Some(title);
+        self.terms.push(t);
+        self.term = self.terms.len() - 1;
+        (self.term_open, self.drawer) = (true, false);
+        // Kısa pencerede terminal editörü örter ve yalnızca odaktayken görünür.
+        if self.vertical() && self.size.1 < layout::SHORT {
+            self.focus = Focus::Terminal;
+        }
+        self.running = Some(Running {
+            term: id,
+            start: Instant::now(),
+            code: None,
+            kill_at: None,
+            debug: false,
+            idle: false,
+        });
+        Ok(())
+    }
+
+    /// Hata ayıklanan program bitti: sonucu terminale yazar, içinde program olmayan sekmeyi boşaltır.
+    pub fn console_end(&mut self, code: u32) {
+        let Some((id, idle)) = self.running.as_ref().map(|r| (r.term, r.idle)) else { return };
+        self.run_ended(id, code);
+        if let Some(t) = self.terms.iter_mut().find(|t| t.id == id && idle) {
+            t.force_kill();
+        }
+    }
+
+    /// Terminaldeki süreç bitti. Çalıştır'ın sekmesi çıktısıyla kalır, ötekiler kapanır.
+    pub fn term_exit(&mut self, id: u64, code: u32) {
+        let own = self.running.as_ref().is_some_and(|r| r.term == id);
+        let first = self.run_ended(id, code);
+        if !own {
+            return self.drop_term(id);
+        }
+        self.debug_term_gone(id, code);
+        if first {
+            self.debug_built(code);
         }
     }
 
     /// Önce Ctrl+C; 3 saniyede bitmezse zorla kapatılır. İkinci basış beklemeden kapatır.
     pub fn run_stop(&mut self) {
+        if self.debugging() {
+            return self.debug_stop();
+        }
         let Some(r) = self.running.as_mut().filter(|r| r.code.is_none()) else { return };
         let Some(t) = self.terms.iter_mut().find(|t| t.id == r.term) else { return };
         if r.kill_at.is_some() {

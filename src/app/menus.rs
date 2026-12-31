@@ -177,6 +177,7 @@ impl App {
                     p(C::ShowGraph, Panel::Graph),
                     p(C::ShowChanges, Panel::Changes),
                     p(C::ShowProblems, Panel::Problems),
+                    p(C::ShowDebug, Panel::Debug),
                     sep(),
                     e(C::Palette),
                     e(C::Help),

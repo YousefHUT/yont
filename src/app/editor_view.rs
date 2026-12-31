@@ -314,6 +314,8 @@ pub struct Paint<'a> {
     pub marks: &'a [Range<usize>],
     /// Satır başındaki uyarı işareti rengi.
     pub signs: &'a dyn Fn(usize) -> Option<Color>,
+    /// Hata ayıklama işareti: satırın simgesi, rengi ve durulan satır olup olmadığı.
+    pub stops: &'a dyn Fn(usize) -> Option<(&'static str, Color, bool)>,
     /// Satır numaraları çizilir.
     pub numbers: bool,
     /// Girinti çizgileri çizilir.
@@ -342,12 +344,19 @@ pub fn draw(cells: &mut Cells, area: Rect, b: &Buffer, g: &Geometry, p: &Paint) 
             continue;
         };
         let cur = r.line == caret_line && p.focused;
-        let bg = if cur { t.panel } else { t.bg };
+        let stop = (p.stops)(r.line);
+        let bg = match stop {
+            Some((_, c, true)) => mix(c, t.bg, 22),
+            _ if cur => t.panel,
+            _ => t.bg,
+        };
         cells.set_style(Rect { y: sy, height: 1, ..area }, Style::new().bg(bg));
         // Kenar: işaret, satır numarası, Git çubuğu.
         let marked = p.marks.iter().any(|m| m.contains(&r.line));
         if r.first {
-            if let Some(c) = (p.signs)(r.line) {
+            if let Some((s, c, _)) = stop {
+                cells.set_string(area.x, sy, s, Style::new().fg(c));
+            } else if let Some(c) = (p.signs)(r.line) {
                 cells.set_string(area.x, sy, "●", Style::new().fg(c));
             } else if marked {
                 cells.set_string(area.x, sy, "◆", Style::new().fg(t.mauve));

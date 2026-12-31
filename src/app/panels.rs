@@ -46,6 +46,7 @@ pub fn name(p: Panel) -> &'static str {
         Panel::Graph => s!("Graf", "Graph"),
         Panel::Changes => s!("Değişim", "Edits"),
         Panel::Problems => s!("Sorunlar", "Problems"),
+        Panel::Debug => s!("Ayıkla", "Debug"),
     }
 }
 
@@ -143,6 +144,7 @@ impl App {
             Panel::Graph => self.graph_rows(),
             Panel::Changes => self.change_rows(),
             Panel::Problems => self.problem_rows(),
+            Panel::Debug => self.debug_rows(),
         }
     }
 

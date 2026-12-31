@@ -249,7 +249,7 @@ pub struct Client {
 }
 
 /// `Content-Length` başlıklı bir mesajı okur; bağlantı kapandıysa `None`.
-fn read_msg(r: &mut impl BufRead) -> Option<Value> {
+pub fn read_msg(r: &mut impl BufRead) -> Option<Value> {
     let mut len = 0usize;
     loop {
         let mut l = String::new();

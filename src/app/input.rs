@@ -55,7 +55,7 @@ impl App {
         {
             k = KeyEvent::from(KeyCode::Backspace);
         }
-        let cmd = self.keys.lookup(&k);
+        let Some(cmd) = self.debug_keys(&k, self.keys.lookup(&k)) else { return };
         if self.overlay.is_some() {
             return self.overlay_key(k, cmd);
         }
@@ -66,8 +66,19 @@ impl App {
                 // Terminalde yalnızca paneli kapatma ve odak tuşu yont'undur.
                 return match cmd {
                     Some(c @ (Command::Terminal | Command::FocusNext)) => self.run(c),
+                    // Program durmuşken tuş okuyamaz; ilerletme tuşları terminaldeyken de çalışır.
+                    Some(
+                        c @ (Command::DebugContinue
+                        | Command::DebugStop
+                        | Command::StepOver
+                        | Command::StepIn
+                        | Command::StepOut),
+                    ) if self.debug_stopped() => self.run(c),
                     // Biten çalıştırmada Enter yeniden başlatır, Esc editöre döner.
                     _ if self.terms[self.term].exited => match k.code {
+                        KeyCode::Enter if self.running.as_ref().is_some_and(|r| r.debug) => {
+                            self.debug_button()
+                        }
                         KeyCode::Enter => self.run_button(),
                         KeyCode::Esc => self.focus = Focus::Editor,
                         _ => {}
@@ -701,6 +712,11 @@ impl App {
             }
             MouseEventKind::Drag(_) => self.mouse_drag(x, y, m),
             MouseEventKind::Up(_) => match self.drag.take() {
+                Some(Drag::Lines(_, line)) => {
+                    if let Some(p) = self.gutter.take() {
+                        self.toggle_breakpoint(&p, line);
+                    }
+                }
                 Some(Drag::Term(true)) => {
                     if let Some(s) = self.terms.get(self.term).and_then(|t| t.selected_text()) {
                         self.copy(&s);
@@ -840,12 +856,20 @@ impl App {
                 self.pane = p.min(self.panes.len() - 1);
                 self.focus = Focus::Editor;
                 let g = self.panes[self.pane].geom.clone();
+                let path = self
+                    .current_path()
+                    .filter(|p| crate::debug::supports(&crate::document::ext_of(p)));
                 if let Some(row) = g.rows.get((y - g.text.y) as usize)
                     && let Some(d) = self.current_doc()
                 {
-                    let at = d.d.buffer.pos_at(row.line, 0);
-                    d.d.buffer.select_line(at);
-                    self.drag = Some(Drag::Lines(self.pane, row.line));
+                    let line = row.line;
+                    if path.is_none() || b != MouseButton::Left || mods != KeyModifiers::NONE {
+                        let at = d.d.buffer.pos_at(line, 0);
+                        d.d.buffer.select_line(at);
+                    }
+                    self.drag = Some(Drag::Lines(self.pane, line));
+                    // Bırakılana kadar sürüklenmezse breakpoint konur.
+                    self.gutter = path.filter(|_| b == MouseButton::Left && mods.is_empty());
                 }
             }
             Hit::Scrollbar(p) => {
@@ -1160,6 +1184,7 @@ impl App {
                 }
             }
             Some(Drag::Lines(p, from)) => {
+                self.gutter = None;
                 let g = self.panes[p].geom.clone();
                 let i = (y.saturating_sub(g.text.y) as usize).min(g.rows.len().saturating_sub(1));
                 let Some(to) = g.rows.get(i).map(|r| r.line) else { return };

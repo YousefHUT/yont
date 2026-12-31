@@ -2058,3 +2058,250 @@ fn broken_venv_in_menu() {
     let s = t.screen();
     assert!(s.contains("Python 3.0 kurulmalı") && s.contains("Sanal ortam oluştur"), "{s}");
 }
+
+/// Hata ayıklanan satır ve breakpoint'ler; ekranda beklenen yazı görünene kadar bekler.
+fn stopped_at(t: &mut T, line: usize) {
+    t.within(60, &format!("{line}. satırda durma"), |t| {
+        let at = t.a.debug_stopped() && {
+            let p = t.a.current_path().unwrap();
+            t.a.debug_signs(&p).contains(&(line - 1, 2))
+        };
+        assert!(
+            t.a.debugging() || t.a.is_running() || at,
+            "oturum bitti: {}\n{}",
+            t.toast(),
+            t.screen()
+        );
+        at
+    });
+}
+
+/// Panelde yazı görünene kadar bekler.
+fn shows(t: &mut T, s: &str) {
+    t.within(20, s, |t| {
+        t.draw();
+        t.screen().contains(s)
+    });
+}
+
+/// Breakpoint'ler: tıklama, F9, metinle kayma, saklama ve sürükleyerek satır seçimi.
+#[test]
+fn breakpoints() {
+    let mut t = T::new(&[("a.py", "a = 1\nb = 2\nc = 3\nd = 4\n"), ("n.md", "x\ny\n")], 120, 30);
+    let p = t.path("a.py");
+    t.a.open(&p, None);
+    t.draw();
+    let (x, y) = t.find("b = 2");
+    t.click(x - 3, y);
+    assert_eq!(t.a.debug_signs(&p), [(1, 0)]);
+    assert!(t.screen().lines().nth(y as usize).unwrap().contains("● 2"), "{}", t.screen());
+    assert!(!t.a.current_doc().unwrap().d.buffer.has_selection());
+    // Üstüne satır eklenince satırıyla kayar; satır silinince gider.
+    t.keys("ctrl+home").text("\n\n");
+    assert_eq!(t.a.debug_signs(&p), [(3, 0)]);
+    t.keys("down down f9");
+    assert_eq!(t.a.debug_signs(&p), [(3, 0), (4, 0)]);
+    // Satır silinince altındaki yerine geçer; aradan silinenler gider.
+    t.keys("up ctrl+k");
+    assert_eq!(t.a.debug_signs(&p), [(3, 0)]);
+    t.a.toggle_breakpoint(&p, 1);
+    t.keys("ctrl+home shift+down shift+down shift+down delete");
+    assert_eq!(t.a.debug_signs(&p), [(0, 0)]);
+    t.keys("ctrl+z");
+    t.a.breakpoints.clear();
+    t.a.toggle_breakpoint(&p, 3);
+    t.keys("ctrl+s");
+    assert_eq!(State::load().breakpoints[&p].iter().copied().collect::<Vec<_>>(), [3]);
+    // Panelde listelenir, Delete kaldırır.
+    t.keys("alt+8");
+    shows(&mut t, "a.py:4");
+    t.keys("end delete");
+    assert!(t.a.breakpoints.is_empty() && State::load().breakpoints.is_empty());
+    // Sürüklemek satır seçer.
+    t.keys("esc");
+    let (x, y) = t.find("c = 3");
+    t.mouse(MouseEventKind::Down(MouseButton::Left), x - 3, y, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Drag(MouseButton::Left), x - 3, y + 1, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Up(MouseButton::Left), x - 3, y + 1, KeyModifiers::NONE);
+    assert!(t.a.current_doc().unwrap().d.buffer.selected_text().unwrap().starts_with("c = 3\nd"));
+    assert!(t.a.breakpoints.is_empty());
+    // Hata ayıklanamayan dosyada numara satır seçer.
+    t.a.open(&t.path("n.md"), None);
+    t.draw();
+    t.keys("f9");
+    assert!(t.toast().contains("ayıklanamıyor") && t.a.breakpoints.is_empty());
+}
+
+/// C programı gerçek gdb ile: durma, adım, içine girme, değişkenler, bitiş.
+#[cfg(target_os = "linux")]
+#[test]
+fn debug_c_program() {
+    let env = crate::run::Env::system();
+    let src = "#include <stdio.h>\nstruct P { int x, y; };\nstatic int kare(int n) {\n    int r = n * n;\n    return r;\n}\nint main(void) {\n    struct P p = {3, 4};\n    int t = kare(p.x);\n    t += p.y;\n    printf(\"sonuc %d\\n\", t);\n    return 0;\n}\n";
+    let mut t = T::new(&[("a.c", src)], 140, 40);
+    t.a.open(&t.path("a.c"), None);
+    t.draw();
+    let probe = crate::debug::Plan {
+        dir: t.a.root.clone(),
+        kind: crate::debug::Kind::Native {
+            build: String::new(),
+            find: crate::debug::Find::Path("x".into()),
+            args: Vec::new(),
+        },
+    };
+    let ready =
+        crate::debug::native(&probe, Path::new("x"), None, &env).is_ok_and(|l| l.name == "gdb");
+    if !ready || env.which("cc").is_none() {
+        return;
+    }
+    let p = t.path("a.c");
+    t.a.toggle_breakpoint(&p, 8);
+    let side = (t.a.panel, t.a.side());
+    t.keys("ctrl+f5");
+    stopped_at(&mut t, 9);
+    assert!(t.a.panel == Panel::Debug && t.a.focus == Focus::Editor);
+    // Yapının içi açılır; sonraki duruşlarda açık kalır.
+    shows(&mut t, "▸ p");
+    t.click_on("▸ p");
+    shows(&mut t, "y = 4");
+    t.keys("f11");
+    stopped_at(&mut t, 4);
+    shows(&mut t, "n = 3");
+    assert!(t.screen().contains("kare") && t.screen().contains("main"), "{}", t.screen());
+    t.keys("shift+f11");
+    stopped_at(&mut t, 9);
+    t.keys("f10");
+    stopped_at(&mut t, 10);
+    t.keys("f10");
+    stopped_at(&mut t, 11);
+    shows(&mut t, "t = 13");
+    shows(&mut t, "y = 4");
+    // Açıklama göster, sözcüğün değerini yazar.
+    t.a.goto_line(11, 27);
+    t.keys("alt+h");
+    t.within(10, "değer", |t| t.a.hover.as_ref().is_some_and(|h| h.contains(&"13".into())));
+    t.keys("esc f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    t.within(10, "çıktı", |t| t.a.terms.last().unwrap().screen().contents().contains("Bitti"));
+    let out = t.a.terms.last().unwrap().screen().contents();
+    assert!(out.contains("sonuc 13"), "{out}");
+    // Fazladan basılan F10 yont'u kapatmaz; panel eski hâline döner.
+    t.keys("f10");
+    assert!(!t.a.quit && t.a.overlay.is_none());
+    assert_eq!((t.a.panel, t.a.side()), side);
+    // Sonsuz döngü durdurulur.
+    t.settle();
+    t.a.breakpoints.clear();
+    let d = t.a.current_doc().unwrap();
+    d.d.buffer.reload(&src.replace("t += p.y;", "for (;;) t = p.y;"));
+    d.d.buffer.mark_unsaved();
+    t.keys("ctrl+s ctrl+f5");
+    t.within(30, "çalışma", |t| t.a.debugging());
+    t.settle();
+    t.settle();
+    t.keys("f5");
+    t.within(20, "duraklama", |t| t.a.debug_stopped());
+    t.keys("shift+f5");
+    t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+}
+
+/// Python gerçek `debugpy` ile: indirme sorusu, terminalde girdi, değişkenler, hatada durma.
+/// İnternetten indirdiği için elle çalıştırılır: `cargo test --lib debug_python -- --ignored`.
+#[test]
+#[ignore]
+fn debug_python_program() {
+    let src = "def topla(v):\n    s = 0\n    for x in v:\n        s += x\n    return s\n\nad = input('ad? ')\nd = {'a': [1, 2], 'ad': ad}\nprint('sonuc', topla([1, 2, 3]), d['ad'])\nprint(d['yok'])\n";
+    let mut t = T::new(&[("iki söz/a.py", src)], 140, 40);
+    let p = t.path("iki söz/a.py");
+    t.a.open(&p, None);
+    t.draw();
+    t.a.toggle_breakpoint(&p, 3);
+    t.keys("ctrl+f5");
+    t.within(20, "indirme sorusu", |t| t.a.overlay.is_some());
+    t.draw();
+    assert!(t.screen().contains("debugpy") && t.screen().contains("PyPI"), "{}", t.screen());
+    t.keys("enter");
+    t.within(90, "soru", |t| {
+        t.a.terms.first().is_some_and(|x| x.screen().contents().contains("ad?"))
+    });
+    // Girdi programın terminaline yazılır.
+    t.a.focus = Focus::Terminal;
+    t.text("Ayşe").keys("enter");
+    stopped_at(&mut t, 4);
+    shows(&mut t, "s = 0");
+    assert!(t.screen().contains("topla  a.py:4"), "{}", t.screen());
+    t.a.breakpoints.clear();
+    t.keys("f10");
+    stopped_at(&mut t, 3);
+    t.a.act(Act::Breakpoint(p.clone(), 9));
+    t.keys("f5");
+    stopped_at(&mut t, 10);
+    shows(&mut t, "▸ d");
+    t.click_on("▸ d");
+    shows(&mut t, "'Ayşe'");
+    assert!(t.a.terms[0].screen().contents().contains("sonuc 6 Ayşe"));
+    // Yakalanmayan hatada durur ve nedenini yazar.
+    t.keys("f5");
+    shows(&mut t, "KeyError: 'yok'");
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    t.within(20, "çıktı", |t| {
+        t.a.terms.first().unwrap().screen().contents().contains("Hata kodu")
+    });
+}
+
+/// Rust programı: derleme terminalde görünür, `Vec` okunur gösterilir. Uzun sürdüğü için elle çalıştırılır.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn debug_rust_program() {
+    let toml = "[package]\nname = \"ana\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    let src = "fn main() {\n    let v = vec![1, 2, 3];\n    let s = String::from(\"merhaba\");\n    let t: i32 = v.iter().sum();\n    println!(\"{t} {s}\");\n}\n";
+    let mut t = T::new(&[("Cargo.toml", toml), ("src/main.rs", src)], 140, 40);
+    let p = t.path("src/main.rs");
+    t.a.open(&p, None);
+    t.draw();
+    t.a.toggle_breakpoint(&p, 3);
+    t.keys("ctrl+f5");
+    stopped_at(&mut t, 4);
+    shows(&mut t, "size=3");
+    shows(&mut t, "\"merhaba\"");
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    // Derlenmeyen kodda oturum başlamaz, hata terminalde durur.
+    let d = t.a.current_doc().unwrap();
+    d.d.buffer.reload("fn main() { bozuk }\n");
+    d.d.buffer.mark_unsaved();
+    t.keys("ctrl+s ctrl+f5");
+    t.within(40, "derleme hatası", |t| {
+        t.a.terms.last().is_some_and(|x| x.screen().contents().contains("Hata kodu"))
+    });
+    assert!(!t.a.debugging() && !t.a.is_running());
+}
+
+/// Godot projesi: penceresiz düzenleyiciyle başlar, GDScript değişkenleri okunur. Godot kurulu olan
+/// bilgisayarda elle çalıştırılır.
+#[test]
+#[ignore]
+fn debug_godot_project() {
+    let project = "config_version=5\n[application]\nconfig/name=\"t\"\nrun/main_scene=\"res://m.tscn\"\nconfig/features=PackedStringArray(\"4.7\")\n[rendering]\nrenderer/rendering_method=\"gl_compatibility\"\n";
+    let scene = "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://m.gd\" id=\"1\"]\n[node name=\"M\" type=\"Node\"]\nscript = ExtResource(\"1\")\n";
+    let src = "extends Node\nvar can = 7\nfunc kare(n):\n\tvar r = n * n\n\treturn r\nfunc _ready():\n\tvar x = 41\n\tvar l = [1, 2]\n\tx += kare(3)\n\tprint(\"sonuc \", x, l)\n\tawait get_tree().create_timer(0.3).timeout\n\tget_tree().quit()\n";
+    let mut t = T::new(&[("project.godot", project), ("m.tscn", scene), ("m.gd", src)], 140, 40);
+    let p = t.path("m.gd");
+    t.a.open(&p, None);
+    t.draw();
+    t.a.toggle_breakpoint(&p, 8);
+    t.keys("shift+f5").text("Hata ayıkla");
+    t.keys("enter");
+    stopped_at(&mut t, 9);
+    shows(&mut t, "x = 41");
+    shows(&mut t, "can = 7");
+    t.keys("f11");
+    stopped_at(&mut t, 4);
+    shows(&mut t, "n = 3");
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    let out = t.a.terms.last().unwrap().screen().contents();
+    assert!(out.contains("sonuc 50"), "{out}");
+}

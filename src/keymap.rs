@@ -124,8 +124,16 @@ commands! {
     ShowGraph, "graf-paneli", "Panel: Bağlam grafı", "Panel: Context graph", ["alt+5"];
     ShowChanges, "degisiklikler", "Panel: Dosya değişimleri", "Panel: File changes", ["alt+6"];
     ShowProblems, "sorunlar", "Panel: Sorunlar", "Panel: Problems", ["alt+7"];
+    ShowDebug, "", "Panel: Hata ayıklama", "Panel: Debug", ["alt+8"];
     Run, "calistir", "Çalıştır: Projeyi çalıştır / durdur", "Run: Start / stop the project", ["f5"];
     RunPick, "calistir-sec", "Çalıştır: Komut seç…", "Run: Choose a command…", ["shift+f5"];
+    Debug, "", "Çalıştır: Hata ayıkla", "Run: Debug", ["ctrl+f5"];
+    Breakpoint, "", "Hata ayıklama: Breakpoint koy / kaldır", "Debug: Toggle breakpoint", ["f9"];
+    DebugContinue, "", "Hata ayıklama: Sürdür / duraklat (F5)", "Debug: Continue / pause (F5)", [];
+    StepOver, "", "Hata ayıklama: Sonraki satır (F10)", "Debug: Step over (F10)", [];
+    StepIn, "", "Hata ayıklama: İçine gir", "Debug: Step into", ["f11"];
+    StepOut, "", "Hata ayıklama: Dışına çık", "Debug: Step out", ["shift+f11"];
+    DebugStop, "", "Hata ayıklama: Durdur (Shift+F5)", "Debug: Stop (Shift+F5)", [];
     PythonEnv, "", "Python: Sürüm ve sanal ortam…", "Python: Version and environment…", [];
     Manage, "", "Dosya: Temalar ve diller…", "File: Themes and languages…", [];
     AddTheme, "", "Görünüm: Yeni tema…", "View: New theme…", [];
@@ -143,7 +151,7 @@ commands! {
     Rename, "yeniden-adlandir", "Kod: Yeniden adlandır…", "Code: Rename…", ["f8"];
     Hover, "aciklama", "Kod: Açıklama göster", "Code: Show info", ["alt+h"];
     Complete, "tamamla", "Kod: Tamamla", "Code: Complete", ["ctrl+space"];
-    NextProblem, "sonraki-sorun", "Kod: Sonraki sorun", "Code: Next problem", ["f9"];
+    NextProblem, "sonraki-sorun", "Kod: Sonraki sorun", "Code: Next problem", ["shift+f9"];
     CopyContext, "baglam-kopyala", "Graf: AI bağlamını kopyala", "Graph: Copy AI context", ["alt+b"];
     SendContext, "baglam-yapistir", "Graf: AI bağlamını terminale yapıştır", "Graph: Paste AI context into terminal", ["alt+g"];
     Commit, "commit", "Git: Commit…", "Git: Commit…", [];

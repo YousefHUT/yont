@@ -1,6 +1,7 @@
 //! Uygulama durumu. Durumun tek sahibi ana iş parçacığıdır; arka plan işleri `Msg` ile döner.
 
 pub mod actions;
+pub mod debug;
 pub mod editor_view;
 pub mod hexview;
 pub mod input;
@@ -72,10 +73,12 @@ pub enum Panel {
     Changes,
     /// Dil sunucusunun bulduğu sorunlar.
     Problems,
+    /// Hata ayıklama: değişkenler, çağrı yığını, breakpoint'ler.
+    Debug,
 }
 
 /// Panellerin oturum dosyasındaki adı ve 0.5 ile öncesinin yazdığı eski adı.
-const PANELS: [(&str, &str, Panel); 7] = [
+const PANELS: [(&str, &str, Panel); 8] = [
     ("files", "dosyalar", Panel::Files),
     ("outline", "ozet", Panel::Outline),
     ("search", "arama", Panel::Search),
@@ -83,6 +86,7 @@ const PANELS: [(&str, &str, Panel); 7] = [
     ("graph", "graf", Panel::Graph),
     ("changes", "degisimler", Panel::Changes),
     ("problems", "sorunlar", Panel::Problems),
+    ("debug", "debug", Panel::Debug),
 ];
 
 /// Tıklanabilir ya da listeden seçilebilir her iş.
@@ -150,6 +154,16 @@ pub enum Act {
     ManageItem(PathBuf),
     /// Python'u seçer; `None` seçimi kaldırır.
     PythonSet(Option<PathBuf>),
+    /// Listedeki seçeneği hata ayıklayarak başlatır.
+    DebugChoice(usize),
+    /// Çağrı yığınındaki çağrıyı seçer.
+    DebugFrame(usize),
+    /// Değişkeni açar ya da kapatır; ağaçtaki yeri.
+    DebugVar(Vec<usize>),
+    /// Python hata ayıklayıcısını indirir.
+    DebugInstall,
+    /// Satıra breakpoint koyar ya da kaldırır.
+    Breakpoint(PathBuf, usize),
     /// Python'u silinmiş ortam için seçenekleri açar.
     PythonBroken(PathBuf),
     /// Ortamı verilen Python'a bağlar: (ortamdaki program, kurulu Python).
@@ -721,12 +735,18 @@ pub struct App {
     drag: Option<input::Drag>,
     /// Sürüklenen sekmenin bırakılacağı yer: (bölme, sıra).
     pub drop: Option<(usize, usize)>,
+    /// Satır numarasına basıldı; sürüklenmeden bırakılırsa breakpoint konacak dosya.
+    gutter: Option<PathBuf>,
     /// Son tık: (an, sütun, satır, art arda tık sayısı).
     click: Option<(Instant, u16, u16, u8)>,
     /// Verilen son kimlik.
     next_id: u64,
     /// Kullanıcının dil paketleri.
     pub packs: Arc<Vec<crate::packs::Pack>>,
+    /// Hata ayıklama.
+    pub debug: debug::DebugState,
+    /// Dosyalardaki breakpoint'ler.
+    pub breakpoints: debug::Breakpoints,
     /// Vim kipleri.
     vim: vim::VimState,
     /// Durum satırında gösterilen Python.
@@ -783,6 +803,7 @@ impl App {
         let (keys, key_warn) = Keymap::new(&cfg.keys);
         theme::load(&theme::dir());
         let theme = theme::by_name(state.theme.as_deref().unwrap_or(&cfg.theme));
+        let breakpoints = state.breakpoints.clone();
         let mut a = Self {
             high: Highlighter::spawn(tx.clone(), theme.syntax),
             // Klasörsüz ekranda taranacak bir şey yoktur; kanalın alıcısı hemen düşer.
@@ -829,6 +850,8 @@ impl App {
             space_sel: None,
             python: None,
             vim: Default::default(),
+            debug: Default::default(),
+            breakpoints,
             pythons: Vec::new(),
             python_busy: false,
             lists: HashMap::new(),
@@ -888,6 +911,7 @@ impl App {
             drag: None,
             drop: None,
             click: None,
+            gutter: None,
             next_id: 1,
             packs: Arc::default(),
             running: None,
@@ -1361,6 +1385,7 @@ impl App {
     /// Düzenlemeden sonra renk, işaret ve arama durumunu günceller.
     pub fn after_edit(&mut self) {
         let mut touched = false;
+        let mut moved = Vec::new();
         for d in &mut self.docs {
             let ch = d.d.buffer.take_changes();
             let marks = d.d.new_marks.take();
@@ -1379,6 +1404,7 @@ impl App {
                 shift(&mut d.hl, c, &empty);
                 d.hl_log.push((v, c));
                 d.d.shift_marks(c);
+                moved.extend(d.d.path.clone().map(|p| (p, c)));
                 for h in &mut d.hunks {
                     if h.new.start > c.line {
                         let s = |x: usize| (x + c.added).saturating_sub(c.removed);
@@ -1406,6 +1432,9 @@ impl App {
             } else {
                 d.hl_log.clear();
             }
+        }
+        for (p, c) in moved {
+            self.shift_breakpoints(&p, c);
         }
         if touched {
             self.recovery_due.get_or_insert(Instant::now() + Duration::from_secs(2));
@@ -1502,9 +1531,7 @@ impl App {
                 }
             }
             Msg::TermExit { id, code } => {
-                if !self.run_ended(id, code) {
-                    self.drop_term(id);
-                }
+                self.term_exit(id, code);
             }
             Msg::Graph(g) => {
                 self.graph = g;
@@ -1514,6 +1541,7 @@ impl App {
                 }
             }
             Msg::Lsp { id, msg } => self.lsp_msg(id, msg),
+            Msg::Dap { id, msg } => self.dap_msg(id, msg),
         }
         self.after_edit();
     }
@@ -1686,6 +1714,7 @@ impl App {
             .iter()
             .map(|t| t.2)
             .chain(self.recovery_due)
+            .chain(self.debug_deadline())
             .chain(self.run_deadline())
             .collect();
         if let Some(d) = self.outline_doc()
@@ -1754,6 +1783,7 @@ impl App {
         }
         self.lsp_flush(false);
         self.run_tick();
+        self.debug_tick();
         self.update_outline();
     }
 

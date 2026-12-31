@@ -3,6 +3,8 @@
 pub mod app;
 pub mod cli;
 pub mod config;
+pub mod dap;
+pub mod debug;
 pub mod document;
 pub mod git;
 pub mod graph;
@@ -76,6 +78,13 @@ pub enum Msg {
         /// Sunucunun kimliği.
         id: u64,
         /// Sunucunun gönderdiği JSON.
+        msg: Option<serde_json::Value>,
+    },
+    /// Hata ayıklayıcının mesajı; `None`: bağlantı kapandı.
+    Dap {
+        /// Oturumun kimliği.
+        id: u64,
+        /// Gelen JSON.
         msg: Option<serde_json::Value>,
     },
     /// Kurulan bağlam grafı.

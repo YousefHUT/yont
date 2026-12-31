@@ -346,6 +346,10 @@ pub struct State {
     pub full_menu: Option<bool>,
     /// Çalıştır düğmesinin proje başına hatırladığı komut.
     pub runs: BTreeMap<PathBuf, crate::app::run::Saved>,
+    /// Hata ayıklamanın proje başına hatırladığı komut.
+    pub debugs: BTreeMap<PathBuf, crate::app::run::Saved>,
+    /// Dosyalardaki breakpoint satırları.
+    pub breakpoints: crate::app::debug::Breakpoints,
     /// Çalışma alanı başına seçilmiş Python.
     pub pythons: BTreeMap<PathBuf, PathBuf>,
     /// Terminalde kullanılması istenmeyen, kendiliğinden bulunmuş ortamlar.

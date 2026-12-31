@@ -290,6 +290,14 @@ impl Terminal {
         self.parser.callbacks_mut().colors = [c(fg), c(bg)];
     }
 
+    /// Terminalin aygıt yolu, ör. `/dev/pts/3`; Windows'ta yoktur.
+    pub fn tty(&self) -> Option<std::path::PathBuf> {
+        #[cfg(unix)]
+        return self.master.tty_name();
+        #[cfg(not(unix))]
+        None
+    }
+
     /// Ekranın içeriği.
     pub fn screen(&self) -> &vt100::Screen {
         self.parser.screen()

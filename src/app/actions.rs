@@ -457,6 +457,14 @@ impl App {
             C::ShowOutline => self.show_panel(Panel::Outline),
             C::ShowProblems => self.show_panel(Panel::Problems),
             C::PythonEnv => self.python_menu(),
+            C::Debug => self.debug_button(),
+            C::Breakpoint => self.breakpoint_here(),
+            C::DebugContinue => self.debug_continue(),
+            C::DebugStop => self.debug_stop(),
+            C::StepOver => self.debug_step("next"),
+            C::StepIn => self.debug_step("stepIn"),
+            C::StepOut => self.debug_step("stepOut"),
+            C::ShowDebug => self.show_panel(Panel::Debug),
             C::Terminal => {
                 if self.term_open && (self.focus == Focus::Terminal || self.terms.is_empty()) {
                     self.term_open = false;
@@ -508,7 +516,7 @@ impl App {
                 None => {}
             },
             C::Hover => {
-                if !self.lsp_ask(Req2::Hover, serde_json::Value::Null) {
+                if !self.debug_hover() && !self.lsp_ask(Req2::Hover, serde_json::Value::Null) {
                     self.say(
                         Level::Info,
                         s!(
@@ -850,6 +858,7 @@ impl App {
                 d.d.marks.clear();
                 if let Some(p) = path {
                     self.mark_own(&p);
+                    self.breakpoints_saved(&p);
                     for c in self.lsp.values_mut() {
                         c.saved(&p);
                     }
@@ -2717,6 +2726,11 @@ impl App {
             Act::PythonSet(p) => self.python_set(p),
             Act::PythonBroken(p) => self.python_broken(p),
             Act::PythonRepair(e, b) => self.python_repair(e, b),
+            Act::DebugChoice(i) => self.debug_choice(i),
+            Act::DebugFrame(i) => self.debug_frame(i),
+            Act::DebugVar(p) => self.debug_var(p),
+            Act::DebugInstall => self.debug_install(),
+            Act::Breakpoint(p, l) => self.toggle_breakpoint(&p, l),
             Act::PythonNew => self.python_new(),
             Act::PythonName(p) => self.python_ask_name(p),
             Act::PythonAsk => self.python_ask_path(),
