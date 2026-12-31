@@ -146,3 +146,19 @@ version = "2.0.0"
 size = 21
 source = "npm · MIT"
 schemas = true
+
+[[server]]
+name = "zls"
+command = ["zls"]
+languages = { zig = "zig", zon = "zig" }
+version = "0.17.1"
+size = 14
+source = "GitHub · MIT"
+
+[[server]]
+name = "phpactor"
+command = ["phpactor", "language-server"]
+languages = { php = "php", phtml = "php" }
+version = "2026.11.22.0"
+size = 5
+source = "GitHub · MIT"

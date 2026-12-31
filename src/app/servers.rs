@@ -49,6 +49,12 @@ impl App {
             let state = if on { s!("çalışıyor", "running") } else { s!("hazır", "ready") };
             items.push(Item::new(format!("✓ {name}: {state}"), at, Act::None));
             items.push(Item::new(s!("Yeniden başlat", "Restart"), "", Act::ServerRestart));
+        } else if let Some(why) = server.unfit() {
+            items.push(Item::new(
+                f!("{name} kurulamaz", "{name} cannot be installed"; name),
+                why,
+                Act::None,
+            ));
         } else if server.can_install() {
             items.push(Item::new(
                 f!("Tamamlamayı kur: {name}", "Install completion: {name}"; name),

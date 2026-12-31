@@ -259,6 +259,7 @@ impl Client {
                     .map(|p| crate::python::vars(p, std::env::var_os("PATH")))
                     .unwrap_or_default(),
             )
+            .envs(setup.env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

@@ -5,7 +5,7 @@
 //! kurulum betikleri çalıştırılmaz.
 
 use crate::run::Env;
-use crate::{config, s};
+use crate::{config, f, fetch, s};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -54,6 +54,8 @@ pub struct Setup {
     pub settings: Value,
     /// Tamamlama desteğini bildirmese de sorulur; bunlar tamamlamayı açan karakterlerdir.
     pub triggers: String,
+    /// Ek ortam değişkenleri.
+    pub env: Vec<(String, std::ffi::OsString)>,
 }
 
 /// Bir dosya için bulunan sunucu.
@@ -156,7 +158,12 @@ pub fn find(
             .or_else(|| Env::system().which(name).map(|p| (p, Place::System)))
             .filter(|_| !s.own)
             .or_else(|| s.installed().map(|p| (p, Place::Yont)))?;
-        let mut cmd = vec![path.to_string_lossy().into_owned()];
+        let mut cmd = Vec::new();
+        // Phar dosyasını PHP çalıştırır.
+        if path.extension().is_some_and(|e| e == "phar") {
+            cmd.push(Env::system().which("php")?.to_string_lossy().into_owned());
+        }
+        cmd.push(path.to_string_lossy().into_owned());
         cmd.extend(s.command[1..].iter().cloned());
         Some(Found { lang: lang(Some(s)), cmd, place, server: Some(s) })
     })
@@ -189,7 +196,35 @@ pub fn remove(dir: &Path) -> std::io::Result<()> {
 impl Server {
     /// yont bu sunucuyu kurabilir.
     pub fn can_install(&self) -> bool {
-        !self.version.is_empty() && LOCKS.iter().any(|l| l.0 == self.package())
+        !self.version.is_empty()
+            && (LOCKS.iter().any(|l| l.0 == self.package()) || self.download().is_some())
+    }
+
+    /// Tek dosya olarak indirilen sunucunun paketi; npm'den kurulanlarda yoktur.
+    fn download(&self) -> Option<fetch::Package> {
+        match self.name.as_str() {
+            "zls" => fetch::zls(),
+            "phpactor" => Some(fetch::PHPACTOR),
+            _ => None,
+        }
+    }
+
+    /// Sunucunun bu bilgisayardaki dille neden çalışmayacağı; sorun yoksa `None`.
+    pub fn unfit(&self) -> Option<String> {
+        if self.name != "zls" {
+            return None;
+        }
+        // Zig sunucusu yalnızca aynı ara sürümdeki derleyiciyle çalışır.
+        let short = |v: &str| v.trim().splitn(3, '.').take(2).collect::<Vec<_>>().join(".");
+        let want = short(&self.version);
+        let Some(zig) = Env::system().which("zig") else {
+            return Some(s!("önce Zig kurulmalı", "install Zig first").into());
+        };
+        let o = Command::new(zig).arg("version").stdin(Stdio::null()).output().ok()?;
+        let have = short(&String::from_utf8_lossy(&o.stdout));
+        (have != want).then(|| {
+            f!("Zig {want} ister, sendeki {have}", "needs Zig {want}, you have {have}"; want, have)
+        })
     }
 
     /// Kurulan paketin adı.
@@ -212,11 +247,15 @@ impl Server {
                 json!({"schemaStore": {"enable": false}, "kubernetesCRDStore": {"enable": false}});
             settings["http"] = json!({"proxy": "http://127.0.0.1:9", "proxyStrictSSL": true});
         }
-        Setup { options, settings, triggers: self.triggers.clone() }
+        let env = if self.name == "phpactor" { php_env() } else { Vec::new() };
+        Setup { options, settings, triggers: self.triggers.clone(), env }
     }
 
     /// Önbellekteki klasörü.
     pub fn dir(&self) -> PathBuf {
+        if let Some(p) = self.download() {
+            return p.dir();
+        }
         config::cache_dir().join("tools").join(format!("{}-{}", self.package(), self.version))
     }
 
@@ -225,11 +264,17 @@ impl Server {
         if !self.can_install() {
             return None;
         }
+        if let Some(p) = self.download() {
+            return p.installed();
+        }
         in_dir(&self.dir().join("node_modules/.bin"), self.command.first()?)
     }
 
     /// Sunucuyu `dir` klasörüne kurar. Yarım kalırsa geride bir şey bırakmaz.
     pub fn install(&self, dir: &Path, env: &Env) -> Result<(), String> {
+        if let Some(p) = self.download() {
+            return p.install(dir, env);
+        }
         let lock = LOCKS.iter().find(|l| l.0 == self.package()).ok_or("npm")?.1;
         let npm = env.which("npm").ok_or(s!(
             "npm bulunamadı; önce Node.js kurulmalı",
@@ -270,6 +315,24 @@ impl Server {
         let name = self.command.first().map_or("", String::as_str);
         in_dir(&to.join("node_modules/.bin"), name).map(|_| ()).ok_or_else(|| name.to_string())
     }
+}
+
+/// Phpactor'ın istediği `iconv` eklentisi kapalıysa yalnızca onun süreçlerinde açan ortam değişkeni.
+fn php_env() -> Vec<(String, std::ffi::OsString)> {
+    let Some(php) = Env::system().which("php") else { return Vec::new() };
+    let test = "exit(extension_loaded('iconv') ? 0 : 1);";
+    let mut c = Command::new(php);
+    c.args(["-r", test]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    if c.status().is_ok_and(|s| s.success()) {
+        return Vec::new();
+    }
+    let dir = config::cache_dir().join("php");
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(dir.join("iconv.ini"), "extension=iconv\n");
+    // Baştaki boş yol PHP'nin kendi ayar klasörünü korur.
+    let mut paths = std::ffi::OsString::from(if cfg!(windows) { ";" } else { ":" });
+    paths.push(&dir);
+    vec![("PHP_INI_SCAN_DIR".into(), paths)]
 }
 
 /// `npm`'in hata çıktısından kullanıcıya gösterilecek satır.

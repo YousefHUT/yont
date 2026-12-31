@@ -3019,6 +3019,8 @@ fn install_every_server() {
         ("a.json", "{\"$schema\": \"https://json.schemastore.org/package\", \"x\": 1,}\n"),
         ("a.yaml", "a: 1\n b: 2\n"),
         ("docker-compose.yml", "\n"),
+        ("a.zig", "const std = @import(\"std\");\nfn f() void {\n    std.debug.pr\n}\n"),
+        ("a.php", "<?php\nclass Tas { public int $boy = 1; }\n$t = new Tas();\n$t->\nfoo(;\n"),
     ];
     // Şema kalıpları adı noktayla başlayan klasörleri atlar; geçici klasöre düz ad verilir.
     let dir = tempfile::Builder::new().prefix("yont").tempdir().unwrap();
@@ -3037,6 +3039,8 @@ fn install_every_server() {
         ("a.css", "colon expected", (1, 15), "red"),
         ("a.json", "Trailing comma", (1, 1), ""),
         ("a.yaml", "mapping", (1, 1), ""),
+        ("a.zig", "expected ';'", (3, 17), "print"),
+        ("a.php", "syntax error", (4, 5), "boy"),
     ] {
         let p = t.path(f);
         t.a.open(&p, None);
@@ -3065,7 +3069,7 @@ fn install_every_server() {
     t.a.open(&t.path("b.js"), None);
     t.settle();
     // HTML, CSS ve JSON aynı paketi paylaşır.
-    assert_eq!(crate::servers::downloads().len(), 4);
+    assert_eq!(crate::servers::downloads().len(), 6);
     // Şemalar açılınca docker-compose alanları önerilir.
     t.a.open(&t.path("docker-compose.yml"), None);
     if std::env::var_os("YONT_TEST_OFFLINE").is_none() {

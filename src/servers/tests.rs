@@ -14,6 +14,10 @@ fn table_and_locks() {
             continue;
         }
         assert!(s.size > 0 && !s.source.is_empty());
+        if let Some(p) = s.download() {
+            assert!(p.dir().to_string_lossy().ends_with(&s.version), "{}", s.name);
+            continue;
+        }
         let lock = LOCKS.iter().find(|l| l.0 == s.package()).unwrap().1;
         let v: serde_json::Value = serde_json::from_str(lock).unwrap();
         let all = v["packages"].as_object().unwrap();
