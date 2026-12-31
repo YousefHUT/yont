@@ -3083,3 +3083,112 @@ fn install_every_server() {
         crate::servers::remove(&d).unwrap();
     }
 }
+
+/// Hata ayıklanan programa girdi yazar, breakpoint'te değerleri denetler, programı bitirir.
+#[cfg(unix)]
+fn input_flow(t: &mut T, file: &str, line: usize, values: &[&str], end: &[&str]) {
+    let p = t.path(file);
+    t.a.open(&p, None);
+    t.a.breakpoints.clear();
+    t.a.toggle_breakpoint(&p, line - 1);
+    t.draw();
+    t.keys("ctrl+f5");
+    t.within(60, "indirme sorusu ya da oturum", |t| {
+        t.a.overlay.is_some() || t.a.debugging() || t.a.is_running()
+    });
+    if t.a.overlay.is_some() {
+        t.draw();
+        assert!(t.screen().contains("indirilsin mi"), "{}", t.screen());
+        t.keys("enter");
+    }
+    t.within(90, "oturum", |t| {
+        assert!(t.a.overlay.is_none(), "{}", t.screen());
+        t.a.debugging() && t.a.is_running() && !t.a.terms.is_empty()
+    });
+    t.settle();
+    t.a.focus = Focus::Terminal;
+    t.text("mermer").keys("enter");
+    stopped_at(t, line);
+    for v in values {
+        shows(t, v);
+    }
+    t.keys("f10");
+    t.within(20, "adım", |t| t.a.debug_stopped());
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    t.within(10, "sonuç", |t| {
+        let s = t.a.terms.last().unwrap().screen().contents();
+        end.iter().all(|e| s.contains(e))
+    });
+}
+
+/// Zig programı gerçek gdb ile: dilim, metin, adım; `build.zig` projesi.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn debug_zig_program() {
+    let src = "const std = @import(\"std\");\n\nconst Tas = struct { ad: []const u8, boy: u32 };\n\nfn topla(v: []const u32, t: Tas) u32 {\n    var s: u32 = t.boy;\n    for (v) |x| s += x;\n    return s;\n}\n\npub fn main() u8 {\n    const v = [_]u32{ 10, 20, 30 };\n    const n = topla(&v, .{ .ad = \"mermer\", .boy = 3 });\n    std.debug.print(\"sonuc {d}\\n\", .{n});\n    return @intCast(n - 60);\n}\n";
+    let mut t = T::new(&[("iki söz/a.zig", src)], 140, 44);
+    let p = t.path("iki söz/a.zig");
+    t.a.open(&p, None);
+    t.draw();
+    t.a.toggle_breakpoint(&p, 7);
+    t.keys("ctrl+f5");
+    stopped_at(&mut t, 8);
+    shows(&mut t, "s = 63");
+    t.click_on("▸ v");
+    shows(&mut t, "[1] = 20");
+    t.click_on("▸ t");
+    shows(&mut t, "ad = \"mermer\"");
+    t.keys("f10");
+    t.within(20, "adım", |t| t.a.debug_stopped());
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    t.within(10, "sonuç", |t| {
+        let s = t.a.terms.last().unwrap().screen().contents();
+        s.contains("sonuc 63") && s.contains("Hata kodu 3")
+    });
+}
+
+/// Ruby programı `debug` paketiyle: indirme, girdi, değişken, adım, çıktı. İnternet ister.
+#[cfg(unix)]
+#[test]
+#[ignore]
+fn debug_ruby_program() {
+    let src = "def topla(v, ad)\n  s = 0\n  v.each { |x| s += x }\n  s\nend\n\nad = gets.chomp\nputs \"sonuc #{topla([1, 2, 3], ad)} #{ad}\"\nexit 3\n";
+    let mut t = T::new(&[("iki söz/a.rb", src)], 140, 44);
+    input_flow(
+        &mut t,
+        "iki söz/a.rb",
+        4,
+        &["s = 6", "ad = \"mermer\""],
+        &["sonuc 6 mermer", "Hata kodu 3"],
+    );
+    let s = t.a.terms.last().unwrap().screen().contents();
+    assert!(!s.contains("DEBUGGER"), "{s}");
+    // Sonsuz döngü duraklatılır ve durdurulur.
+    let p = t.path("b.rb");
+    std::fs::write(&p, "n = 0\nloop do\n  n += 1\n  sleep 0.01\nend\n").unwrap();
+    t.a.open(&p, None);
+    t.keys("ctrl+f5 alt+8");
+    shows(&mut t, "Çalışıyor");
+    t.settle();
+    t.keys("shift+f5");
+    t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+}
+
+/// PHP programı Xdebug ile: indirme, girdi, değişken, adım, çıktı. İnternet ister.
+#[cfg(unix)]
+#[test]
+#[ignore]
+fn debug_php_program() {
+    let src = "<?php\nfunction topla(array $v, string $ad): int {\n    $s = 0;\n    foreach ($v as $x) {\n        $s += $x;\n    }\n    return $s;\n}\n$ad = trim(fgets(STDIN));\necho \"sonuc \", topla([1, 2, 3], $ad), \" $ad\\n\";\nexit(3);\n";
+    let mut t = T::new(&[("iki söz/a.php", src)], 140, 44);
+    input_flow(
+        &mut t,
+        "iki söz/a.php",
+        7,
+        &["$s = 6", "$ad = \"mermer\""],
+        &["sonuc 6 mermer", "Hata kodu 3"],
+    );
+}

@@ -23,6 +23,28 @@ pub struct Adapter {
     pub env: Vec<(String, OsString)>,
     /// Verilirse standart akış yerine bu yerel kapıdan konuşulur.
     pub port: Option<u16>,
+    /// Verilirse bu yerel soketten konuşulur; program yont'un terminalinde açılırken beklenir.
+    pub socket: Option<PathBuf>,
+}
+
+/// Bağlantının okunan ve yazılan ucu, bir de kapatması.
+type Wire = (Box<dyn Read + Send>, Box<dyn Write + Send>, Box<dyn FnOnce() + Send>);
+
+/// Yerel kapıya ya da sokete bağlanır.
+fn connect(port: u16, socket: Option<&std::path::Path>) -> std::io::Result<Wire> {
+    #[cfg(unix)]
+    if let Some(p) = socket {
+        let s = std::os::unix::net::UnixStream::connect(p)?;
+        let (r, end) = (s.try_clone()?, s.try_clone()?);
+        let close = move || drop(end.shutdown(std::net::Shutdown::Both));
+        return Ok((Box::new(r), Box::new(s), Box::new(close)));
+    }
+    let _ = socket;
+    let s = TcpStream::connect(("127.0.0.1", port))?;
+    let _ = s.set_nodelay(true);
+    let (r, end) = (s.try_clone()?, s.try_clone()?);
+    let close = move || drop(end.shutdown(std::net::Shutdown::Both));
+    Ok((Box::new(r), Box::new(s), Box::new(close)))
 }
 
 /// Yanıtı beklenen isteğin türü.
@@ -32,6 +54,8 @@ pub enum Ask {
     Init,
     /// Programı başlatma.
     Launch,
+    /// Hazırlık bitti; bekleyen program şimdi başlatılabilir.
+    Configured,
     /// Dosyanın breakpoint'leri.
     Breakpoints(PathBuf),
     /// Çağrı yığını.
@@ -145,11 +169,12 @@ impl Client {
         }
         let (port, own) = (a.port.unwrap_or(0), child.is_some());
         let e2 = errors.clone();
+        let (socket, wait) = (a.socket.clone(), own || a.socket.is_some());
         std::thread::spawn(move || {
             // Kendi başlattığımız program açılana kadar beklenir; açık olana tek deneme yeter.
-            let end = Instant::now() + Duration::from_secs(if own { 40 } else { 0 });
-            let s = loop {
-                match TcpStream::connect(("127.0.0.1", port)) {
+            let end = Instant::now() + Duration::from_secs(if wait { 40 } else { 0 });
+            let (r, w, close) = loop {
+                match connect(port, socket.as_deref()) {
                     Ok(s) => break s,
                     Err(_) if Instant::now() < end => {
                         std::thread::sleep(Duration::from_millis(100));
@@ -161,12 +186,9 @@ impl Client {
                     }
                 }
             };
-            let _ = s.set_nodelay(true);
-            if let Ok(r) = s.try_clone() {
-                std::thread::spawn(move || listen(id, r, &out));
-            }
-            talk(&s, &rx);
-            let _ = s.shutdown(std::net::Shutdown::Both);
+            std::thread::spawn(move || listen(id, r, &out));
+            talk(w, &rx);
+            close();
         });
         Ok(Self::with(id, tx, child, errors))
     }

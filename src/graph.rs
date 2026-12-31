@@ -65,6 +65,12 @@ enum Lang {
     Dart,
     /// GDScript.
     Gd,
+    /// PHP.
+    Php,
+    /// Ruby.
+    Ruby,
+    /// Zig.
+    Zig,
     /// Markdown.
     Md,
 }
@@ -81,6 +87,9 @@ fn lang(path: &str) -> Option<Lang> {
         "java" | "kt" | "kts" => Lang::Java,
         "dart" => Lang::Dart,
         "gd" => Lang::Gd,
+        "php" | "phtml" => Lang::Php,
+        "rb" | "rake" | "gemspec" => Lang::Ruby,
+        "zig" | "zon" => Lang::Zig,
         "md" | "markdown" => Lang::Md,
         _ => return None,
     })
@@ -143,6 +152,24 @@ fn rules(l: Lang) -> &'static Rules {
                 None,
             ),
             (Lang::Gd, r"^\s*(?:static\s+)?(?:func|class|class_name|signal|enum)\s+(\w+)", r#"["'](res://[^"']+)["']"#, None),
+            (
+                Lang::Php,
+                r"^\s*(?:(?:abstract|final|readonly|public|private|protected|static)\s+)*(?:function\s+&?|class\s+|interface\s+|trait\s+|enum\s+)(\w+)",
+                r#"^\s*(?:use\s+(?:function\s+|const\s+)?([\w\\]+)|(?:require|include)(?:_once)?\s*\(?\s*(?:__DIR__\s*\.\s*)?['"]([^'"]+)['"])"#,
+                Some(r"^\s*namespace\s+([\w\\]+)"),
+            ),
+            (
+                Lang::Ruby,
+                r"^\s*(?:(?:private|protected|public|module_function)\s+)?(?:def\s+(?:self\.)?([\w]+[?!=]?)|(?:class|module)\s+([A-Z][\w:]*))",
+                r#"^\s*(?:require_relative|require|load)\s*\(?\s*['"]([^'"]+)['"]"#,
+                None,
+            ),
+            (
+                Lang::Zig,
+                r#"^\s*(?:pub\s+)?(?:(?:export|inline|noinline|extern(?:\s+"[^"]*")?)\s+)*(?:fn\s+(\w+)|const\s+(\w+)\s*=\s*(?:(?:packed|extern)\s+)?(?:struct|enum|union|error|opaque)\b)"#,
+                r#"@import\(\s*"([^"]+\.z(?:ig|on))"\s*\)"#,
+                None,
+            ),
             (Lang::Md, none, none, None),
         ]
         .into_iter()
@@ -201,7 +228,7 @@ fn parse(path: &str, text: &str, idents: bool) -> Facts {
         return f;
     }
     let r = rules(l);
-    let comment = if matches!(l, Lang::Python | Lang::Gd) { "#" } else { "//" };
+    let comment = if matches!(l, Lang::Python | Lang::Gd | Lang::Ruby) { "#" } else { "//" };
     let mut block = false;
     let mut go_import = false;
     let mut pending: Option<(String, usize)> = None;
@@ -263,7 +290,15 @@ fn parse(path: &str, text: &str, idents: bool) -> Facts {
         }
         let mut imported = false;
         for c in r.import.captures_iter(line) {
-            let mut s = c[1].replace(['(', ')'], " ").trim().to_string();
+            let mut s = c
+                .iter()
+                .skip(1)
+                .flatten()
+                .next()
+                .map_or("", |m| m.as_str())
+                .replace(['(', ')'], " ")
+                .trim()
+                .to_string();
             // Dosya içi modüldeki (`mod tests`) `super` dosyanın kendisidir.
             if l == Lang::Rust && line.starts_with([' ', '\t']) && s.starts_with("use super::") {
                 s = s.replacen("super", "self", 1);
@@ -644,6 +679,30 @@ impl<'a> Index<'a> {
                 }
             }
             Lang::Gd => self.suffix(from, s.trim_start_matches("res://")).into_iter().collect(),
+            Lang::Zig => self.get(&join(dir_of(from), s)).into_iter().collect(),
+            Lang::Ruby => {
+                let f = if s.ends_with(".rb") { s.to_string() } else { format!("{s}.rb") };
+                // `require` yolu kitaplık klasöründen, `require_relative` dosyanın yanından başlar.
+                self.get(&join(dir_of(from), &f))
+                    .or_else(|| self.suffix(from, &f))
+                    .into_iter()
+                    .collect()
+            }
+            Lang::Php => {
+                let near = s.trim_start_matches('/');
+                if s.ends_with(".php") {
+                    let own = self.get(&join(dir_of(from), near));
+                    return own.or_else(|| self.suffix(from, near)).into_iter().collect();
+                }
+                // Sınıfın adı dosyanın adıdır; ad alanı klasörlere karşılık gelir.
+                let Some((p, c)) = s.trim_start_matches('\\').rsplit_once('\\') else {
+                    return Vec::new();
+                };
+                let file = format!("{c}.php");
+                let all = self.packages.get(p).into_iter().flatten();
+                let mut own = all.filter(|f| f.rsplit('/').next() == Some(file.as_str()));
+                own.next().map(|f| f.to_string()).into_iter().collect()
+            }
             Lang::Md => {
                 let t = match s.strip_prefix("[[") {
                     Some(f) => Target::Wiki { file: f.into(), heading: None },
@@ -1295,7 +1354,7 @@ mod tests {
 
     /// Dokuz dilde tanımlar ve içe aktarmalar bulunur.
     #[test]
-    fn nine_languages() {
+    fn languages() {
         let g = graph(&[
             (
                 "src/main.rs",
@@ -1346,6 +1405,23 @@ mod tests {
                 "extends Node\nclass_name Oyuncu\nconst M = preload(\"res://silah.gd\")\nfunc zipla() -> void:\n\tpass\n",
             ),
             ("gd/silah.gd", "signal vurdu\n"),
+            (
+                "php/src/Ana.php",
+                "<?php\nnamespace App;\nuse App\\Model\\Tas;\nrequire_once __DIR__ . '/../yardim.php';\nfinal class Ana {\n    public static function calis(): void {}\n}\n",
+            ),
+            ("php/src/Model/Tas.php", "<?php\nnamespace App\\Model;\nenum Tas { case A; }\n"),
+            ("php/yardim.php", "<?php\nfunction yardim() {}\n"),
+            (
+                "rb/ana.rb",
+                "require_relative 'lib/tas'\nrequire 'ek'\n# def yorum\nclass Ana\n  def self.kes?(a)\n  end\nend\n",
+            ),
+            ("rb/lib/tas.rb", "module Tas\nend\n"),
+            ("rb/lib/ek.rb", ""),
+            (
+                "zig/ana.zig",
+                "const std = @import(\"std\");\nconst t = @import(\"tas.zig\");\npub const Kutu = struct { a: u8 };\npub export fn topla(a: u8) u8 {\n}\n",
+            ),
+            ("zig/tas.zig", "const Renk = enum { a };\n"),
             ("docs/a.md", "# Baş\nbak [[b]] ve [kod](../src/main.rs)\n```\n[[yok]]\n```\n"),
             ("docs/b.md", "# B\n"),
         ]);
@@ -1373,6 +1449,12 @@ mod tests {
         assert_eq!(names(&g, "d/lib/a.dart"), ["Widget1", "build"]);
         assert_eq!(imports(&g, "gd/oyuncu.gd"), ["gd/silah.gd"]);
         assert_eq!(names(&g, "gd/oyuncu.gd"), ["Oyuncu", "zipla"]);
+        assert_eq!(imports(&g, "php/src/Ana.php"), ["php/src/Model/Tas.php", "php/yardim.php"]);
+        assert_eq!(names(&g, "php/src/Ana.php"), ["Ana", "calis"]);
+        assert_eq!(imports(&g, "rb/ana.rb"), ["rb/lib/ek.rb", "rb/lib/tas.rb"]);
+        assert_eq!(names(&g, "rb/ana.rb"), ["Ana", "kes?"]);
+        assert_eq!(imports(&g, "zig/ana.zig"), ["zig/tas.zig"]);
+        assert_eq!(names(&g, "zig/ana.zig"), ["Kutu", "topla"]);
         assert_eq!(imports(&g, "docs/a.md"), ["docs/b.md", "src/main.rs"]);
     }
 

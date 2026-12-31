@@ -485,6 +485,40 @@ impl Find<'_> {
         if has("Makefile") || has("makefile") {
             self.make();
         }
+        if has("build.zig") {
+            for t in ["build run", "build test", "build"] {
+                self.add("zig", "", &format!("{{program}} {t}"));
+            }
+        }
+        if self.dir.join("bin/rails").is_file() {
+            self.add("ruby", "Rails", "{program} bin/rails server");
+            self.add("ruby", "", "{program} bin/rails test");
+        } else if has("Rakefile") {
+            self.add("rake", "", "{program}");
+        }
+        if has("artisan") {
+            self.add("php", "Laravel", "{program} artisan serve");
+            self.add("php", "", "{program} artisan test");
+        }
+        if has("composer.json") {
+            let v: serde_json::Value =
+                serde_json::from_str(&self.read("composer.json")).unwrap_or_default();
+            let names = v["scripts"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>());
+            // Composer'ın kendi olaylarına bağlı betikler elle çalıştırılmaz.
+            let own = |n: &&String| !n.starts_with("post-") && !n.starts_with("pre-");
+            for n in names.unwrap_or_default().iter().filter(own).take(12) {
+                self.add("composer", "", &format!("{{program}} run-script {n}"));
+            }
+        }
+        // Genel klasörü `public` olan site, yoksa kökteki `index.php`.
+        let site =
+            ["public", "."].into_iter().find(|d| self.dir.join(d).join("index.php").is_file());
+        // `public` klasörünün kendisi proje değildir; asıl proje üstündedir.
+        let inner = self.dir.ends_with("public");
+        if let Some(d) = site.filter(|_| !has("artisan") && !inner) {
+            let label = s!("Siteyi aç: 127.0.0.1:8000", "Serve the site: 127.0.0.1:8000");
+            self.add("php", label, &format!("{{program}} -S 127.0.0.1:8000 -t {d}"));
+        }
         if has("manage.py") {
             let (t, p) = self.python();
             self.put(&t, p, "Django", "{program} manage.py runserver");
@@ -635,7 +669,10 @@ pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env)
         if !f.out.is_empty() {
             // Projenin yanında açık dosyayı tek başına çalıştırmak da seçenektir.
             if let Some(p) = file.filter(|_| {
-                let own = ["py", "sh", "bash", "js", "mjs", "cjs", "ts", "mts", "cts", "lua"];
+                let own = [
+                    "py", "sh", "bash", "js", "mjs", "cjs", "ts", "mts", "cts", "lua", "rb", "php",
+                    "zig",
+                ];
                 own.contains(&ext.as_str()) || crate::asm::is_asm(&ext)
             }) {
                 let n = f.out.len();
@@ -775,6 +812,15 @@ mod tests {
                     "<Project><OutputType>WinExe</OutputType><UseWPF>true</UseWPF></Project>",
                 ),
                 ("tek/d.cs", ""),
+                ("zig/build.zig", ""),
+                ("zig/src/a.zig", ""),
+                (
+                    "site/composer.json",
+                    "{\"scripts\": {\"kontrol\": \"x\", \"post-install-cmd\": \"y\"}}",
+                ),
+                ("site/public/index.php", ""),
+                ("rails/bin/rails", ""),
+                ("rails/app/a.rb", ""),
                 ("tsx/a.ts", ""),
                 ("tsx/node_modules/tsx/package.json", ""),
                 ("unity/U.csproj", ""),
@@ -822,6 +868,20 @@ mod tests {
             ["dotnet run --project src/Web/Web.csproj", "dotnet test", "dotnet build"]
         );
         assert_eq!(t.at("tek/d.cs", &[]), ["dotnet run {file}"]);
+        assert_eq!(
+            t.at("zig/src/a.zig", &[]),
+            ["zig build run", "zig build test", "zig build", "zig run {file}"]
+        );
+        let v = t.at("site/public/index.php", &[]);
+        assert_eq!(
+            v,
+            [
+                "composer run-script kontrol",
+                "Siteyi aç: 127.0.0.1:8000: php -S 127.0.0.1:8000 -t public",
+                "php {file}"
+            ]
+        );
+        assert_eq!(t.at("rails/app/a.rb", &[])[0], "Rails: ruby bin/rails server");
         assert_eq!(t.at("tsx/a.ts", &[]), ["node --import tsx {file}", "node {file}"]);
         assert!(t.at("unity/Assets/O.cs", &[]).is_empty());
         assert_eq!(t.at("mod/src/M.java", &[])[0], "Oyunu modla aç: gradle runClient");

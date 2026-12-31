@@ -79,6 +79,8 @@ pub struct Session {
     waiting: Vec<(u64, Value)>,
     /// Yeni bağlantıların kurulacağı kapı.
     port: Option<u16>,
+    /// Hazırlık bitince terminalde başlatılacak program.
+    after: Option<debug::Start>,
     /// Başlatma tarifi; Godot'ta açık düzenleyici uygun değilse yenisi denenir.
     plan: Plan,
     /// Penceresiz Godot düzenleyicisini biz açtık.
@@ -462,6 +464,32 @@ impl App {
                 self.run_start(&debug::dotnet_build(&exe, &target), &dir);
                 self.debug.build = self.running.is_some().then_some(plan);
             }
+            Kind::Ruby { .. } => {
+                let p = plan.clone();
+                match debug::ruby(&p) {
+                    // Program hata ayıklayıcıyı kendi içinde açar; yont ona bağlanır.
+                    Ok((start, l)) => match self.debug_program(&start, &plan.dir) {
+                        Ok(()) => self.debug_open(plan, l, false),
+                        Err(e) => self.say(Level::Bad, e),
+                    },
+                    Err(e) => self.say(Level::Bad, e),
+                }
+            }
+            Kind::Php { .. } => {
+                let (p, tool) = (plan.clone(), crate::fetch::PHP_DEBUG.installed());
+                self.job(
+                    move || debug::php(&p, tool, &Env::system()),
+                    move |a, r| match r {
+                        Ok((start, l)) => {
+                            a.debug_open(plan, l, false);
+                            if let Some(d) = a.debug.session.as_mut() {
+                                d.after = Some(start);
+                            }
+                        }
+                        Err(e) => a.say(Level::Bad, e),
+                    },
+                );
+            }
             Kind::Js { .. } => match debug::js(&plan, &Env::system()) {
                 Ok(l) => self.debug_open(plan, l, false),
                 Err(e) => self.say(Level::Bad, e),
@@ -579,11 +607,19 @@ impl App {
         let text = p.map(|p| {
             let name = p.title;
             let size = format!("{:.1}", p.size as f64 / 1e6);
-            f!(
+let text = f!(
                 "Hata ayıklayıcı kurulu değil: {name}.\nGitHub'dan indirilsin mi ({size} MB)? yont'un önbelleğine kurulur,\nprojen değişmez.",
                 "The debugger is not installed: {name}.\nDownload it from GitHub ({size} MB)? It goes into Yont's cache;\nyour project stays as it is.";
                 name, size
-            )
+            );
+            if !p.compiles() {
+                return text;
+            }
+            let more = s!(
+                "Kurulurken paketin C kodu derlenir; bunun için paketin kendi betiği çalışır.",
+                "Installing it compiles C code, which runs the package's own build script."
+            );
+            format!("{text}\n{more}")
         });
         self.confirm(
             text.unwrap_or_else(|| s!(
@@ -649,6 +685,12 @@ impl App {
         Ok(())
     }
 
+    /// Hata ayıklanacak programı terminalde başlatır.
+    fn debug_program(&mut self, start: &debug::Start, dir: &Path) -> Result<(), String> {
+        let args: Vec<&str> = start.1.iter().map(String::as_str).collect();
+        self.debug_terminal(&start.0, &args, dir, &start.2)
+    }
+
     /// Bağlantıyı kurar ve tanışma isteğini gönderir.
     fn debug_open(&mut self, plan: Plan, l: Launch, own: bool) {
         // Python kendi terminalini ister, derlenmiş programınki açıktır; Godot'un çıktısına yer açılır.
@@ -672,6 +714,7 @@ impl App {
             others: Vec::new(),
             waiting: Vec::new(),
             port: l.adapter.port,
+            after: None,
             plan,
             own,
             status: Status::Starting,
@@ -703,6 +746,11 @@ impl App {
             // Ötekilerden biri sürüyorsa oturum onunla devam eder.
             if !d.others.is_empty() && d.kill_at.is_none() {
                 return self.debug_leave();
+            }
+            // Ruby bağlantıyı programdan önce kapatır; çıkış kodu terminalden gelene kadar beklenir.
+            if d.name == "rdbg" && d.status != Status::Starting {
+                d.kill_at.get_or_insert(Instant::now() + Duration::from_secs(5));
+                return;
             }
             // Beklenmedik kopma: neden biliniyorsa söylenir.
             let (name, why) = (d.name, d.client.failure());
@@ -881,6 +929,14 @@ impl App {
                     self.breakpoint_placed(&p, l, &v);
                 }
             }
+            (Ask::Configured, _) => {
+                let Some(start) = d.after.take() else { return };
+                let dir = d.plan.dir.clone();
+                if let Err(e) = self.debug_program(&start, &dir) {
+                    self.debug_end(1);
+                    self.say(Level::Bad, e);
+                }
+            }
             // Örneğin en dıştaki fonksiyonun dışına çıkılamaz; program olduğu yerde duruyordur.
             (Ask::Step, Err(e)) => {
                 d.status = Status::Stopped;
@@ -911,7 +967,7 @@ impl App {
                         let name = text(&v["name"]);
                         // İşlemci yazmaçları ve genel adlar istenince okunur.
                         let first = matches!(hint.as_str(), "locals" | "arguments" | "members")
-                            || matches!(name.as_str(), "Locals" | "Arguments");
+                            || matches!(name.as_str(), "Locals" | "Arguments" | "Local variables");
                         let open = d.open.contains(&format!("/{name}")) || first;
                         let reference = v["variablesReference"].as_i64().unwrap_or(0);
                         Var { name, reference, open, ..Default::default() }
@@ -993,7 +1049,7 @@ impl App {
                     d.client.ask(Ask::Other, "setExceptionBreakpoints", args);
                 }
                 if d.client.can("supportsConfigurationDoneRequest") {
-                    d.client.ask(Ask::Other, "configurationDone", json!({}));
+                    d.client.ask(Ask::Configured, "configurationDone", json!({}));
                 }
             }
             "stopped" => {
@@ -1008,7 +1064,7 @@ impl App {
                 d.reason = if why.is_empty() { text("reason") } else { why.join(": ") };
                 let args = json!({"threadId": d.thread, "startFrame": 0, "levels": 100});
                 d.client.ask(Ask::Stack, "stackTrace", args);
-                if d.crashed && matches!(d.name, "js-debug" | "netcoredbg") {
+                if d.crashed && matches!(d.name, "js-debug" | "netcoredbg" | "php-debug") {
                     d.client.ask(Ask::Why, "exceptionInfo", json!({"threadId": d.thread}));
                 }
             }
@@ -1045,6 +1101,10 @@ impl App {
             // Son çıktı terminale ayrı yoldan, bitiş haberinden sonra ulaşabilir; kısa süre beklenir.
             // Tek süreç bitti; program terminaldeki ilk süreçle birlikte biter.
             "terminated" if d.name == "js-debug" && !d.others.is_empty() => self.debug_leave(),
+            // Program terminalde kapanıyordur; gerçek çıkış kodu terminalden gelir.
+            "terminated" if d.name == "rdbg" => {
+                d.kill_at = Some(Instant::now() + Duration::from_secs(5));
+            }
             "terminated" => {
                 d.exit.get_or_insert(0);
                 let ms = if d.name == "godot" { 400 } else { 150 };
@@ -1244,7 +1304,9 @@ impl App {
     pub fn debug_term_gone(&mut self, id: u64, code: u32) {
         let own = self.running.as_ref().is_some_and(|r| r.term == id);
         // Python ve Node.js'te terminaldeki süreç programın kendisidir.
-        let ends = |d: &Session| matches!(d.name, "debugpy" | "js-debug") || d.machine.remote;
+        let ends = |d: &Session| {
+            matches!(d.name, "debugpy" | "js-debug" | "rdbg" | "php-debug") || d.machine.remote
+        };
         if own && self.debug.session.as_ref().is_some_and(ends) {
             self.debug_end(code);
         }

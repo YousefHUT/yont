@@ -23,6 +23,21 @@ pub struct Package {
     pub size: u64,
     /// Açılınca kullanılacak dosya.
     main: &'static str,
+    /// İnen dosyanın nasıl kurulduğu.
+    how: How,
+}
+
+/// İnen dosyanın nasıl kurulduğu.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum How {
+    /// `tar` ile açılır.
+    Tar,
+    /// Zip; Linux'un `tar`'ı açamadığı için PHP ile açılır.
+    PhpZip,
+    /// Olduğu gibi kullanılır.
+    File,
+    /// Ruby paketi; kurulurken C kodunu derler.
+    Gem,
 }
 
 /// JavaScript ve TypeScript hata ayıklayıcısı; her sistemde aynı dosyadır.
@@ -33,6 +48,7 @@ pub const JS_DEBUG: Package = Package {
     sha256: "e106f4b93e28240a6d02587709c9b243b866f0fa4a2db3fc44d6e7f69bef27d4",
     size: 1_265_567,
     main: "js-debug/src/dapDebugServer.js",
+    how: How::Tar,
 };
 
 /// Bu sistemin .NET hata ayıklayıcısı; hazır dosyası olmayan sistemde `None`.
@@ -65,7 +81,75 @@ pub fn netcoredbg() -> Option<Package> {
         _ => return None,
     };
     let title = "netcoredbg (Samsung)";
-    Some(Package { title, folder: "netcoredbg-3.2.0-1092", url, sha256, size, main })
+    Some(Package { title, folder: "netcoredbg-3.2.0-1092", url, sha256, size, main, how: How::Tar })
+}
+
+/// PHP hata ayıklama bağdaştırıcısı; Xdebug ile konuşur.
+pub const PHP_DEBUG: Package = Package {
+    title: "php-debug (Xdebug)",
+    folder: "php-debug-1.40.2",
+    url: "https://github.com/xdebug/vscode-php-debug/releases/download/v1.40.2/php-debug-1.40.2.vsix",
+    sha256: "17631993fe800083a2fc89a6782c8bf58a79603ad201ddff60d9b59ba2345d5f",
+    size: 1_797_181,
+    main: "extension/out/phpDebug.js",
+    how: How::PhpZip,
+};
+
+/// PHP dil sunucusu.
+pub const PHPACTOR: Package = Package {
+    title: "Phpactor",
+    folder: "phpactor-2026.11.22.0",
+    url: "https://github.com/phpactor/phpactor/releases/download/2026.11.22.0/phpactor.phar",
+    sha256: "1ae84e18348754a94ad28b14d3ec341aded0d2c082be61e155bc33fc42690659",
+    size: 4_816_289,
+    main: "phpactor.phar",
+    how: How::File,
+};
+
+/// Ruby'nin kendi hata ayıklayıcısı.
+pub const RUBY_DEBUG: Package = Package {
+    title: "debug (Ruby)",
+    folder: "ruby-debug-1.13.3",
+    url: "https://rubygems.org/downloads/debug-1.13.3.gem",
+    sha256: "21dacdbe35bcfca030f47f3c6c1888f20524e5afbf4195911f295e6e4eb218dd",
+    size: 122_880,
+    main: "gems/debug-1.13.3/exe/rdbg",
+    how: How::Gem,
+};
+
+/// Bu sistemin Zig dil sunucusu; hazır dosyası olmayan sistemde `None`.
+pub fn zls() -> Option<Package> {
+    let (url, sha256, size) = match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => (
+            "https://github.com/zigtools/zls/releases/download/0.17.1/zls-x86_64-linux.tar.xz",
+            "ea33f60cf1dc01bffd8c3894ebbef1979268b4e3377851fa1beb5366d369c183",
+            4_079_264,
+        ),
+        ("linux", "aarch64") => (
+            "https://github.com/zigtools/zls/releases/download/0.17.1/zls-aarch64-linux.tar.xz",
+            "b3db1b59665c43843dd903c8212c325e140892cb61c474b36745e41129ed5ccc",
+            3_825_212,
+        ),
+        ("macos", "aarch64") => (
+            "https://github.com/zigtools/zls/releases/download/0.17.1/zls-aarch64-macos.tar.xz",
+            "0ffc17bb6192f510f44d0b3a9422928fce3845cf9160f9a4030bf1ddcc8fb459",
+            1_046_620,
+        ),
+        ("macos", "x86_64") => (
+            "https://github.com/zigtools/zls/releases/download/0.17.1/zls-x86_64-macos.tar.xz",
+            "66e6112111b96595c99798560afae25850eaaa0a8537535446c568e6303940ff",
+            1_217_756,
+        ),
+        ("windows", "x86_64") => (
+            "https://github.com/zigtools/zls/releases/download/0.17.1/zls-x86_64-windows.zip",
+            "4944ca5a49d77f9728ed3e30eb052e91e102daab4f70c8a2399e12fabe86533f",
+            4_884_740,
+        ),
+        _ => return None,
+    };
+    let main = if cfg!(windows) { "zls.exe" } else { "zls" };
+    let (title, folder) = ("zls", "zls-0.17.1");
+    Some(Package { title, folder, url, sha256, size, main, how: How::Tar })
 }
 
 /// Dosyanın SHA-256 özeti, onaltılık.
@@ -78,6 +162,11 @@ impl Package {
     /// Aracın önbellekteki klasörü.
     pub fn dir(&self) -> PathBuf {
         config::cache_dir().join("tools").join(self.folder)
+    }
+
+    /// Kurulurken paketin C kodunu derler; kullanıcıya önceden yazılır.
+    pub fn compiles(&self) -> bool {
+        self.how == How::Gem
     }
 
     /// İndirilmişse kullanılacak dosyası.
@@ -112,10 +201,37 @@ impl Package {
             )
             .into());
         }
-        // Windows ve macOS'un `tar` programı zip de açar.
-        let mut c = Command::new(env.which("tar").unwrap_or_else(|| "tar".into()));
-        c.arg("-xf").arg(&file).arg("-C").arg(to);
-        run(&mut c, "tar")?;
+        let need = |name: &str| {
+            env.which(name).ok_or_else(|| f!("{name} bulunamadı", "{name} was not found"; name))
+        };
+        match self.how {
+            // Windows ve macOS'un `tar` programı zip de açar.
+            How::Tar => {
+                let mut c = Command::new(env.which("tar").unwrap_or_else(|| "tar".into()));
+                run(c.arg("-xf").arg(&file).arg("-C").arg(to), "tar")?;
+            }
+            How::PhpZip => {
+                // PHP dosyanın türünü adından anlar.
+                let zip = to.join("download.zip");
+                std::fs::rename(&file, &zip).map_err(|e| crate::document::io_text(&e))?;
+                let code = "(new PharData($argv[1]))->extractTo($argv[2]);";
+                run(Command::new(need("php")?).args(["-r", code]).arg(&zip).arg(to), "php")?;
+                let _ = std::fs::remove_file(&zip);
+            }
+            How::File => {
+                std::fs::rename(&file, to.join(self.main))
+                    .map_err(|e| crate::document::io_text(&e))?;
+            }
+            How::Gem => {
+                let gem = to.join("download.gem");
+                std::fs::rename(&file, &gem).map_err(|e| crate::document::io_text(&e))?;
+                let mut c = Command::new(need("gem")?);
+                // Bağımlılıkları yalnızca kendi konsolu içindir; ağdan başka paket istenmez.
+                c.args(["install", "--local", "--ignore-dependencies", "--no-document"]);
+                run(c.arg("--install-dir").arg(to).arg(&gem), "gem")?;
+                let _ = std::fs::remove_file(&gem);
+            }
+        }
         let _ = std::fs::remove_file(&file);
         if to.join(self.main).is_file() { Ok(()) } else { Err("tar".into()) }
     }
@@ -161,8 +277,16 @@ mod tests {
             digest(&t.path().join("a")).unwrap(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-        for p in [Some(JS_DEBUG), netcoredbg()].into_iter().flatten() {
-            assert!(p.url.starts_with("https://github.com/") && p.sha256.len() == 64);
+        for p in
+            [Some(JS_DEBUG), Some(PHP_DEBUG), Some(PHPACTOR), Some(RUBY_DEBUG), netcoredbg(), zls()]
+                .into_iter()
+                .flatten()
+        {
+            assert!(
+                (p.url.starts_with("https://github.com/")
+                    || p.url.starts_with("https://rubygems.org/"))
+                    && p.sha256.len() == 64
+            );
             assert!(p.installed().is_none_or(|x| x.starts_with(p.dir())));
         }
     }

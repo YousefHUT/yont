@@ -48,6 +48,20 @@ pub enum Kind {
         /// Önce terminalde çalışacak derleme komutu.
         build: String,
     },
+    /// Ruby programı.
+    Ruby {
+        /// `ruby` programı.
+        exe: PathBuf,
+        /// Dosya ve argümanları.
+        args: Vec<String>,
+    },
+    /// PHP programı ya da geliştirme sunucusu.
+    Php {
+        /// `php` programı.
+        exe: PathBuf,
+        /// Dosya ya da `-S adres`, sonra argümanlar.
+        args: Vec<String>,
+    },
     /// Node.js programı ya da `package.json` betiği.
     Js {
         /// `node` ya da paket yöneticisi.
@@ -82,6 +96,8 @@ pub enum Find {
     Path(PathBuf),
     /// Klasörün içinde adı aranır.
     Name(PathBuf, String),
+    /// Klasördeki en yeni program; orada yalnızca derleyicinin çıkardıkları durur.
+    Newest(PathBuf),
     /// Klasördeki Makefile'ın çıkardığı program: adı orada geçer ya da verilen andan sonra derlenmiştir.
     Made(PathBuf, std::time::SystemTime),
     /// `cargo build` çıktısından okunur: cargo'nun yolu ve derleme argümanları.
@@ -184,6 +200,21 @@ pub fn plan(
             );
             own(Kind::Native { build, find: Find::Path(out), args: Vec::new() })
         }
+        "ruby" if !rest.is_empty() => own(Kind::Ruby { exe, args: rest }),
+        "php" if !rest.is_empty() => own(Kind::Php { exe, args: rest }),
+        "zig" if rest.len() == 2 && rest[0] == "run" => {
+            let name = if cfg!(windows) { "run-zig.exe" } else { "run-zig" };
+            let out = config::cache_dir().join(name);
+            let (e, f, o) = (exe.to_string_lossy(), quote(&rest[1]), out.to_string_lossy());
+            let build =
+                format!("{} build-exe {f} {}", quote(&e), quote(&format!("-femit-bin={o}")));
+            own(Kind::Native { build, find: Find::Path(out), args: Vec::new() })
+        }
+        "zig" if rest == ["build", "run"] => own(Kind::Native {
+            build: format!("{} build", quote(&exe.to_string_lossy())),
+            find: Find::Newest(dir.join("zig-out/bin")),
+            args: Vec::new(),
+        }),
         "go" if rest.len() == 2 && rest[0] == "run" => {
             let name = if cfg!(windows) { "run-go.exe" } else { "run-go" };
             let out = config::cache_dir().join(name);
@@ -303,6 +334,11 @@ pub fn locate(find: &Find, dir: &Path) -> Option<PathBuf> {
                 .flatten();
             walk.map(|e| e.into_path())
                 .find(|p| p.is_file() && p.file_name().is_some_and(|n| n == name.as_str()))
+        }
+        Find::Newest(root) => {
+            let all = std::fs::read_dir(root).ok()?.flatten().map(|e| e.path());
+            let all = all.filter(|p| runs(p));
+            all.max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
         }
         Find::Made(root, since) => {
             let read = |n: &str| std::fs::read_to_string(root.join(n)).unwrap_or_default();
@@ -480,14 +516,15 @@ pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result
                 vars.push(("PYTHONPATH".to_string(), etc.into_os_string()));
             }
         }
-        if matches!(&p.kind, Kind::Native { build, .. } if build.contains("-gccgoflags")) {
-            let script = config::cache_dir().join("gdb-go.py");
+        if matches!(&p.kind, Kind::Native { build, .. } if build.contains("-gccgoflags") || build.contains("zig"))
+        {
+            let script = config::cache_dir().join("gdb-types.py");
             let _ = std::fs::create_dir_all(config::cache_dir());
-            if std::fs::write(&script, include_str!("gdb_go.py")).is_ok() {
+            if std::fs::write(&script, include_str!("gdb_types.py")).is_ok() {
                 cmd.extend(["-iex".into(), format!("source {}", script.display()).into()]);
             }
         }
-        let adapter = Adapter { cmd, dir: p.dir.clone(), env: vars, port: None };
+        let adapter = Adapter { cmd, dir: p.dir.clone(), env: vars, ..Default::default() };
         return Ok(Launch { adapter, name: "gdb", args: launch, attach: false });
     }
     let lldb = env.which("lldb-dap").or_else(|| {
@@ -567,11 +604,88 @@ fn free_port() -> Option<u16> {
 pub fn missing(p: &Plan, env: &Env) -> Option<fetch::Package> {
     match p.kind {
         Kind::Js { .. } => Some(fetch::JS_DEBUG).filter(|p| p.installed().is_none()),
+        Kind::Php { .. } => Some(fetch::PHP_DEBUG).filter(|p| p.installed().is_none()),
+        // Derlenen parçası Ruby'nin sürümüne bağlıdır; sürüm değişince yeniden kurulur.
+        Kind::Ruby { ref exe, .. } => Some(fetch::RUBY_DEBUG).filter(|_| ruby_debug(exe).is_none()),
         Kind::Dotnet { .. } if env.which("netcoredbg").is_none() => {
             fetch::netcoredbg().filter(|p| p.installed().is_none())
         }
         _ => None,
     }
+}
+
+/// yont'un kurduğu Ruby hata ayıklayıcısı: programı ve bu Ruby için kitaplık yolları.
+fn ruby_debug(exe: &Path) -> Option<(PathBuf, OsString)> {
+    let main = fetch::RUBY_DEBUG.installed()?;
+    let code = "print Gem::Platform.local, '/', Gem.extension_api_version";
+    let abi = output(Command::new(exe).args(["-e", code]))?;
+    let ext = fetch::RUBY_DEBUG.dir().join("extensions").join(abi.trim()).join("debug-1.13.3");
+    let lib = main.parent()?.parent()?.join("lib");
+    let paths = std::env::join_paths([&lib, &ext]).ok()?;
+    ext.is_dir().then_some((main, paths))
+}
+
+/// Terminalde başlatılacak program: yolu, argümanları ve ortam değişkenleri.
+pub type Start = (String, Vec<String>, Vec<(String, OsString)>);
+
+/// Ruby programının terminal komutu ve ona yerel soketten bağlanma tarifi.
+pub fn ruby(p: &Plan) -> Result<(Start, Launch), String> {
+    let Kind::Ruby { exe, args } = &p.kind else { return Err(String::new()) };
+    let (rdbg, paths) = ruby_debug(exe).ok_or("rdbg")?;
+    let socket = gdb_socket();
+    let path = |p: &Path| p.to_string_lossy().into_owned();
+    let mut list = vec![path(&rdbg), "--open".into(), "--no-color".into(), "-c".into()];
+    list.insert(2, format!("--sock-path={}", socket.display()));
+    list.extend(["--".into(), path(exe)]);
+    list.extend(args.iter().cloned());
+    let env = vec![
+        ("RUBYLIB".to_string(), paths),
+        // Bağlanma iletileri programın çıktısına karışmasın.
+        ("RUBY_DEBUG_LOG_LEVEL".to_string(), "FATAL".into()),
+    ];
+    let adapter = Adapter { dir: p.dir.clone(), socket: Some(socket), ..Default::default() };
+    let args = json!({"localfs": true, "nonstop": true});
+    Ok(((path(exe), list, env), Launch { adapter, name: "rdbg", args, attach: true }))
+}
+
+/// PHP'nin Xdebug'ı yükleyen bayrakları; eklenti kurulu değilse açıklaması.
+fn xdebug(exe: &Path) -> Result<Vec<String>, String> {
+    let on = |flags: &[&str]| {
+        let mut c = Command::new(exe);
+        c.args(flags).args(["-r", "exit(extension_loaded('xdebug') ? 0 : 1);"]);
+        c.stdout(Stdio::null()).stderr(Stdio::null()).stdin(Stdio::null());
+        c.status().is_ok_and(|s| s.success())
+    };
+    // Ayar dosyasında zaten açıksa ikinci kez yüklenmez.
+    if on(&[]) {
+        return Ok(Vec::new());
+    }
+    let load = "-dzend_extension=xdebug";
+    if on(&[load]) {
+        return Ok(vec![load.into()]);
+    }
+    Err(s!(
+        "PHP'nin Xdebug eklentisi kurulu değil; sistemin paketlerinden kurulur (ör. xdebug, php-xdebug)",
+        "PHP's Xdebug extension is not installed; get it from your system's packages (e.g. xdebug, php-xdebug)"
+    )
+    .into())
+}
+
+/// PHP programının komutu ve bağdaştırıcısı. Bağdaştırıcı dinlemeye başlayınca program açılır.
+pub fn php(p: &Plan, adapter: Option<PathBuf>, env: &Env) -> Result<(Start, Launch), String> {
+    let Kind::Php { exe, args } = &p.kind else { return Err(String::new()) };
+    let mut list = xdebug(exe)?;
+    let node = found(env.which("node"), "node")?;
+    let port = free_port().ok_or("127.0.0.1")?;
+    list.extend(["-dxdebug.mode=debug", "-dxdebug.start_with_request=yes"].map(String::from));
+    list.push(format!("-dxdebug.client_port={port}"));
+    list.push("-dxdebug.client_host=127.0.0.1".into());
+    list.extend(args.iter().cloned());
+    let cmd = vec![node.into(), adapter.ok_or("php-debug")?.into()];
+    let adapter = Adapter { cmd, dir: p.dir.clone(), ..Default::default() };
+    let launch = json!({"type": "php", "request": "launch", "port": port, "hostname": "127.0.0.1"});
+    let start = (exe.to_string_lossy().into_owned(), list, Vec::new());
+    Ok((start, Launch { adapter, name: "php-debug", args: launch, attach: false }))
 }
 
 /// Node.js programını başlatır; program yont'un terminalinde çalışır.
@@ -785,6 +899,9 @@ pub fn supports(ext: &str) -> bool {
             | "hxx"
             | "ino"
             | "go"
+            | "rb"
+            | "php"
+            | "zig"
             | "asm"
             | "nasm"
             | "fasm"
