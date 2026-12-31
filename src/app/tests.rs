@@ -262,7 +262,16 @@ fn mobil_gezinme() {
     t.click_on("Alt çubuk");
     assert!(!t.screen().contains("Terminal"), "{}", t.screen());
     assert_eq!(State::load().bottom_bar, Some(false));
-    State::load().update(|s| s.bottom_bar = None);
+    // Ayar dosyasında değişen değer menüdeki seçimin önüne geçer.
+    let p = crate::config::config_path();
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    for on in [false, true] {
+        t.a.state.update(|s| s.bottom_bar = Some(!on));
+        std::fs::write(&p, format!("alt_cubuk = {on}")).unwrap();
+        t.a.load_config();
+        t.draw();
+        assert_eq!((State::load().bottom_bar, t.screen().contains("Terminal")), (None, on));
+    }
 }
 
 #[test]

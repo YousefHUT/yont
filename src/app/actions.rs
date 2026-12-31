@@ -331,7 +331,7 @@ impl App {
                 s!("Satır veya satır:sütun", "Line or line:column"),
             ),
             C::BottomBar => {
-                let on = !self.state.bottom_bar.unwrap_or(true);
+                let on = !self.bottom_bar();
                 self.state.update(|s| s.bottom_bar = Some(on));
             }
             C::NextPane => {

@@ -583,6 +583,11 @@ impl App {
         });
     }
 
+    /// Alt çubuk: menüdeki seçim, yoksa ayar dosyası.
+    pub fn bottom_bar(&self) -> bool {
+        self.state.bottom_bar.unwrap_or(self.cfg.alt_cubuk)
+    }
+
     pub fn vertical(&self) -> bool {
         self.layout.as_ref().is_some_and(|l| l.vertical())
     }
@@ -1334,7 +1339,7 @@ impl App {
         });
     }
 
-    /// Ayar dosyasını okur. Dosyada değişen tema, dil ve minimap, menüden yapılan seçimin önüne geçer.
+    /// Ayar dosyasını okur. Dosyada değişen tema, dil, minimap ve alt çubuk, menüden yapılan seçimin önüne geçer.
     pub fn load_config(&mut self) -> Option<String> {
         let (c, w) = Config::load();
         let (k, kw) = Keymap::new(&c.tuslar);
@@ -1352,6 +1357,9 @@ impl App {
         if old.minimap != self.cfg.minimap {
             self.state.update(|s| s.minimap = None);
             self.minimap = self.cfg.minimap;
+        }
+        if old.alt_cubuk != self.cfg.alt_cubuk {
+            self.state.update(|s| s.bottom_bar = None);
         }
         w.or_else(|| (!kw.is_empty()).then(|| kw.join(", ")))
     }

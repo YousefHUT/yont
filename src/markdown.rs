@@ -1,5 +1,6 @@
 //! Markdown: canlı biçim, bağlantılar, görev kutusu, liste ve tablo yardımları, önizleme.
 
+use crate::preview::{self, Tok};
 use crate::syntax::{self, Span};
 use crate::theme::Theme;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -610,6 +611,11 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
     let mut code: Option<(String, String)> = None;
     let mut table: Vec<Vec<String>> = Vec::new();
     let (mut in_cell, mut meta, mut open) = (false, false, false);
+    let mut html: Option<String> = None;
+    // Arasında Markdown bulunan etiketler (`<div align="center">`): ad, ortalı mı, ilk satır.
+    let mut around: Vec<(String, bool, usize)> = Vec::new();
+    // Metin içinde açılıp henüz kapanmamış etiketler; her biri `style`'a bir biçim ekler.
+    let mut tags: Vec<String> = Vec::new();
     for (ev, r) in Parser::new_ext(text, opts).into_offset_iter() {
         let src = line_of(r.start);
         let cur = *style.last().unwrap();
@@ -636,7 +642,105 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                 o.end();
             }
         };
+        // Kapanışı unutulan etiket sonraki paragrafa taşmaz.
+        if matches!(
+            ev,
+            Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item | TagEnd::TableCell)
+        ) {
+            for t in tags.drain(..) {
+                style.pop();
+                if t == "a" {
+                    link = None;
+                }
+            }
+        }
         match ev {
+            Event::Start(Tag::HtmlBlock) => html = Some(String::new()),
+            Event::Html(s) => html.get_or_insert_default().push_str(&s),
+            Event::End(TagEnd::HtmlBlock) => {
+                close(&mut o, &mut open);
+                let s = html.take().unwrap_or_default();
+                let from = o.lines.len();
+                html_block(&mut o, &s, src, t, lists.is_empty());
+                let mut own: Vec<(String, bool)> = Vec::new();
+                for (k, _) in preview::tokens(&s) {
+                    match k {
+                        // `<p>` boş satırda kendiliğinden biter.
+                        Tok::Open { tag, attrs, closed }
+                            if !closed && tag != "p" && preview::known(&tag) =>
+                        {
+                            let mid = preview::centered(&tag, &attrs);
+                            own.push((tag, mid));
+                        }
+                        Tok::Close(tag) => {
+                            if let Some(i) = own.iter().rposition(|x| x.0 == tag) {
+                                own.truncate(i);
+                            } else if let Some(i) = around.iter().rposition(|x| x.0 == tag) {
+                                for (_, _, from) in around.drain(i..).filter(|x| x.1) {
+                                    preview::center(&mut o.lines[from..], o.width);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                around.extend(own.into_iter().map(|(t, mid)| (t, mid, from)));
+            }
+            Event::InlineHtml(s) => {
+                let raw = match preview::tokens(&s).into_iter().next().map(|k| k.0) {
+                    Some(Tok::Open { tag, attrs, .. }) if preview::known(&tag) => {
+                        if in_cell {
+                            match tag.as_str() {
+                                "br" => push_cell(&mut table, " "),
+                                "img" => push_cell(&mut table, &preview::image(&attrs).0),
+                                _ => {}
+                            }
+                        } else if tag == "br" {
+                            if !open {
+                                o.begin(src);
+                            }
+                            o.end();
+                            open = false;
+                        } else if tag == "img" {
+                            if !std::mem::replace(&mut open, true) {
+                                o.begin(src);
+                            }
+                            let (label, act) = preview::image(&attrs);
+                            o.text(&label, cur.fg(t.mauve), act.as_ref(), src);
+                        } else if let Some(st) = preview::inline_style(&tag, cur, t) {
+                            if tag == "a" {
+                                link = attrs.get("href").map(|h| Action::Open(target(h)));
+                            }
+                            style.push(st);
+                            tags.push(tag);
+                        }
+                        false
+                    }
+                    Some(Tok::Close(tag)) if preview::known(&tag) => {
+                        if let Some(i) = tags.iter().rposition(|x| *x == tag) {
+                            for t in tags.drain(i..) {
+                                style.pop();
+                                if t == "a" {
+                                    link = None;
+                                }
+                            }
+                        }
+                        false
+                    }
+                    // Açıklama satırı.
+                    None => false,
+                    _ => true,
+                };
+                // `Vec<String>` gibi HTML olmayan söz yazıldığı gibi kalır.
+                if raw && in_cell {
+                    push_cell(&mut table, &s);
+                } else if raw {
+                    if !std::mem::replace(&mut open, true) {
+                        o.begin(src);
+                    }
+                    o.text(&s, cur, link.as_ref(), src);
+                }
+            }
             Event::Start(tag) => match tag {
                 Tag::Paragraph => {
                     close(&mut o, &mut open);
@@ -713,7 +817,7 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                 Tag::Image { dest_url, .. } => {
                     link = Some(Action::Open(target(&dest_url)));
                     style.push(cur.fg(t.mauve));
-                    o.text("🖼 ", cur, None, src);
+                    o.text("▣ ", cur.fg(t.mauve), None, src);
                 }
                 Tag::Table(_) => {
                     close(&mut o, &mut open);
@@ -814,7 +918,7 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
             },
             Event::Text(s) if code.is_some() => code.as_mut().unwrap().1.push_str(&s),
             Event::Text(_) if meta => {}
-            Event::Text(s) | Event::InlineHtml(s) if in_cell => push_cell(&mut table, &s),
+            Event::Text(s) if in_cell => push_cell(&mut table, &s),
             Event::Code(s) if in_cell => push_cell(&mut table, &s),
             Event::Text(s) => o.text(&s, cur, link.as_ref(), src),
             Event::Code(s) => o.text(&s, cur.fg(t.green).bg(t.deep), link.as_ref(), src),
@@ -825,6 +929,8 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                 o.text(if done { "[x]" } else { "[ ]" }, s, Some(&Action::Task(src)), src);
                 o.text(" ", cur, None, src);
             }
+            // `<br>`den sonraki satır sonu yeni satırın başına boşluk bırakmaz.
+            Event::SoftBreak if !open => {}
             Event::SoftBreak => o.text(" ", cur, None, src),
             Event::HardBreak => {
                 close(&mut o, &mut open);
@@ -839,18 +945,46 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                 o.text(&"─".repeat(n), Style::new().fg(t.faint), None, src);
                 o.end();
             }
-            Event::Html(s) => {
-                o.begin(src);
-                o.text(s.trim_end(), Style::new().fg(t.dim), None, src);
-                o.end();
-            }
             _ => {}
         }
     }
     if open {
         o.end();
     }
+    for (_, _, from) in around.into_iter().filter(|x| x.1) {
+        preview::center(&mut o.lines[from..], o.width);
+    }
     o.lines
+}
+
+/// HTML bloğunu bulunduğu listenin ya da alıntının içine çizer.
+fn html_block(o: &mut Out, s: &str, src: usize, t: &Theme, gap: bool) {
+    let used: usize = o.prefix.iter().map(|p| p.1.width()).sum();
+    let mut lines = preview::fragment(s, o.width.saturating_sub(used), t);
+    let foreign =
+        |k: &Tok| matches!(k, Tok::Open { tag, .. } | Tok::Close(tag) if !preview::known(tag));
+    if lines.is_empty() && preview::tokens(s).iter().any(|k| foreign(&k.0)) {
+        // HTML olmayan etiket (`<Bilesen>`) kaybolmaz, yazıldığı gibi gösterilir.
+        lines = s
+            .lines()
+            .enumerate()
+            .map(|(i, l)| PLine {
+                spans: vec![(l.chars().take(o.width - used).collect(), Style::new().fg(t.dim))],
+                src: i,
+                ..Default::default()
+            })
+            .collect();
+    }
+    if gap && !lines.is_empty() {
+        o.blank(src);
+    }
+    for l in lines {
+        o.begin(src + l.src);
+        let at = o.col;
+        o.cur.spans.extend(l.spans);
+        o.cur.actions.extend(l.actions.into_iter().map(|(r, a)| (r.start + at..r.end + at, a)));
+        o.end();
+    }
 }
 
 fn push_cell(t: &mut [Vec<String>], s: &str) {
@@ -1035,6 +1169,86 @@ mod tests {
         for w in 8..60 {
             for l in render_preview(md, w, &DARK) {
                 assert!(l.spans.iter().map(|s| s.0.width()).sum::<usize>() <= w + 1, "{w}: {l:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn html_etiketleri() {
+        let show = |md: &str| plain(&render_preview(md, 30, &DARK));
+        // Logo: etiket görünmez, ortalanır, tıklanınca görsel açılır.
+        let md = "<p align=\"center\">\n  <img src=\"assets/y.svg\" alt=\"yont logosu\" width=\"96\">\n</p>\n\nmetin\n";
+        let p = render_preview(md, 30, &DARK);
+        assert_eq!(plain(&p), ["        ▣ yont logosu", "", "metin"]);
+        assert_eq!(p[0].actions, vec![(8..21, Action::Open(target("assets/y.svg")))]);
+        assert_eq!((p[0].src, p[2].src), (1, 4));
+        // Arasında Markdown olan ortalı blok.
+        assert_eq!(
+            show("<div align=\"center\">\n\n### Ad\n\n<b>alt</b> **x**\n\n</div>\n\nsol\n"),
+            ["             › Ad", "", "            alt x", "", "sol"]
+        );
+        // Metin içi etiketler, satır sonu, tablo, liste.
+        let p = render_preview(
+            "a <b>k</b> <kbd>F1</kbd><br>\nyeni <a href=\"b.md\">bağ</a>\n",
+            30,
+            &DARK,
+        );
+        assert_eq!(plain(&p), ["a k F1", "yeni bağ"]);
+        assert!(p[0].spans.iter().any(|s| s.0 == "k" && s.1.add_modifier.contains(Modifier::BOLD)));
+        assert_eq!(p[1].actions, vec![(5..8, Action::Open(target("b.md")))]);
+        assert_eq!(
+            show("| x |\n|---|\n| a<br>b <img src=\"p/r.png\"> |\n"),
+            ["x", "───────────", "a b ▣ r.png"]
+        );
+        assert_eq!(show("- bir\n\n  <b>iki</b>\n"), ["• bir", "", "  iki"]);
+        assert_eq!(
+            show("<details>\n<summary>Aç</summary>\n\niç\n\n</details>\n"),
+            ["Aç", "", "iç"]
+        );
+        // Yorum gizlenir; HTML olmayan söz, kapanmamış etiket ve kod kaybolmaz.
+        assert_eq!(
+            show("<!-- gizli -->\n\nVec<String> <b>son\n\nsonra\n"),
+            ["Vec<String> son", "", "sonra"]
+        );
+        assert_eq!(show("<table><tr><td>hücre\n\nson\n"), ["hücre", "─────", "son"]);
+        assert_eq!(show("<Bilesen>\n"), ["<Bilesen>"]);
+        assert_eq!(show("`<b>x</b>`\n\n```html\n<p>y</p>\n```\n"), ["<b>x</b>", "", " <p>y</p>"]);
+    }
+
+    #[test]
+    fn html_bozukken_cokmez() {
+        let parts = [
+            "<div align=center>",
+            "</div>",
+            "<b>",
+            "</b>",
+            "**",
+            "\n\n",
+            "ş",
+            "<td>",
+            "<table>",
+            "</a>",
+            "<a href=x>",
+            "<br>",
+            "- ",
+            "> ",
+            "<img",
+            " src='ü'>",
+            "<p>",
+            "|a|\n|-|\n",
+            "`",
+            "<!--",
+        ];
+        let mut n = 7u64;
+        for _ in 0..3000 {
+            let md: String = (0..14)
+                .map(|_| {
+                    n = n.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    parts[(n >> 33) as usize % parts.len()]
+                })
+                .collect();
+            for w in [8, 33] {
+                render_preview(&md, w, &DARK);
             }
         }
     }

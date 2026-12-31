@@ -173,7 +173,7 @@ fn csv(text: &str, sep: char, width: usize, t: &Theme) -> Vec<PLine> {
 // ---- HTML ----
 
 #[derive(Debug, PartialEq)]
-enum Tok {
+pub enum Tok {
     Open { tag: String, attrs: HashMap<String, String>, closed: bool },
     Close(String),
     Text(String),
@@ -245,7 +245,7 @@ fn entity(s: &str) -> String {
 }
 
 /// Hoşgörülü ayrıştırma: bozuk HTML de olabildiğince gösterilir. Her parça kaynak satırını taşır.
-fn tokens(s: &str) -> Vec<(Tok, usize)> {
+pub fn tokens(s: &str) -> Vec<(Tok, usize)> {
     let b = s.as_bytes();
     let mut out = Vec::new();
     let (mut i, mut line) = (0, 0);
@@ -549,6 +549,81 @@ const VOID: &[&str] = &[
 ];
 
 pub fn html(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
+    let v = fragment(text, width, t);
+    if v.is_empty() {
+        return note(crate::s!("Gösterilecek içerik yok", "Nothing to show"), t.dim);
+    }
+    v
+}
+
+/// Metin içi etiketin görünüşü; biçimi olmayan etiket için `None`.
+pub fn inline_style(tag: &str, s: Style, t: &Theme) -> Option<Style> {
+    Some(match tag {
+        "b" | "strong" | "th" | "dt" | "summary" | "legend" => s.add_modifier(Modifier::BOLD),
+        "i" | "em" | "cite" | "figcaption" | "address" => s.add_modifier(Modifier::ITALIC),
+        "u" | "ins" => s.add_modifier(Modifier::UNDERLINED),
+        "s" | "del" | "strike" => s.add_modifier(Modifier::CROSSED_OUT),
+        "small" | "sub" | "sup" => s.fg(t.sub),
+        "mark" => s.bg(t.yellow).fg(t.deep),
+        "code" | "kbd" | "samp" | "tt" => s.fg(t.green).bg(t.deep),
+        "a" => s.fg(t.blue).add_modifier(Modifier::UNDERLINED),
+        _ => return None,
+    })
+}
+
+/// HTML etiketi mi; `Vec<String>` gibi sözler etiket sayılmaz.
+pub fn known(tag: &str) -> bool {
+    const REST: &[&str] = &[
+        "span", "font", "abbr", "bdi", "bdo", "big", "button", "data", "dfn", "iframe", "label",
+        "map", "object", "picture", "q", "rp", "rt", "ruby", "select", "option", "textarea",
+        "time", "var", "video", "audio", "canvas", "tr", "td", "thead", "tbody", "tfoot",
+        "caption", "colgroup", "head", "script", "style", "template", "noscript", "svg", "hgroup",
+        "progress", "meter",
+    ];
+    BLOCKS.contains(&tag)
+        || VOID.contains(&tag)
+        || REST.contains(&tag)
+        || inline_style(tag, Style::new(), &crate::theme::DARK).is_some()
+}
+
+pub fn centered(tag: &str, attrs: &HashMap<String, String>) -> bool {
+    tag == "center" || attrs.get("align").is_some_and(|a| a.eq_ignore_ascii_case("center"))
+}
+
+/// Görselin yerine yazılan söz ve tıklanınca açılacak dosya.
+pub fn image(attrs: &HashMap<String, String>) -> (String, Option<Action>) {
+    let src = attrs.get("src").filter(|s| !s.starts_with("data:"));
+    let name = || {
+        let s = src?.split(['?', '#']).next()?;
+        s.rsplit('/').find(|p| !p.is_empty()).map(String::from)
+    };
+    let alt = attrs.get("alt").filter(|a| !a.trim().is_empty()).cloned();
+    let label = format!("▣ {}", alt.or_else(name).unwrap_or_default());
+    (label.trim_end().into(), src.map(|s| Action::Open(target(s))))
+}
+
+/// Satırları ortalar; ortalanmış satırı ikinci kez kaydırmaz.
+pub fn center(lines: &mut [PLine], width: usize) {
+    for l in lines {
+        if let Some((s, st)) = l.spans.first()
+            && *st == Style::new()
+            && s.chars().all(|c| c == ' ')
+        {
+            let n = s.len();
+            l.spans.remove(0);
+            l.actions.iter_mut().for_each(|a| a.0 = a.0.start - n..a.0.end - n);
+        }
+        let w: usize = l.spans.iter().map(|s| s.0.width()).sum();
+        let pad = width.saturating_sub(w) / 2;
+        if w > 0 && pad > 0 {
+            l.spans.insert(0, (" ".repeat(pad), Style::new()));
+            l.actions.iter_mut().for_each(|a| a.0 = a.0.start + pad..a.0.end + pad);
+        }
+    }
+}
+
+/// HTML parçasını çizer; gösterilecek bir şey yoksa boş döner.
+pub fn fragment(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
     let toks = tokens(text);
     let sheet: Vec<(String, Decl)> = toks
         .iter()
@@ -586,14 +661,8 @@ pub fn html(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
             o.prefix.pop();
         }
         if f.center {
-            for l in o.lines.iter_mut().skip(f.from) {
-                let w: usize = l.spans.iter().map(|s| s.0.width()).sum();
-                let pad = o.width.saturating_sub(w) / 2;
-                if w > 0 && pad > 0 {
-                    l.spans.insert(0, (" ".repeat(pad), Style::new()));
-                    l.actions.iter_mut().for_each(|a| a.0 = a.0.start + pad..a.0.end + pad);
-                }
-            }
+            let from = f.from.min(o.lines.len());
+            center(&mut o.lines[from..], o.width);
         }
     };
     for (k, src) in toks {
@@ -683,31 +752,19 @@ pub fn html(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                         || attrs.contains_key("hidden"),
                     link: false,
                     block: BLOCKS.contains(&tag.as_str()),
-                    center: tag == "center",
+                    center: centered(&tag, &attrs),
                     from: o.lines.len(),
                     prefix: false,
                     tag: tag.clone(),
                 };
                 f.style = match tag.as_str() {
-                    "b" | "strong" | "th" | "dt" | "summary" | "legend" => {
-                        f.style.add_modifier(Modifier::BOLD)
-                    }
-                    "i" | "em" | "cite" | "figcaption" | "address" => {
-                        f.style.add_modifier(Modifier::ITALIC)
-                    }
-                    "u" | "ins" => f.style.add_modifier(Modifier::UNDERLINED),
-                    "s" | "del" | "strike" => f.style.add_modifier(Modifier::CROSSED_OUT),
-                    "small" | "sub" | "sup" => f.style.fg(t.sub),
-                    "mark" => f.style.bg(t.yellow).fg(t.deep),
-                    "code" | "kbd" | "samp" | "tt" => f.style.fg(t.green).bg(t.deep),
                     "pre" => f.style.fg(t.sub),
-                    "a" => f.style.fg(t.blue).add_modifier(Modifier::UNDERLINED),
                     "button" => f.style.bg(t.raised).fg(t.fg).add_modifier(Modifier::BOLD),
                     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => f
                         .style
                         .fg(markdown::heading_color(tag.as_bytes()[1] as usize - 48, t))
                         .add_modifier(Modifier::BOLD),
-                    _ => f.style,
+                    _ => inline_style(&tag, f.style, t).unwrap_or(f.style),
                 };
                 let mut decls: Vec<&(String, String)> = sheet
                     .iter()
@@ -790,17 +847,8 @@ pub fn html(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                         continue;
                     }
                     "img" => {
-                        let alt = attrs
-                            .get("alt")
-                            .filter(|a| !a.is_empty())
-                            .or(attrs.get("src"))
-                            .cloned()
-                            .unwrap_or_default();
-                        let act = attrs
-                            .get("src")
-                            .filter(|s| !s.starts_with("data:"))
-                            .map(|s| Action::Open(target(s)));
-                        put(&mut o, &format!("▣ {alt}"), style.fg(t.mauve), act.as_ref());
+                        let (label, act) = image(&attrs);
+                        put(&mut o, &label, style.fg(t.mauve), act.as_ref());
                         continue;
                     }
                     "input" => {
@@ -979,8 +1027,13 @@ pub fn html(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
     if open {
         o.end();
     }
-    if o.lines.is_empty() {
-        return note(crate::s!("Gösterilecek içerik yok", "Nothing to show"), t.dim);
+    // Kapanışı eksik tablo ve ortalama da gösterilir.
+    table.retain(|r| !r.is_empty());
+    if tables > 0 && !table.is_empty() {
+        markdown::render_table(&mut o, &table, 0);
+    }
+    while !st.is_empty() {
+        pop(&mut o, &mut st, &mut link);
     }
     o.lines
 }

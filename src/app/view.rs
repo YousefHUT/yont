@@ -115,7 +115,7 @@ impl App {
         fill(c, area, Style::new().bg(t.bg).fg(t.fg));
         self.hits.clear();
         self.hits.push((area, Hit::Outside));
-        let bar = self.state.bottom_bar.unwrap_or(true);
+        let bar = self.bottom_bar();
         let nav = nav_width(&self.nav_items(area.width));
         let l = layout::compute(
             area,

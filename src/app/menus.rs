@@ -149,9 +149,7 @@ impl App {
                     .flat_map(|p| &p.tabs)
                     .any(|t| matches!(t, super::Tab::Preview { .. }));
                 let p = |c, k| self.check(c, self.sidebar && self.panel == k);
-                let bar = self
-                    .vertical()
-                    .then(|| self.check(C::BottomBar, self.state.bottom_bar.unwrap_or(true)));
+                let bar = self.vertical().then(|| self.check(C::BottomBar, self.bottom_bar()));
                 let mut v = vec![
                     e(C::ToggleTheme),
                     e(C::Language),

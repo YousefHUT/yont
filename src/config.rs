@@ -18,6 +18,9 @@ pub struct Config {
     #[serde(alias = "line_numbers")]
     pub satir_no: bool,
     pub minimap: bool,
+    /// Dikey pencerede panel düğmeleri altta mı dursun.
+    #[serde(alias = "bottom_bar")]
+    pub alt_cubuk: bool,
     #[serde(alias = "auto_pair")]
     pub otomatik_parantez: bool,
     #[serde(alias = "format_on_save")]
@@ -54,6 +57,7 @@ impl Default for Config {
             tema: "koyu".into(),
             dil: "oto".into(),
             minimap: true,
+            alt_cubuk: true,
             satir_no: true,
             otomatik_parantez: true,
             kaydederken_duzenle: false,
@@ -74,6 +78,7 @@ pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başı
 # dil = "oto"                    # "oto", "tr", "en", "de", "es", "fr", "pt", "ru", "zh", "ja"
 # satir_no = true
 # minimap = true
+# alt_cubuk = true               # Dikey pencerede panel düğmeleri altta; false: panelin üstünde
 # girinti_cizgileri = true
 # otomatik_parantez = true
 # kaydederken_duzenle = false    # Kaydederken yapıyı düzelt
@@ -102,6 +107,7 @@ pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable
 # language = "oto"               # "oto" (system), "en", "tr", "de", "es", "fr", "pt", "ru", "zh", "ja"
 # line_numbers = true
 # minimap = true
+# bottom_bar = true              # Tall window: panel buttons at the bottom; false: above the panel
 # indent_guides = true
 # auto_pair = true
 # format_on_save = false         # Fix structure on save
