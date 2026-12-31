@@ -1142,7 +1142,8 @@ fn commit_sayfasi() {
     t.keys("alt+3");
     t.until("commit listesi", |t| t.screen().contains("başlık satırı"));
     t.click_on("başlık satırı");
-    t.until("sayfa", |t| t.screen().contains("3 dosya"));
+    // Durum satırı da "3 dosya değişti" yazar; sayfanın kendi sözü beklenir.
+    t.until("sayfa", |t| t.screen().contains("uzun açıklama"));
     let scr = t.screen();
     assert!(scr.contains("uzun açıklama") && scr.contains("+3") && scr.contains("−3"), "{scr}");
     assert!(scr.contains("M src/a.rs") && scr.contains("D sil.txt"), "{scr}");
