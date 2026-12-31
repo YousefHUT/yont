@@ -14,7 +14,7 @@ use crate::{f, s};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::{Modifier, Style};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -93,6 +93,8 @@ pub struct Session {
     open: HashSet<String>,
     /// Hata ayıklayıcının kabul etmediği satırlar.
     refused: HashSet<(PathBuf, usize)>,
+    /// Hata ayıklayıcının breakpoint numaraları ve ait oldukları satırlar.
+    ids: HashMap<i64, (PathBuf, usize)>,
     /// Oturum bitince dönülecek panel ve kenar çubuğunun durumu.
     before: Option<(Panel, bool)>,
     /// Durdurma istendiyse zorla kapatma zamanı.
@@ -262,6 +264,27 @@ impl App {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let args = json!({"source": {"path": path, "name": name}, "breakpoints": lines});
         d.client.ask(Ask::Breakpoints(path.into()), "setBreakpoints", args);
+    }
+
+    /// Hata ayıklayıcı breakpoint'i kodu olan başka bir satıra koyduysa işaret de oraya geçer.
+    fn breakpoint_placed(&mut self, path: &Path, from: usize, v: &Value) {
+        let Some(to) = v["line"].as_u64().map(|l| l.saturating_sub(1) as usize) else { return };
+        // Kaydedilmemiş dosyada hata ayıklayıcının satır numaraları ekrandakini tutmaz.
+        let dirty = self.docs.iter().any(|x| x.d.path.as_deref() == Some(path) && x.d.is_dirty());
+        if to == from || dirty || v["verified"] != json!(true) {
+            return;
+        }
+        let Some(set) = self.breakpoints.get_mut(path).filter(|s| s.contains(&from)) else {
+            return;
+        };
+        set.remove(&from);
+        set.insert(to);
+        if let Some(d) = self.debug.session.as_mut() {
+            for x in d.ids.values_mut().filter(|x| x.0 == path && x.1 == from) {
+                x.1 = to;
+            }
+        }
+        self.save_breakpoints(path);
     }
 
     /// Dosyanın kenar işaretleri, satıra göre sıralı: 0 breakpoint, 1 kabul edilmeyen breakpoint, 2
@@ -512,6 +535,7 @@ impl App {
             vars: Vec::new(),
             open: HashSet::new(),
             refused: HashSet::new(),
+            ids: HashMap::new(),
             before: None,
             kill_at: None,
             exit: None,
@@ -601,9 +625,23 @@ impl App {
                     v["verified"] == json!(false) && v["reason"].as_str() != Some("pending")
                 };
                 let all = b["breakpoints"].as_array().into_iter().flatten();
-                let no =
-                    lines.into_iter().zip(all).filter(|(_, v)| bad(v)).map(|(l, _)| (p.clone(), l));
+                let no = lines
+                    .iter()
+                    .copied()
+                    .zip(all)
+                    .filter(|(_, v)| bad(v))
+                    .map(|(l, _)| (p.clone(), l));
                 d.refused.extend(no);
+                let mut moved = Vec::new();
+                for (l, v) in lines.iter().zip(b["breakpoints"].as_array().into_iter().flatten()) {
+                    if let Some(id) = v["id"].as_i64() {
+                        d.ids.insert(id, (p.clone(), *l));
+                    }
+                    moved.push((v.clone(), *l));
+                }
+                for (v, l) in moved {
+                    self.breakpoint_placed(&p, l, &v);
+                }
             }
             (Ask::Stack, Ok(b)) => self.debug_frames(&b),
             (Ask::Scopes, Ok(b)) => {
@@ -723,6 +761,12 @@ impl App {
                     if let Some(x) = self.terms.iter_mut().find(|x| Some(x.id) == term) {
                         x.note(&t);
                     }
+                }
+            }
+            "breakpoint" if b["reason"] == json!("changed") => {
+                let v = &b["breakpoint"];
+                if let Some((p, l)) = v["id"].as_i64().and_then(|i| d.ids.get(&i)).cloned() {
+                    self.breakpoint_placed(&p, l, v);
                 }
             }
             "exited" => {

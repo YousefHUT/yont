@@ -2203,6 +2203,18 @@ fn debug_c_program() {
     t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
     t.a.handle(Msg::Input(Event::Resize(140, 40)));
     t.term.backend_mut().resize(140, 40);
+    // Yorum satırındaki breakpoint, programın gerçekten duracağı satıra geçer ve öyle saklanır.
+    t.settle();
+    let d = t.a.current_doc().unwrap();
+    d.d.buffer.reload(&src.replace("    t += p.y;", "    // yorum\n    t += p.y;"));
+    d.d.buffer.mark_unsaved();
+    t.a.breakpoints.clear();
+    t.a.toggle_breakpoint(&p, 9);
+    t.keys("ctrl+s ctrl+f5");
+    stopped_at(&mut t, 11);
+    assert_eq!(State::load().breakpoints[&p].iter().copied().collect::<Vec<_>>(), [10]);
+    t.keys("shift+f5");
+    t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
     // Sonsuz döngü durdurulur.
     t.settle();
     t.a.breakpoints.clear();
@@ -2254,6 +2266,9 @@ fn debug_python_program() {
     t.click_on("▸ d");
     shows(&mut t, "'Ayşe'");
     assert!(t.a.terms[0].screen().contents().contains("sonuc 6 Ayşe"));
+    // Boş satıra konan breakpoint kodlu satıra geçer.
+    t.a.act(Act::Breakpoint(p.clone(), 5));
+    t.within(10, "kayma", |t| !t.a.breakpoints[&p].contains(&5));
     // Yakalanmayan hatada durur ve nedenini yazar.
     t.keys("f5");
     shows(&mut t, "KeyError: 'yok'");
