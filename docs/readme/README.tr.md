@@ -64,9 +64,11 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 ## Özellikler
 
 - **Editör:** 221 sözdizimi, çoklu imleç, otomatik girinti ve parantez, bul/değiştir, projede arama, dosya bazında girinti, minimap. Kaydedilmemiş metin çökme sonrası geri yüklenir.
+- **Vim tuşları:** **Görünüm → Vim tuşları** Normal, Insert ve Visual kiplerini açar: işlemler, metin nesneleri, yazmaçlar, `.`, `/` ve `:w`, `:%s` gibi komutlar. Varsayılan olarak kapalıdır; makro ve blok seçim yoktur.
 - **Git:** durum, fark, parça hazırlama, commit, dal, pull ve push.
 - **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
-- **Çalıştır:** `F5` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin.
+- **Çalıştır:** `F5` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin. Yanındaki ok (`Shift+F5`) diğer seçenekleri açar.
+- **Python:** Durum satırı açık dosyanın sürümünü ve sanal ortamını gösterir. Tıklayınca kurulu bir sürümü ya da projedeki bir ortamı seçer, yeni ortam oluşturursun. Çalıştır, yeni terminaller ve dil sunucusu seçimini kullanır.
 - **Dil paketleri:** **Dosya → Dil veya araç ekle** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
 - **Özet ve commit'ler:** `Alt+2` açık dosyanın tanımlarını veya başlıklarını listeler. Commit'e tıklayınca mesajı ve değişen dosyalar görünür; her dosya renkli fark olarak açılır.
 - **Binary dosyalar:** programlar ve metin olmayan dosyalar, arayabildiğin ve üzerine yazabildiğin baytlar olarak açılır. **Metinler** içindeki yazıları listeler; **Bilgi** ELF, PE ve Mach-O dosyalarının mimarisini, kütüphanelerini, bölümlerini ve sembollerini gösterir. **Görünüm → Hex olarak aç** aynısını metin dosyası için yapar.

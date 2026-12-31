@@ -64,9 +64,11 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 ## Funktionen
 
 - **Editor:** 221 Syntaxen, mehrere Cursor, automatische Einrückung und Klammern, Suchen und Ersetzen, Projektsuche, Einrückung pro Datei, Minimap. Ungespeicherter Text wird nach einem Absturz wiederhergestellt.
+- **Vim-Tasten:** **Ansicht → Vim-Tasten** aktiviert die Modi Normal, Insert und Visual mit Operatoren, Textobjekten, Registern, `.`, `/` und Befehlen wie `:w` und `:%s`. Standardmäßig aus; keine Makros und keine Blockauswahl.
 - **Git:** Status, Diff, einzelne Abschnitte vormerken, Commit, Branches, Pull und Push.
 - **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen.
-- **Ausführen:** `F5` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich.
+- **Ausführen:** `F5` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich. Der Pfeil daneben (`Shift+F5`) öffnet die übrigen Optionen.
+- **Python:** Die Statusleiste zeigt Version und virtuelle Umgebung der offenen Datei. Ein Klick wählt eine installierte Version oder eine Umgebung im Projekt oder erstellt eine neue. Ausführen, neue Terminals und der Sprachserver verwenden die Auswahl.
 - **Sprachpakete:** **Datei → Sprache oder Werkzeug hinzufügen** erstellt eine kleine TOML-Datei, die für jede Sprache, auch deine eigene, Hervorhebung, Kommentare, Einrückung, Sprachserver, Gliederungsregeln und Startbefehle ergänzt.
 - **Gliederung und Commits:** `Alt+2` listet Definitionen oder Überschriften der offenen Datei. Ein Klick auf einen Commit zeigt Nachricht und geänderte Dateien; jede öffnet sich als farbiger Diff.
 - **Binärdateien:** Programme und andere Nicht-Textdateien öffnen sich als Bytes, die du durchsuchen und überschreiben kannst. **Texte** listet enthaltene Zeichenketten; **Info** zeigt Architektur, Bibliotheken, Abschnitte und Symbole von ELF-, PE- und Mach-O-Dateien. **Ansicht → Als Hex öffnen** geht auch mit Textdateien.

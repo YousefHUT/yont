@@ -6,6 +6,7 @@
 (guess)	(Vermutung)	(suposición)	(supposition)	(suposição)	(предположение)	(推测)	(推測)
 (limit)	(Limit)	(límite)	(limite)	(limite)	(предел)	(上限)	(上限)
 (no upstream)	(kein Upstream)	(sin remoto)	(sans amont)	(sem remoto)	(нет upstream)	(无上游分支)	(上流なし)
++ Create a virtual environment…	+ Virtuelle Umgebung erstellen…	+ Crear un entorno virtual…	+ Créer un environnement virtuel…	+ Criar um ambiente virtual…	+ Создать виртуальное окружение…	+ 创建虚拟环境…	+ 仮想環境を作成…
 + New branch: {name}	+ Neuer Branch: {name}	+ Rama nueva: {name}	+ Nouvelle branche : {name}	+ Nova branch: {name}	+ Новая ветка: {name}	+ 新建分支:{name}	+ 新しいブランチ: {name}
 - line {}: `{}`\n	- Zeile {}: `{}`\n	- línea {}: `{}`\n	- ligne {} : `{}`\n	- linha {}: `{}`\n	- строка {}: `{}`\n	- 第 {} 行:`{}`\n	- {} 行目: `{}`\n
 -c and -s cannot be used together	-c und -s lassen sich nicht zusammen verwenden	-c y -s no se pueden usar a la vez	-c et -s ne peuvent pas être utilisés ensemble	-c e -s não podem ser usados juntos	-c и -s нельзя использовать вместе	-c 和 -s 不能同时使用	-c と -s は同時に使えません
@@ -46,6 +47,7 @@ Changes discarded	Änderungen verworfen	Cambios descartados	Modifications abando
 Changes every use in the project	Ändert jede Verwendung im Projekt	Cambia todos los usos en el proyecto	Modifie toutes les utilisations du projet	Altera todos os usos no projeto	Меняет все вхождения в проекте	更改项目中的所有用法	プロジェクト内のすべての使用箇所を変更します
 Choose a command…	Befehl wählen…	Elegir un comando…	Choisir une commande…	Escolher um comando…	Выбрать команду…	选择命令…	コマンドを選択…
 Clear selection and extra cursors	Auswahl und zusätzliche Cursor entfernen	Quitar selección y cursores extra	Effacer la sélection et les curseurs en plus	Limpar seleção e cursores extras	Снять выделение и лишние курсоры	清除选择和多余光标	選択と追加カーソルを解除
+Clear the choice (find automatically)	Auswahl aufheben (automatisch suchen)	Quitar la selección (buscar automáticamente)	Effacer le choix (recherche automatique)	Limpar a escolha (encontrar automaticamente)	Сбросить выбор (искать автоматически)	清除选择(自动查找)	選択を解除(自動で検出)
 Click	Klick	Clic	Clic	Clique	Щелчок	单击	クリック
 Close it and quit	Schließen und beenden	Cerrarlo y salir	Le fermer et quitter	Fechar e sair	Закрыть и выйти	关闭并退出	閉じて終了
 Close tab	Tab schließen	Cerrar pestaña	Fermer l'onglet	Fechar aba	Закрыть вкладку	关闭标签页	タブを閉じる
@@ -71,6 +73,7 @@ Copied	Kopiert	Copiado	Copié	Copiado	Скопировано	已复制	コピー
 Copy AI context	KI-Kontext kopieren	Copiar contexto para IA	Copier le contexte IA	Copiar contexto para IA	Копировать контекст для ИИ	复制 AI 上下文	AI 用コンテキストをコピー
 Copy path	Pfad kopieren	Copiar ruta	Copier le chemin	Copiar caminho	Копировать путь	复制路径	パスをコピー
 Copy	Kopieren	Copiar	Copier	Copiar	Копировать	复制	コピー
+Could not create the environment: {e}	Umgebung konnte nicht erstellt werden: {e}	No se pudo crear el entorno: {e}	Impossible de créer l'environnement : {e}	Não foi possível criar o ambiente: {e}	Не удалось создать окружение: {e}	无法创建环境:{e}	環境を作成できませんでした: {e}
 Could not create the settings file: {}	Einstellungsdatei konnte nicht erstellt werden: {}	No se pudo crear el archivo de ajustes: {}	Impossible de créer le fichier de réglages : {}	Não foi possível criar o arquivo de configurações: {}	Не удалось создать файл настроек: {}	无法创建设置文件:{}	設定ファイルを作成できません: {}
 Could not create: {}	Konnte nicht erstellt werden: {}	No se pudo crear: {}	Création impossible : {}	Não foi possível criar: {}	Не удалось создать: {}	无法创建:{}	作成できません: {}
 Could not delete: {e}	Konnte nicht gelöscht werden: {e}	No se pudo eliminar: {e}	Suppression impossible : {e}	Não foi possível excluir: {e}	Не удалось удалить: {e}	无法删除:{e}	削除できません: {e}
@@ -91,6 +94,8 @@ Could not start {}: {e}	{} konnte nicht gestartet werden: {e}	No se pudo iniciar
 Could not write the recovery file: {}	Wiederherstellungsdatei konnte nicht geschrieben werden: {}	No se pudo escribir el archivo de recuperación: {}	Impossible d'écrire le fichier de récupération : {}	Não foi possível gravar o arquivo de recuperação: {}	Не удалось записать файл восстановления: {}	无法写入恢复文件:{}	復元ファイルを書き込めません: {}
 Create repository (git init)	Repository erstellen (git init)	Crear repositorio (git init)	Créer un dépôt (git init)	Criar repositório (git init)	Создать репозиторий (git init)	创建仓库(git init)	リポジトリを作成 (git init)
 Create	Erstellen	Crear	Créer	Criar	Создать	创建	作成
+Created in {}.	Wird in {} erstellt.	Se crea en {}.	Créé dans {}.	Criado em {}.	Создаётся в {}.	将在 {} 中创建。	{} に作成されます。
+Creating {name}…	{name} wird erstellt…	Creando {name}…	Création de {name}…	Criando {name}…	Создание {name}…	正在创建 {name}…	{name} を作成しています…
 Ctrl+click	Strg+Klick	Ctrl+clic	Ctrl+clic	Ctrl+clique	Ctrl+щелчок	Ctrl+单击	Ctrl+クリック
 Cursor	Cursor	Cursor	Curseur	Cursor	Курсор	光标	カーソル
 Cut line	Zeile ausschneiden	Cortar línea	Couper la ligne	Recortar linha	Вырезать строку	剪切行	行を切り取り
@@ -114,7 +119,7 @@ Edit	Bearbeiten	Editar	Édition	Editar	Правка	编辑	編集
 Enter center · Space open	Enter zentrieren · Leertaste öffnen	Enter centrar · Espacio abrir	Entrée centrer · Espace ouvrir	Enter centralizar · Espaço abrir	Enter центр · Пробел открыть	Enter 居中 · 空格 打开	Enter 中央へ · Space 開く
 Enter confirms · Esc cancels	Enter bestätigt · Esc bricht ab	Enter confirma · Esc cancela	Entrée valide · Échap annule	Enter confirma · Esc cancela	Enter — да · Esc — отмена	Enter 确认 · Esc 取消	Enter 確定 · Esc 取消
 Enter diff · Space seen	Enter Diff · Leertaste gesehen	Enter diff · Espacio visto	Entrée diff · Espace vu	Enter diff · Espaço visto	Enter различия · Пробел просмотрено	Enter 差异 · 空格 已阅	Enter 差分 · Space 確認済み
-Enter open · Right click menu	Enter öffnen · Rechtsklick Menü	Enter abrir · Clic derecho menú	Entrée ouvrir · Clic droit menu	Enter abrir · Clique direito menu	Enter открыть · ПКМ меню	Enter 打开 · 右键 菜单	Enter 開く · 右クリック メニュー
+Enter open · Tab panel · Shift+F10 menu	Enter öffnen · Tab Panel · Shift+F10 Menü	Enter abrir · Tab panel · Shift+F10 menú	Entrée ouvrir · Tab panneau · Maj+F10 menu	Enter abrir · Tab painel · Shift+F10 menu	Enter открыть · Tab панель · Shift+F10 меню	Enter 打开 · Tab 面板 · Shift+F10 菜单	Enter 開く · Tab パネル · Shift+F10 メニュー
 Enter runs it again	Enter startet erneut	Enter lo ejecuta de nuevo	Entrée relance	Enter executa de novo	Enter запустит снова	按 Enter 重新运行	Enter で再実行
 Entry point	Einstiegspunkt	Punto de entrada	Point d'entrée	Ponto de entrada	Точка входа	入口点	エントリポイント
 Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jour	Tudo está atualizado	Всё уже обновлено	全部已是最新	すべて最新です
@@ -173,7 +178,9 @@ Indentation type and width…	Art und Breite der Einrückung…	Tipo y ancho de 
 Indent	Einrücken	Aumentar sangría	Augmenter le retrait	Aumentar recuo	Увеличить отступ	增加缩进	インデント
 Info	Info	Info	Infos	Info	Сведения	信息	情報
 Inside the program, F1 lists every shortcut.	Im Programm zeigt F1 alle Tastenkürzel.	Dentro del programa, F1 muestra todos los atajos.	Dans le programme, F1 liste tous les raccourcis.	Dentro do programa, F1 lista todos os atalhos.	В программе F1 показывает все сочетания клавиш.	在程序中按 F1 可查看全部快捷键。	プログラム内で F1 を押すと全ショートカットを表示します。
+Install	Installieren	Instalar	Installer	Instalar	Установить	安装	インストール
 Install on the device	Auf dem Gerät installieren	Instalar en el dispositivo	Installer sur l'appareil	Instalar no dispositivo	Установить на устройство	安装到设备	端末にインストール
+Install the packages in requirements.txt into the new environment?	Pakete aus requirements.txt in der neuen Umgebung installieren?	¿Instalar los paquetes de requirements.txt en el nuevo entorno?	Installer les paquets de requirements.txt dans le nouvel environnement ?	Instalar os pacotes de requirements.txt no novo ambiente?	Установить пакеты из requirements.txt в новое окружение?	要将 requirements.txt 中的包安装到新环境吗?	requirements.txt のパッケージを新しい環境にインストールしますか?
 Invalid regular expression	Ungültiger regulärer Ausdruck	Expresión regular no válida	Expression régulière invalide	Expressão regular inválida	Неверное регулярное выражение	正则表达式无效	正規表現が正しくありません
 JSON error, line {}, column {}:\n{e}	JSON-Fehler, Zeile {}, Spalte {}:\n{e}	Error de JSON, línea {}, columna {}:\n{e}	Erreur JSON, ligne {}, colonne {} :\n{e}	Erro de JSON, linha {}, coluna {}:\n{e}	Ошибка JSON, строка {}, столбец {}:\n{e}	JSON 错误,第 {} 行第 {} 列:\n{e}	JSON エラー、{} 行 {} 列:\n{e}
 Keeping your text. Saving will overwrite the version on disk.	Dein Text bleibt. Speichern überschreibt die Version auf der Festplatte.	Se conserva tu texto. Al guardar se sobrescribirá la versión del disco.	Votre texte est gardé. Enregistrer écrasera la version du disque.	Seu texto foi mantido. Salvar vai sobrescrever a versão do disco.	Ваш текст сохранён в редакторе. Запись заменит версию на диске.	保留你的文本。保存时会覆盖磁盘上的版本。	あなたの文章を残します。保存するとディスク上の版を上書きします。
@@ -195,6 +202,7 @@ List saved sessions	Gespeicherte Sitzungen auflisten	Lista las sesiones guardada
 Load the disk version	Version vom Datenträger laden	Cargar la versión del disco	Charger la version du disque	Carregar a versão do disco	Загрузить версию с диска	加载磁盘版本	ディスク上の版を読み込む
 Loaded the version on disk. Ctrl+Z returns to your text.	Version von der Festplatte geladen. Strg+Z holt deinen Text zurück.	Se cargó la versión del disco. Ctrl+Z recupera tu texto.	Version du disque chargée. Ctrl+Z rétablit votre texte.	Versão do disco carregada. Ctrl+Z volta ao seu texto.	Загружена версия с диска. Ctrl+Z вернёт ваш текст.	已加载磁盘上的版本。按 Ctrl+Z 恢复你的文本。	ディスク上の版を読み込みました。Ctrl+Z で元に戻せます。
 Loading image…	Bild wird geladen…	Cargando imagen…	Chargement de l'image…	Carregando imagem…	Загрузка изображения…	正在加载图片…	画像を読み込み中…
+Looking for Python versions…	Python-Versionen werden gesucht…	Buscando versiones de Python…	Recherche des versions de Python…	Procurando versões do Python…	Поиск версий Python…	正在查找 Python 版本…	Python のバージョンを探しています…
 Mark all seen	Alle als gesehen	Marcar todo visto	Tout marquer vu	Marcar tudo visto	Всё просмотрено	全部标为已阅	すべて確認済み
 Markdown	Markdown	Markdown	Markdown	Markdown	Markdown	Markdown	Markdown
 Menu	Menü	Menú	Menu	Menu	Меню	菜单	メニュー
@@ -211,6 +219,7 @@ Move right	Nach rechts verschieben	Mover a la derecha	Déplacer à droite	Mover 
 Move the cursor; double click selects a word, triple click a line	Cursor setzen; Doppelklick wählt ein Wort, Dreifachklick eine Zeile	Mueve el cursor; doble clic selecciona palabra, triple clic línea	Placer le curseur ; double clic : mot, triple clic : ligne	Move o cursor; duplo clique seleciona palavra, triplo a linha	Поставить курсор; двойной щелчок — слово, тройной — строка	移动光标;双击选中单词,三击选中整行	カーソル移動。ダブルクリックで単語、トリプルで行を選択
 Move to the other pane	In den anderen Bereich verschieben	Mover al otro panel	Déplacer vers l'autre volet	Mover para o outro painel	Переместить в другую область	移到另一窗格	もう一方のペインへ移動
 Multi-cursor	Mehrfachcursor	Multicursor	Multicurseur	Multicursor	Мультикурсор	多光标	マルチカーソル
+Name of the environment	Name der Umgebung	Nombre del entorno	Nom de l'environnement	Nome do ambiente	Имя окружения	环境名称	環境の名前
 Name of the language or tool	Name der Sprache oder des Werkzeugs	Nombre del lenguaje o herramienta	Nom du langage ou de l'outil	Nome da linguagem ou ferramenta	Название языка или инструмента	语言或工具的名称	言語またはツールの名前
 New file	Neue Datei	Archivo nuevo	Nouveau fichier	Novo arquivo	Новый файл	新建文件	新規ファイル
 New file…	Neue Datei…	Archivo nuevo…	Nouveau fichier…	Novo arquivo…	Новый файл…	新建文件…	新規ファイル…
@@ -299,6 +308,8 @@ Project	Projekt	Proyecto	Projet	Projeto	Проект	项目	プロジェクト
 Pull	Pull	Pull	Pull	Pull	Pull	Pull	Pull
 Push	Push	Push	Push	Push	Push	Push	Push
 Put the cursor inside a table	Setze den Cursor in eine Tabelle	Pon el cursor dentro de una tabla	Placez le curseur dans un tableau	Coloque o cursor dentro de uma tabela	Поставьте курсор внутрь таблицы	请将光标放在表格内	カーソルを表の中に置いてください
+Python	Python	Python	Python	Python	Python	Python	Python
+Python selected. Open terminals keep the old one, new ones use this.	Python ausgewählt. Offene Terminals behalten das alte, neue verwenden dieses.	Python seleccionado. Las terminales abiertas conservan el anterior; las nuevas usan este.	Python sélectionné. Les terminaux ouverts gardent l'ancien, les nouveaux utilisent celui-ci.	Python selecionado. Os terminais abertos mantêm o antigo; os novos usam este.	Python выбран. Открытые терминалы используют прежний, новые — этот.	已选择 Python。已打开的终端继续使用旧版本,新终端使用此版本。	Python を選択しました。開いている端末は以前のまま、新しい端末ではこれを使います。
 Quit without saving	Ohne Speichern beenden	Salir sin guardar	Quitter sans enregistrer	Sair sem salvar	Выйти без сохранения	不保存并退出	保存せずに終了
 Quit	Beenden	Salir	Quitter	Sair	Выход	退出	終了
 Reading…	Wird gelesen…	Leyendo…	Lecture…	Lendo…	Чтение…	正在读取…	読み込み中…
@@ -313,6 +324,7 @@ Rename	Umbenennen	Renombrar	Renommer	Renomear	Переименовать	重命�
 Rename…	Umbenennen…	Renombrar…	Renommer…	Renomear…	Переименовать…	重命名…	名前を変更…
 Reopen the last window where you left off	Letztes Fenster dort öffnen, wo du aufgehört hast	Reabre la última ventana donde la dejaste	Rouvre la dernière fenêtre là où vous l'avez laissée	Reabre a última janela de onde você parou	Открыть последнее окно с того же места	从上次离开的位置重新打开最后的窗口	最後のウィンドウを前回の状態で開く
 Replace	Ersetzen	Reemplazar	Remplacer	Substituir	Заменить	替换	置換
+Replaced {n} times	{n}-mal ersetzt	{n} reemplazos	{n} remplacements	{n} substituições	Замен: {n}	已替换 {n} 处	{n} 件置換しました
 Restore	Wiederherstellen	Restaurar	Restaurer	Restaurar	Восстановить	恢复	復元
 Revert (g)	Zurücksetzen (g)	Revertir (g)	Annuler (g)	Reverter (g)	Вернуть (g)	还原 (g)	元に戻す (g)
 Right click	Rechtsklick	Clic derecho	Clic droit	Clique direito	Правая кнопка	右键单击	右クリック
@@ -389,6 +401,7 @@ Text or hex bytes: 7f 45 4c	Text oder Hex-Bytes: 7f 45 4c	Texto o bytes hex: 7f 
 That is a folder, add a file name	Das ist ein Ordner, gib einen Dateinamen an	Es una carpeta, añade un nombre de archivo	C'est un dossier, ajoutez un nom de fichier	Isso é uma pasta, adicione um nome de arquivo	Это папка, добавьте имя файла	这是文件夹,请加上文件名	それはフォルダーです。ファイル名を加えてください
 The file changed meanwhile, diff refreshed	Die Datei wurde inzwischen geändert, Diff aktualisiert	El archivo cambió mientras tanto; diferencias actualizadas	Le fichier a changé entre-temps, diff actualisé	O arquivo mudou nesse meio-tempo, diff atualizado	Файл тем временем изменился, различия обновлены	文件已在此期间更改,差异已刷新	その間にファイルが変更されたため、差分を更新しました
 The file is empty	Die Datei ist leer	El archivo está vacío	Le fichier est vide	O arquivo está vazio	Файл пуст	文件为空	ファイルは空です
+The name must be a single folder name	Der Name muss ein einzelner Ordnername sein	El nombre debe ser un solo nombre de carpeta	Le nom doit être un simple nom de dossier	O nome deve ser um único nome de pasta	Имя должно быть именем одной папки	名称必须是单个文件夹名	名前は 1 つのフォルダー名にしてください
 The name on the right is the command name used there.	Rechts steht der dort verwendete Befehlsname.	A la derecha aparece el nombre del comando que se usa allí.	À droite figure le nom de commande à y utiliser.	À direita está o nome do comando usado lá.	Справа указано имя команды для этого файла.	右侧是在其中使用的命令名称。	右側は設定で使うコマンド名です。
 The old version could not be decoded, so this hunk cannot be reverted	Die alte Version ist nicht dekodierbar, der Abschnitt kann nicht zurückgesetzt werden	La versión anterior no se pudo decodificar; no se puede revertir este fragmento	L'ancienne version n'a pas pu être décodée, ce bloc ne peut être annulé	A versão antiga não pôde ser decodificada; este trecho não pode ser revertido	Старую версию не удалось декодировать, фрагмент нельзя вернуть	旧版本无法解码,因此无法还原该块	以前の版を読み取れないため、このハンクは元に戻せません
 The previous Git action is still running	Die vorherige Git-Aktion läuft noch	La acción de Git anterior sigue en curso	L'action Git précédente est encore en cours	A ação anterior do Git ainda está em andamento	Предыдущее действие Git ещё выполняется	上一个 Git 操作仍在运行	前の Git 操作がまだ実行中です
@@ -436,7 +449,11 @@ Used by this file	Von dieser Datei verwendet	Usados por este archivo	Utilisés p
 Used by	Verwendet von	Usado por	Utilisé par	Usado por	Используется в	被以下文件使用	使用元
 Uses ({})	Verwendet ({})	Usa ({})	Utilise ({})	Usa ({})	Использует ({})	使用 ({})	使用先 ({})
 Uses	Verwendet	Usa	Utilise	Usa	Использует	使用	使用先
+Version and environment…	Version und Umgebung…	Versión y entorno…	Version et environnement…	Versão e ambiente…	Версия и окружение…	版本和环境…	バージョンと環境…
+Version for the environment	Version für die Umgebung	Versión para el entorno	Version de l'environnement	Versão para o ambiente	Версия для окружения	环境使用的版本	環境のバージョン
 View	Ansicht	Ver	Affichage	Exibir	Вид	视图	表示
+Vim command: w, q, wq, e file, %s/old/new/g, 42…	Vim-Befehl: w, q, wq, e Datei, %s/alt/neu/g, 42…	Comando de Vim: w, q, wq, e archivo, %s/viejo/nuevo/g, 42…	Commande Vim : w, q, wq, e fichier, %s/ancien/nouveau/g, 42…	Comando do Vim: w, q, wq, e arquivo, %s/velho/novo/g, 42…	Команда Vim: w, q, wq, e файл, %s/старое/новое/g, 42…	Vim 命令:w、q、wq、e 文件、%s/旧/新/g、42…	Vim コマンド: w、q、wq、e ファイル、%s/旧/新/g、42…
+Vim keys	Vim-Tasten	Teclas de Vim	Touches Vim	Teclas do Vim	Клавиши Vim	Vim 按键	Vim キー
 Window too small ({}×{}), needs 40×12	Fenster zu klein ({}×{}), mindestens 40×12	Ventana pequeña ({}×{}), mínimo 40×12	Fenêtre trop petite ({}×{}), minimum 40×12	Janela pequena ({}×{}), mínimo 40×12	Окно мало ({}×{}), нужно 40×12	窗口太小({}×{}),至少 40×12	画面が小さすぎます ({}×{})、40×12 以上必要
 Write	Schreiben	Escribir	Écrire	Gravar	Записать	写入	書き込む
 Write a commit message first	Schreibe zuerst eine Commit-Nachricht	Primero escribe un mensaje de commit	Écrivez d'abord un message de commit	Primeiro escreva uma mensagem de commit	Сначала напишите сообщение коммита	请先填写提交信息	先にコミットメッセージを書いてください
@@ -504,6 +521,7 @@ yont	yont	yont	yont	yont	yont	yont	yont
 {name} (changes)	{name} (Änderungen)	{name} (cambios)	{name} (modifs)	{name} (alterações)	{name} (изменения)	{name}(更改)	{name}(変更)
 {name} (diff)	{name} (Diff)	{name} (diff)	{name} (diff)	{name} (diff)	{name} (различия)	{name}(差异)	{name}(差分)
 {name} (staged)	{name} (vorgemerkt)	{name} (preparado)	{name} (indexé)	{name} (preparado)	{name} (подготовлен)	{name}(已暂存)	{name}(ステージ済み)
+{name} already exists	{name} existiert bereits	{name} ya existe	{name} existe déjà	{name} já existe	{name} уже существует	{name} 已存在	{name} はすでに存在します
 {name} changed on disk meanwhile. Choose from the bar above.	{name} wurde inzwischen auf der Festplatte geändert. Wähle in der Leiste oben.	{name} cambió en el disco mientras tanto. Elige en la barra superior.	{name} a changé sur le disque entre-temps. Choisissez dans la barre ci-dessus.	{name} mudou no disco nesse meio-tempo. Escolha na barra acima.	{name} тем временем изменён на диске. Выберите вариант на панели выше.	{name} 在磁盘上已被更改。请在上方栏中选择。	{name} がディスク上で変更されました。上のバーから選んでください。
 {name} does not exist. Create it?	{name} existiert nicht. Erstellen?	{name} no existe. ¿Crearlo?	{name} n'existe pas. Le créer ?	{name} não existe. Criar?	{name} не существует. Создать?	{name} 不存在。是否创建?	{name} は存在しません。作成しますか?
 {name} has characters that {e} cannot store.\nSave the file as UTF-8?	{name} enthält Zeichen, die {e} nicht speichern kann.\nDatei als UTF-8 speichern?	{name} tiene caracteres que {e} no puede guardar.\n¿Guardar el archivo como UTF-8?	{name} contient des caractères que {e} ne peut stocker.\nEnregistrer le fichier en UTF-8 ?	{name} tem caracteres que {e} não consegue armazenar.\nSalvar o arquivo como UTF-8?	В {name} есть символы, которых нет в {e}.\nСохранить файл в UTF-8?	{name} 包含 {e} 无法存储的字符。\n是否将文件保存为 UTF-8?	{name} には {e} で保存できない文字があります。\nUTF-8 で保存しますか?
@@ -525,6 +543,7 @@ yont	yont	yont	yont	yont	yont	yont	yont
 {s} s	{s} s	{s} s	{s} s	{s} s	{s} с	{s} 秒	{s} 秒
 {w} spaces	{w} Leerzeichen	{w} espacios	{w} espaces	{w} espaços	Пробелов: {w}	{w} 个空格	スペース {w}
 {} already exists. Pick another name.	{} existiert bereits. Wähle einen anderen Namen.	{} ya existe. Elige otro nombre.	{} existe déjà. Choisissez un autre nom.	{} já existe. Escolha outro nome.	{} уже существует. Выберите другое имя.	{} 已存在。请换一个名称。	{} はすでに存在します。別の名前にしてください。
+{} already exists; use :w! to overwrite	{} existiert bereits; mit :w! überschreiben	{} ya existe; usa :w! para sobrescribir	{} existe déjà ; utilisez :w! pour l'écraser	{} já existe; use :w! para sobrescrever	{} уже существует; :w! перезапишет файл	{} 已存在;使用 :w! 覆盖	{} はすでに存在します。上書きするには :w!
 {} and {} more names	{} und {} weitere Namen	{} y {} nombres más	{} et {} autres noms	{} e mais {} nomes	{} и ещё имён: {}	{} 等另外 {} 个名称	{} ほか {} 件
 {} back to editor	{} zurück zum Editor	{} volver al editor	{} retour à l'éditeur	{} voltar ao editor	{} назад в редактор	{} 返回编辑器	{} エディターへ戻る
 {} could not start{}{e}	{} konnte nicht starten{}{e}	{} no pudo iniciarse{}{e}	{} n'a pas pu démarrer{}{e}	{} não pôde iniciar{}{e}	{} не запускается{}{e}	{} 无法启动{}{e}	{} を起動できません{}{e}

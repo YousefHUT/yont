@@ -91,10 +91,12 @@ pub fn envs(dir: &Path) -> Vec<Python> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.path().join("pyvenv.cfg").is_file())
-        .map(|e| exe(&e.path()))
-        .filter(|p| p.is_file())
-        .filter_map(|p| known(&p))
+        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+        // `pyvenv.cfg` yoksa yalnızca bilinen adlar ortam sayılır; sürümleri çalıştırıp sorulmaz.
+        .filter(|(n, p)| p.join("pyvenv.cfg").is_file() || matches!(n.as_str(), ".venv" | "venv"))
+        .map(|(n, p)| (n, exe(&p)))
+        .filter(|(_, p)| p.is_file())
+        .map(|(n, p)| known(&p).unwrap_or(Python { path: p, version: String::new(), env: Some(n) }))
         .collect();
     v.sort_by_key(|p| match p.env.as_deref() {
         Some(".venv") => (0, String::new()),
@@ -124,11 +126,9 @@ fn candidates(env: &Env, home: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = env
         .path
         .iter()
-        .filter_map(|d| {
-            // Windows'taki mağaza kısayolu Python değildir, mağazayı açar.
-            (!d.ends_with("WindowsApps")).then(|| list(d))
-        })
-        .flatten()
+        // Windows'taki mağaza kısayolu Python değildir, mağazayı açar.
+        .filter(|d| !d.ends_with("WindowsApps"))
+        .flat_map(|d| list(d))
         .filter(|p| named(&p.file_name().unwrap_or_default().to_string_lossy().to_lowercase()))
         .collect();
     // Her klasörün altındaki `*/bin/python`: uv, pyenv, conda ve ortam yöneticileri.
@@ -276,6 +276,8 @@ mod tests {
         // Sürümü yazmayan ortam da çalıştırılmaz.
         let q = fake(d.path(), "surumsuz", "home = /usr/bin\n");
         assert_eq!(inspect(&q).unwrap().label(), "Python (surumsuz)");
+        std::fs::remove_file(d.path().join(".venv/pyvenv.cfg")).unwrap();
+        assert_eq!(envs(d.path())[0].label(), "Python (.venv)");
         assert!(!d.path().join("CALISTI").exists());
     }
 

@@ -366,3 +366,26 @@ fn start_without_terminal() {
     std::fs::remove_file(&log).unwrap();
     assert_eq!((run(true), log.exists()), (2, false));
 }
+
+/// Vim kipi ayardan açılır; imleç Normal'de blok, yazarken çizgidir ve çıkışta eski hâline döner.
+#[test]
+fn vim_cursor_shape() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("a.txt"), "bir iki\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(home.path().join("config")).unwrap();
+    std::fs::write(home.path().join("config/config.toml"), "vim = true\n").unwrap();
+    let mut y = start_in(home, t.path(), &["a.txt"], 100, 30);
+    y.wait("NORMAL");
+    let sent = |y: &Yont, s: &[u8]| y.raw.lock().unwrap().windows(s.len()).any(|w| w == s);
+    assert!(sent(&y, b"\x1b[2 q"));
+    y.raw.lock().unwrap().clear();
+    y.send("cw");
+    y.wait("INSERT");
+    y.send("yeni\x1b");
+    y.wait("NORMAL");
+    assert!(sent(&y, b"\x1b[6 q") && y.text().contains("yeni iki"), "{}", y.text());
+    y.send(":wq\r");
+    y.until("kapandı", |s| !s.contains("a.txt"));
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "yeni iki\n");
+}

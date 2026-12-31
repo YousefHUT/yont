@@ -31,14 +31,17 @@ impl App {
         self.state.pythons.get(&self.python_root()).filter(|p| p.is_file()).cloned()
     }
 
+    /// Açık dosyaya en yakın, projedeki sanal ortam.
+    fn python_nearest(&self) -> Option<Python> {
+        let root = self.python_root();
+        let from = self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
+        let from = from.filter(|d| d.starts_with(&root)).unwrap_or_else(|| root.clone());
+        python::nearest(&from, &root)
+    }
+
     /// Kullanılacak yorumlayıcı: seçilen, yoksa projedeki sanal ortam.
     pub fn python_path(&self) -> Option<PathBuf> {
-        self.python_chosen().or_else(|| {
-            let root = self.python_root();
-            let from = self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
-            let from = from.filter(|d| d.starts_with(&root)).unwrap_or_else(|| root.clone());
-            python::nearest(&from, &root).map(|p| p.path)
-        })
+        self.python_chosen().or_else(|| self.python_nearest().map(|p| p.path))
     }
 
     /// Terminallere verilecek ortam değişkenleri.
@@ -60,7 +63,9 @@ impl App {
         }
         let shown = old.and_then(|s| s.python.clone());
         self.python = Some(Seen { dir: dir.clone(), at: Instant::now(), python: shown.clone() });
-        let path = self.python_path();
+        // Kendiliğinden bulunan ortam çalıştırılmaz; dosyasında ne yazıyorsa o gösterilir.
+        let chosen = self.python_chosen();
+        let near = self.python_nearest().filter(|_| chosen.is_none());
         let done = move |a: &mut App, p: Option<Python>| {
             if let Some(s) = a.python.as_mut().filter(|s| s.dir == dir) {
                 s.python = p;
@@ -68,8 +73,11 @@ impl App {
         };
         self.job(
             move || {
+                if near.is_some() {
+                    return near;
+                }
                 let env = Env::system();
-                let p = path.or_else(|| env.which("python3")).or_else(|| env.which("python"))?;
+                let p = chosen.or_else(|| env.which("python3")).or_else(|| env.which("python"))?;
                 python::inspect(&p)
             },
             done,
@@ -79,7 +87,7 @@ impl App {
 
     /// Kurulu sürümleri arka planda bulup listeyi açar.
     pub fn python_menu(&mut self) {
-        let (root, own) = (self.python_root(), self.python_path());
+        let (root, own) = (self.python_root(), self.python_chosen());
         let dir = self.current_path().and_then(|p| p.parent().map(Path::to_path_buf));
         self.say(Level::Info, s!("Python sürümleri aranıyor…", "Looking for Python versions…"));
         self.job(

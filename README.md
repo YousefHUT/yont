@@ -64,9 +64,11 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 ## Features
 
 - **Editor:** 221 syntaxes, multiple cursors, automatic indentation and brackets, find and replace, project search, per-file indentation, a minimap. Unsaved text is restored after a crash.
+- **Vim keys:** **View → Vim keys** turns on Normal, Insert and Visual modes with operators, text objects, registers, `.`, `/` and commands such as `:w` and `:%s`. Off by default; no macros or block selection.
 - **Git:** status, diff, staging single hunks, commit, branches, pull and push.
 - **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
-- **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool.
+- **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool. The arrow next to it (`Shift+F5`) opens the other options.
+- **Python:** the status bar shows the version and virtual environment of the open file. Click it to choose an installed version, select an environment in the project or create a new one. Run, new terminals and the language server use your choice.
 - **Language packs:** **File → Add a language or tool** creates a small TOML file that adds highlighting, comments, indentation, a language server, outline rules and run commands for any language, including your own.
 - **Outline and commits:** `Alt+2` lists the definitions or headings of the open file. Clicking a commit shows its message and changed files; each file opens as a colored diff.
 - **Binary files:** programs and other non-text files open as bytes that you can search and overwrite. **Strings** lists the text inside; **Info** shows architecture, libraries, sections and symbols of ELF, PE and Mach-O files. **View → Open as hex** does the same for text files.

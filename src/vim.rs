@@ -257,6 +257,7 @@ fn blank_line(b: &Buffer, pos: usize) -> bool {
 
 /// Bir açılış parantezinin eşi, kapanışsa açılışı.
 fn matching(b: &Buffer, pos: usize) -> Option<usize> {
+    /// Parantez türleri.
     const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
     let c = b.rope().get_char(pos)?;
     let (open, close) = PAIRS.into_iter().find(|p| p.0 == c || p.1 == c)?;
@@ -356,7 +357,7 @@ fn object(b: &Buffer, pos: usize, around: bool, kind: char) -> Option<(Range<usi
                 p += 1;
             }
             // İmleç içindeyse o çift, değilse satırdaki sonraki çift.
-            let q = marks.chunks_exact(2).find(|q| q[1] >= pos)?;
+            let q = marks.as_chunks::<2>().0.iter().find(|q| q[1] >= pos)?;
             if !around {
                 return Some((q[0] + 1..q[1], false));
             }
@@ -623,7 +624,7 @@ impl Vim {
                 let busy = !self.keys.is_empty() || self.mode.visual();
                 self.keys.clear();
                 if self.mode.visual() {
-                    self.to_normal(b, self.head);
+                    self.enter_normal(b, self.head);
                 }
                 return if busy { Out::Done } else { Out::Pass };
             }
@@ -709,7 +710,7 @@ impl Vim {
     }
 
     /// Normal kipe geçer, imleci verilen yere koyar.
-    fn to_normal(&mut self, b: &mut Buffer, pos: usize) {
+    fn enter_normal(&mut self, b: &mut Buffer, pos: usize) {
         self.mode = Mode::Normal;
         self.shown = None;
         b.set_caret(clamp(b, pos), false);
@@ -725,7 +726,7 @@ impl Vim {
     pub fn collapse(&mut self, b: &mut Buffer) {
         let at = b.primary().range().start;
         if self.mode != Mode::Insert {
-            self.to_normal(b, at);
+            self.enter_normal(b, at);
         }
     }
 
@@ -1004,7 +1005,7 @@ impl Vim {
         };
         if edits && self.read_only {
             if visual {
-                self.to_normal(b, self.head);
+                self.enter_normal(b, self.head);
             }
             return Out::ReadOnly;
         }
@@ -1092,7 +1093,7 @@ impl Vim {
                 };
                 let n = new.chars().count();
                 b.replace_range(r.clone(), &new);
-                self.to_normal(b, if visual { r.start } else { r.start + n - 1 });
+                self.enter_normal(b, if visual { r.start } else { r.start + n - 1 });
                 Out::Done
             }
             Cmd::G('J') => self.join(b, count, false),
@@ -1244,7 +1245,7 @@ impl Vim {
             self.yank(reg, t, lines);
         }
         match o {
-            'y' => self.to_normal(b, cursor),
+            'y' => self.enter_normal(b, cursor),
             'd' if lines => {
                 // Son satır silinirken önündeki satır sonu da gider.
                 let cut = if end < len { r.start..end + 1 } else { r.start.saturating_sub(1)..end };
@@ -1256,11 +1257,11 @@ impl Vim {
                 } else {
                     l
                 };
-                self.to_normal(b, first_char(b, l));
+                self.enter_normal(b, first_char(b, l));
             }
             'd' => {
                 b.replace_range(r.clone(), "");
-                self.to_normal(b, r.start);
+                self.enter_normal(b, r.start);
             }
             'c' => {
                 let mark = b.undo_mark();
@@ -1286,7 +1287,7 @@ impl Vim {
                     })
                     .collect();
                 b.replace_many(edits);
-                self.to_normal(b, first_char(b, first));
+                self.enter_normal(b, first_char(b, first));
             }
             '=' | '/' => {
                 b.select(line_start(b, first)..line_end(b, last));
@@ -1302,7 +1303,7 @@ impl Vim {
                 if new != old {
                     b.replace_range(r.start..end, &new);
                 }
-                self.to_normal(b, cursor);
+                self.enter_normal(b, cursor);
             }
         }
         Out::Done
@@ -1336,7 +1337,7 @@ impl Vim {
         if !edits.is_empty() {
             b.replace_many(edits);
         }
-        self.to_normal(b, at);
+        self.enter_normal(b, at);
         Out::Done
     }
 
@@ -1378,7 +1379,7 @@ impl Vim {
                 true => at,
                 false => words::prev_grapheme(b.rope(), b.primary().head),
             };
-            return self.to_normal(b, to);
+            return self.enter_normal(b, to);
         }
         let pos = b.primary().head;
         let l = line_of(b, pos);
@@ -1388,11 +1389,11 @@ impl Vim {
             if before {
                 let s = line_start(b, l);
                 b.replace_range(s..s, &(all + "\n"));
-                self.to_normal(b, first_char(b, l));
+                self.enter_normal(b, first_char(b, l));
             } else {
                 let e = line_end(b, l);
                 b.replace_range(e..e, &format!("\n{all}"));
-                self.to_normal(b, first_char(b, l + 1));
+                self.enter_normal(b, first_char(b, l + 1));
             }
         } else {
             let at = if before || pos == line_end(b, l) {
@@ -1404,7 +1405,7 @@ impl Vim {
             let end = b.primary().head;
             // Çok satırlı metinde imleç başta, tek satırda sonda kalır.
             let to = if text.contains('\n') { at } else { words::prev_grapheme(b.rope(), end) };
-            self.to_normal(b, to);
+            self.enter_normal(b, to);
         }
     }
 
@@ -1453,7 +1454,7 @@ impl Vim {
                 'v' | 'V' => {
                     let m = if c == 'v' { Mode::Visual } else { Mode::VisualLine };
                     if self.mode == m {
-                        self.to_normal(b, self.head);
+                        self.enter_normal(b, self.head);
                     } else {
                         self.mode = m;
                         self.show(b);
@@ -1465,7 +1466,7 @@ impl Vim {
                 '/' | '?' => Out::Find(c == '?'),
                 'I' | 'A' => {
                     let at = if c == 'I' { r.start } else { r.end };
-                    self.to_normal(b, at);
+                    self.enter_normal(b, at);
                     b.set_caret(at, false);
                     let mark = b.undo_mark();
                     self.enter_insert(b, mark, 1);
@@ -1523,7 +1524,7 @@ impl Vim {
                 let new: String = b.rope().slice(pos..e).chars().flat_map(swap_case).collect();
                 b.replace_range(pos..e, &new);
                 let to = b.primary().head;
-                self.to_normal(b, to);
+                self.enter_normal(b, to);
             }
             'J' => return self.join(b, count, true),
             'p' | 'P' => self.put(b, reg, count, c == 'P'),
@@ -1535,7 +1536,7 @@ impl Vim {
                 }
                 let redone = b.last_edit().filter(|_| c != 'u');
                 let at = redone.unwrap_or(b.primary().range().start);
-                self.to_normal(b, at);
+                self.enter_normal(b, at);
             }
             'v' | 'V' => {
                 self.mode = if c == 'v' { Mode::Visual } else { Mode::VisualLine };
@@ -1644,7 +1645,7 @@ pub enum Ex {
 }
 
 /// Satır aralığının bir ucunu okur; kalan metni döndürür.
-fn address<'a>(s: &'a str, at: (usize, usize, (usize, usize))) -> Option<(usize, &'a str)> {
+fn address(s: &str, at: (usize, usize, (usize, usize))) -> Option<(usize, &str)> {
     let (line, last, seen) = at;
     let digits = |s: &str| s.len() - s.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     let (mut n, mut r) = if let Some(r) = s.strip_prefix("'<") {
