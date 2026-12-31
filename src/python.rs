@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn finds_project_envs_without_running() {
         let d = tempfile::tempdir().unwrap();
-        fake(d.path(), "eski", "home = /usr/bin\nversion = 3.9.1\n");
+        fake(d.path(), "eski", "version = 3.9.1\n");
         let p = fake(d.path(), ".venv", "version_info = 3.12.4.final.0\n");
         let v = envs(d.path());
         assert_eq!(
@@ -391,6 +391,17 @@ mod tests {
         std::fs::create_dir_all(d.path().join("a/b")).unwrap();
         assert_eq!(nearest(&d.path().join("a/b"), d.path()), Some(v[0].clone()));
         assert_eq!(nearest(&d.path().join("a/b"), &d.path().join("a")), None);
+        // Windows'ta ortamın programı durur; bozukluk `home` klasöründen anlaşılır.
+        if cfg!(windows) {
+            let home = d.path().join("yok");
+            let cfg = d.path().join("eski/pyvenv.cfg");
+            let text = format!("home = {}\nversion = 3.9.1\n", home.display());
+            std::fs::write(&cfg, text).unwrap();
+            assert_eq!(envs(d.path())[1].missing, Some(home.join("python.exe")));
+            std::fs::create_dir(&home).unwrap();
+            std::fs::write(home.join("python.exe"), "").unwrap();
+            assert_eq!(envs(d.path())[1].missing, None);
+        }
         // Sürümü yazmayan ortam da çalıştırılmaz.
         let q = fake(d.path(), "surumsuz", "home = /usr/bin\n");
         assert_eq!(inspect(&q).unwrap().label(), "Python (surumsuz)");
