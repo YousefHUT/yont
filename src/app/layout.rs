@@ -35,9 +35,9 @@ pub struct Input {
     pub terminal_height: u16,
     /// Dikeyde ikisi de açıksa odaktaki panel görünür.
     pub terminal_first: bool,
-    /// Dikeyde alt satırdaki düğmelerin genişliği.
+    /// Dikeyde alttaki Menü düğmesinin genişliği; tam ekran menüde yoktur.
     pub nav: u16,
-    /// Dikeyde açılan panel editörün yerini alır; menü düğmesi altta durur.
+    /// Dikeyde açılan panel editörün yerini alır.
     pub full: bool,
     /// Dikeyde panelin sürüklenmiş boyu.
     pub panel_height: Option<u16>,
@@ -74,9 +74,9 @@ impl Layout {
         self.mode.tall()
     }
 
-    /// Editör alanı alt alta iki bölmeye yeter mi; örten panel kapanacağı için sayılmaz.
+    /// Editör alanı alt alta iki bölmeye yeter mi; sekme değişince kapanacak panel sayılmaz.
     pub fn fits_two(&self) -> bool {
-        let panel = [self.sidebar, self.terminal].into_iter().flatten().filter(|_| self.covered);
+        let panel = [self.sidebar, self.terminal.filter(|_| self.covered)].into_iter().flatten();
         self.panes.iter().flat_map(|p| [p.tabs, p.body]).chain(panel).map(|r| r.height).sum::<u16>()
             >= TWO_PANES
     }
@@ -113,21 +113,28 @@ pub fn compute(a: Rect, i: &Input) -> Layout {
     if l.too_small {
         return l;
     }
-    l.covered = l.vertical() && (i.full || a.height < SHORT) && (i.sidebar || i.terminal);
-    // Tam ekran düzende dar pencerenin menüsü yalnızca panel açıkken görünür.
+    let terminal = i.terminal && (i.terminal_first || !i.sidebar);
+    l.covered = l.vertical()
+        && ((i.full && i.sidebar && !terminal) || (a.height < SHORT && (i.sidebar || i.terminal)));
+    // Dar pencerede menü adları yalnızca panel açıkken görünür; düğme hep yerindedir.
     let menu = match mode {
-        Mode::Mobile if !i.full => 3,
-        Mode::Mobile if !l.covered => 0,
-        Mode::Mobile => i.menu.min(a.width - 14),
+        Mode::Mobile if !i.sidebar || terminal => {
+            if i.full {
+                3
+            } else {
+                0
+            }
+        }
+        Mode::Mobile => i.menu.min(a.width - 11),
         _ => i.menu.min(a.width / 2),
     };
     l.menu = (menu > 0).then_some(Rect { width: menu, height: 1, ..a });
     let mut main = a;
     let last = Rect { y: a.bottom() - 1, height: 1, ..a };
     if l.vertical() {
-        // Tek alt satır: solda panel düğmeleri, sağda durum.
+        // Tek alt satır: solda varsa Menü düğmesi, gerisi durum.
         let nav = if i.nav + 8 > a.width { a.width } else { i.nav };
-        l.nav = Some(Rect { width: nav, ..last });
+        l.nav = (nav > 0).then_some(Rect { width: nav, ..last });
         l.status = (nav < a.width).then_some(Rect { x: a.x + nav, width: a.width - nav, ..last });
         main.height -= 1;
         if i.sidebar || i.terminal {
@@ -141,7 +148,7 @@ pub fn compute(a: Rect, i: &Input) -> Layout {
             if !l.covered {
                 l.split_y = Some(Rect { height: 1, ..panel });
             }
-            if i.terminal && (i.terminal_first || !i.sidebar) {
+            if terminal {
                 l.terminal = Some(panel);
             } else {
                 l.sidebar = Some(panel);
@@ -214,7 +221,7 @@ mod tests {
             terminal,
             terminal_height: 10,
             terminal_first: false,
-            nav: 32,
+            nav: if full { 0 } else { 6 },
             full,
             panel_height: None,
         }
@@ -243,11 +250,13 @@ mod tests {
         assert!(l.panes[0].body.bottom() == l.panes[1].tabs.y);
         assert!(l.panes[1].body.bottom() == l.sidebar.unwrap().y && l.terminal.is_none());
         let (n, s) = (l.nav.unwrap(), l.status.unwrap());
-        assert_eq!((n.y, s.y, n.width + s.width, n.height), (63, 63, 96, 1));
+        assert_eq!((n.y, s.y, n.width, s.width, n.height), (63, 63, 6, 90, 1));
         // Dar pencerede panel açıkken iki bölme sığmaz: etkin olan görünür.
         let l = at(45, 30);
         assert_eq!((l.mode, l.panes.len(), l.panes[0].index), (Mode::Mobile, 1, 1));
-        assert_eq!(l.menu.unwrap(), Rect::new(0, 0, 3, 1));
+        assert_eq!(l.menu.unwrap(), Rect::new(0, 0, 26, 1));
+        let l = compute(Rect::new(0, 0, 45, 40), &input(false, 1, false, false));
+        assert!(l.menu.is_none() && l.panes[0].body.height == 38);
         // Kısa pencerede panel, sekme satırı dışında her yeri kaplar.
         let l = at(40, 12);
         assert_eq!((l.mode, l.panes[0].body.height, l.split_y), (Mode::Mobile, 0, None));
@@ -260,11 +269,15 @@ mod tests {
             // Panel, sekme satırı ile alt satır arasındaki her yeri kaplar.
             let l = compute(Rect::new(0, 0, w, h), &input(true, 2, true, false));
             assert_eq!(l.sidebar.unwrap(), Rect::new(0, 1, w, h - 2));
-            assert!(l.covered && l.split_y.is_none() && l.panes[0].tabs.width >= 14);
+            assert!(l.covered && l.split_y.is_none() && l.panes[0].tabs.width >= 11);
+            assert!(l.nav.is_none() && l.status.unwrap().width == w);
             assert_eq!(l.fits_two(), h >= 18, "{w}x{h}");
             let l = compute(Rect::new(0, 0, w, h), &input(true, 1, false, false));
             assert!(!l.covered && l.panes[0].body.height == h - 2);
-            assert_eq!(l.menu.is_some(), w >= 60);
+            assert_eq!(l.menu.unwrap().width, if w >= 60 { 26 } else { 3 });
+            // Terminal tam ekran olmaz, editörün altında açılır.
+            let l = compute(Rect::new(0, 0, w, h), &input(true, 1, false, true));
+            assert_eq!(l.covered, h < SHORT);
         }
     }
 

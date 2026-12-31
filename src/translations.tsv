@@ -119,7 +119,7 @@ Find	Suche	Buscar	Chercher	Buscar	Поиск	查找	検索
 Fix structure (reindent)	Struktur korrigieren (neu einrücken)	Corregir estructura (sangría)	Corriger la structure (réindenter)	Corrigir estrutura (reindentar)	Исправить структуру (отступы)	修复结构(重新缩进)	構造を整える(再インデント)
 Fix structure	Struktur korrigieren	Corregir estructura	Corriger la structure	Corrigir estrutura	Исправить структуру	修复结构	構造を整える
 Folder not found: {}	Ordner nicht gefunden: {}	Carpeta no encontrada: {}	Dossier introuvable : {}	Pasta não encontrada: {}	Папка не найдена: {}	找不到文件夹:{}	フォルダーが見つかりません: {}
-Full-screen panels (tall window)	Panels im Vollbild (hohes Fenster)	Paneles a pantalla completa (ventana vertical)	Panneaux plein écran (fenêtre verticale)	Painéis em tela cheia (janela vertical)	Панели на весь экран (высокое окно)	全屏面板(竖向窗口)	全画面パネル (縦長ウィンドウ)
+Full-screen menu (tall window)	Vollbildmenü (hohes Fenster)	Menú a pantalla completa (ventana vertical)	Menu plein écran (fenêtre verticale)	Menu em tela cheia (janela vertical)	Меню на весь экран (высокое окно)	全屏菜单(竖向窗口)	全画面メニュー (縦長ウィンドウ)
 Git	Git	Git	Git	Git	Git	Git	Git
 Go back	Zurück	Volver	Revenir	Voltar	Назад	返回	戻る
 Go to definition or link	Zur Definition oder zum Link	Ir a la definición o enlace	Aller à la définition ou au lien	Ir para definição ou link	К определению или ссылке	转到定义或链接	定義またはリンクへ移動
@@ -445,7 +445,6 @@ yont	yont	yont	yont	yont	yont	yont	yont
 {} already exists. Pick another name.	{} existiert bereits. Wähle einen anderen Namen.	{} ya existe. Elige otro nombre.	{} existe déjà. Choisissez un autre nom.	{} já existe. Escolha outro nome.	{} уже существует. Выберите другое имя.	{} 已存在。请换一个名称。	{} はすでに存在します。別の名前にしてください。
 {} and {} more names	{} und {} weitere Namen	{} y {} nombres más	{} et {} autres noms	{} e mais {} nomes	{} и ещё имён: {}	{} 等另外 {} 个名称	{} ほか {} 件
 {} back to editor	{} zurück zum Editor	{} volver al editor	{} retour à l'éditeur	{} voltar ao editor	{} назад в редактор	{} 返回编辑器	{} エディターへ戻る
-{} commands · {} files	{} Befehle · {} Dateien	{} comandos · {} archivos	{} commandes · {} fichiers	{} comandos · {} arquivos	{} команды · {} файлы	{} 命令 · {} 文件	{} コマンド · {} ファイル
 {} could not start{}{e}	{} konnte nicht starten{}{e}	{} no pudo iniciarse{}{e}	{} n'a pas pu démarrer{}{e}	{} não pôde iniciar{}{e}	{} не запускается{}{e}	{} 无法启动{}{e}	{} を起動できません{}{e}
 {} days	{} Tage	{} días	{} jours	{} dias	{} дн.	{} 天	{} 日
 {} deleted	{} gelöscht	{} eliminado	{} supprimé	{} excluído	{} удалено	已删除 {}	{} を削除しました

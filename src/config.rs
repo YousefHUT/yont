@@ -18,9 +18,9 @@ pub struct Config {
     #[serde(alias = "line_numbers")]
     pub satir_no: bool,
     pub minimap: bool,
-    /// Dikey pencerede panel tam ekran mı açılsın, editörün altında mı.
-    #[serde(alias = "full_screen_panels")]
-    pub tam_ekran_panel: bool,
+    /// Dikey pencerede menü: sol üstten açılan tam ekran panel ya da alttaki Menü düğmesi.
+    #[serde(alias = "full_screen_menu")]
+    pub tam_ekran_menu: bool,
     #[serde(alias = "auto_pair")]
     pub otomatik_parantez: bool,
     #[serde(alias = "format_on_save")]
@@ -57,7 +57,7 @@ impl Default for Config {
             tema: "koyu".into(),
             dil: "oto".into(),
             minimap: true,
-            tam_ekran_panel: true,
+            tam_ekran_menu: false,
             satir_no: true,
             otomatik_parantez: true,
             kaydederken_duzenle: false,
@@ -78,7 +78,7 @@ pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başı
 # dil = "oto"                    # "oto", "tr", "en", "de", "es", "fr", "pt", "ru", "zh", "ja"
 # satir_no = true
 # minimap = true
-# tam_ekran_panel = true         # Dikey pencerede panel tam ekran açılır; false: editörün altında
+# tam_ekran_menu = false         # Dikey pencerede: false alt menü, true tam ekran menü
 # girinti_cizgileri = true
 # otomatik_parantez = true
 # kaydederken_duzenle = false    # Kaydederken yapıyı düzelt
@@ -107,7 +107,7 @@ pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable
 # language = "oto"               # "oto" (system), "en", "tr", "de", "es", "fr", "pt", "ru", "zh", "ja"
 # line_numbers = true
 # minimap = true
-# full_screen_panels = true      # Tall window: panels open full screen; false: below the editor
+# full_screen_menu = false       # Tall window: false for the bottom menu, true for full screen
 # indent_guides = true
 # auto_pair = true
 # format_on_save = false         # Fix structure on save
@@ -260,7 +260,7 @@ pub struct State {
     pub terminal_height: Option<u16>,
     /// Dikey pencerede editörün altındaki panelin boyu.
     pub panel_height: Option<u16>,
-    pub full_panels: Option<bool>,
+    pub full_menu: Option<bool>,
     pub theme: Option<String>,
     pub lang: Option<String>,
     pub minimap: Option<bool>,

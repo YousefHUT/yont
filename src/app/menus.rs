@@ -1,6 +1,5 @@
 //! Üst menü, tema ve dil listeleri, klasör seçici.
 
-use super::layout::Mode;
 use super::overlay::{Item, Kind, Overlay, Picker};
 use super::shell::name;
 use super::{Act, App, Level, Panel};
@@ -148,13 +147,13 @@ impl App {
                     .iter()
                     .flat_map(|p| &p.tabs)
                     .any(|t| matches!(t, super::Tab::Preview { .. }));
-                let p = |c, k| self.check(c, self.panel_shown() && self.panel == k);
-                let full = self.vertical().then(|| self.check(C::FullPanels, self.full_panels()));
+                let p = |c, k| self.check(c, self.side() && self.panel == k);
+                let full = self.vertical().then(|| self.check(C::FullMenu, self.full_menu()));
                 let mut v = vec![
                     e(C::ToggleTheme),
                     e(C::Language),
                     sep(),
-                    self.check(C::Sidebar, self.panel_shown()),
+                    self.check(C::Sidebar, self.side()),
                     self.check(C::Minimap, self.minimap),
                     self.check(C::ToggleWrap, wrap),
                     self.check(C::Preview, preview),
@@ -180,52 +179,16 @@ impl App {
 
     /// Menü adlarının başladığı sütun: önlerinde kenar paneli düğmesi varsa ondan sonra.
     pub fn menu_at(&self) -> u16 {
-        if self.vertical() && self.full_panels() { 0 } else { 3 }
+        if self.vertical() && !self.full_menu() { 0 } else { 3 }
     }
 
     pub fn open_menu(&mut self, i: usize) {
-        let mobile = self.layout.as_ref().is_some_and(|l| l.mode == Mode::Mobile);
-        let x = if mobile && !self.full_panels() {
-            0
-        } else {
-            self.menu_at() + titles().iter().take(i).map(|t| t.width() as u16 + 2).sum::<u16>()
-        };
+        let x = self.menu_at() + titles().iter().take(i).map(|t| t.width() as u16 + 2).sum::<u16>();
         let items = self.menu_items(i);
         self.menu((x, 1), items);
         if let Some(Overlay::Pick(p)) = &mut self.overlay {
             p.menu = Some(i);
         }
-    }
-
-    /// Telefon düzeninde menüler tek düğmenin altındadır.
-    pub fn open_mobile_menu(&mut self) {
-        let mut v: Vec<Item> = titles()
-            .iter()
-            .enumerate()
-            .map(|(i, t)| Item::new(format!("{t}  ›"), "", Act::Menu(i)))
-            .collect();
-        v.push(Item::new(C::Sidebar.parts().1, self.keys.label(C::Sidebar), Act::Cmd(C::Sidebar)));
-        v.push(Item::new(s!("Komutlar", "Commands"), "", Act::Cmd(C::Palette)));
-        self.menu((0, 1), v);
-    }
-
-    /// Alt çubuğa sığmayan paneller; liste çubuğun hemen üstünde açılır.
-    pub fn more_menu(&mut self) {
-        let p = |c, k| self.check(c, self.panel_shown() && self.panel == k);
-        let mut v = vec![
-            p(C::ShowChanges, Panel::Changes),
-            p(C::ShowGraph, Panel::Graph),
-            p(C::ShowProblems, Panel::Problems),
-            Item::new(SEPARATOR, "", Act::None),
-            self.entry(C::Palette),
-        ];
-        if self.full_panels() {
-            v.insert(3, self.check(C::Terminal, self.term_open));
-        }
-        let y = self.size.1.saturating_sub(v.len() as u16 + 3);
-        let x =
-            self.layout.as_ref().and_then(|l| l.nav).map_or(0, |n| n.right().saturating_sub(12));
-        self.menu((x, y), v);
     }
 
     pub fn theme_menu(&mut self) {

@@ -68,7 +68,7 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Servidores de linguagem:** autocompletar e erros com rust-analyzer, clangd, pyright, typescript-language-server, gopls e lua-language-server, se instalados.
 - **Compatibilidade com IA:** ferramentas de linha de comando como `claude` e `opencode` rodam no terminal embutido. Linhas alteradas por outro programa são marcadas e podem ser revertidas por partes. Seu texto não salvo nunca é sobrescrito.
 - **Grafo de contexto:** mostra por que os arquivos se relacionam. `Alt+B` copia um resumo do arquivo atual e de seus vizinhos. A saída do [graphify](https://github.com/Graphify-Labs/graphify) é lida quando existe.
-- **Aparência:** 14 temas e 9 idiomas (**Exibir → Idioma**). Em janelas verticais, o botão **Menu** embaixo abre os painéis em tela cheia; eles fecham quando você abre ou troca de aba. Desative **Exibir → Painéis em tela cheia** para mantê-los abaixo do editor.
+- **Aparência:** 14 temas e 9 idiomas (**Exibir → Idioma**). Janelas verticais têm dois tipos de menu: o botão **Menu** embaixo abre os painéis abaixo do editor; com **Exibir → Menu em tela cheia**, o botão no canto superior esquerdo os abre em tela cheia. Ambos fecham quando você abre ou troca de aba.
 
 ## Segurança e privacidade
 

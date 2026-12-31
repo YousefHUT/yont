@@ -85,6 +85,7 @@ impl Shell {
         if i == self.active || i >= self.apps.len() {
             return;
         }
+        let (panel, drawer) = (self.app().focus == super::Focus::Sidebar, self.app().drawer);
         let (clip, size, mouse) = {
             let a = &mut self.apps[self.active].1;
             (std::mem::replace(&mut a.clip, super::Clip::Memory(String::new())), a.size, a.mouse)
@@ -92,6 +93,10 @@ impl Shell {
         self.active = i;
         let a = &mut self.apps[i].1;
         (a.clip, a.size, a.mouse) = (clip, size, mouse);
+        // Dikeyde panelden başka alana geçince panel açık kalır.
+        if a.vertical() && drawer && panel {
+            (a.drawer, a.focus) = (true, super::Focus::Sidebar);
+        }
         // Panel boyu, alt çubuk ve minimap diğer alanda değişmiş olabilir.
         a.state = crate::config::State::load();
         a.minimap = a.state.minimap.unwrap_or(a.cfg.minimap);

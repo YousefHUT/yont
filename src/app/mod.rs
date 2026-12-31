@@ -76,9 +76,6 @@ pub enum Act {
     Panel(Panel),
     /// Öndeki çalışma alanının dosya ağacını kapatır, açar.
     FoldTree,
-    MorePanels,
-    /// Tam ekran düzendeki Menü düğmesi: paneli açar, açıksa kapatır.
-    FullMenu,
     SelectTab(usize, usize),
     CloseTab(usize, usize),
     Tabs(usize),
@@ -130,7 +127,6 @@ pub enum Act {
     Complete(usize),
     PasteTerm(String),
     Menu(usize),
-    MobileMenu,
     Theme(&'static str),
     Lang(&'static str),
     Browse(PathBuf),
@@ -364,6 +360,8 @@ pub struct App {
     pub pane: usize,
     pub focus: Focus,
     pub sidebar: bool,
+    /// Dikey pencerede panel açık mı.
+    pub drawer: bool,
     pub panel: Panel,
     pub lists: HashMap<Panel, ListState>,
     pub tree: Tree,
@@ -483,6 +481,7 @@ impl App {
             pane: 0,
             focus: Focus::Editor,
             sidebar: true,
+            drawer: true,
             panel: Panel::Files,
             lists: HashMap::new(),
             files: Arc::default(),
@@ -585,9 +584,9 @@ impl App {
         });
     }
 
-    /// Dikeyde paneller tam ekran mı: menüdeki seçim, yoksa ayar dosyası.
-    pub fn full_panels(&self) -> bool {
-        self.state.full_panels.unwrap_or(self.cfg.tam_ekran_panel)
+    /// Dikeyde menü tam ekran mı: menüdeki seçim, yoksa ayar dosyası.
+    pub fn full_menu(&self) -> bool {
+        self.state.full_menu.unwrap_or(self.cfg.tam_ekran_menu)
     }
 
     /// Bölmeleri ve öndeki sekmeleri özetler.
@@ -604,7 +603,7 @@ impl App {
     }
 
     pub fn vertical(&self) -> bool {
-        self.layout.as_ref().is_some_and(|l| l.vertical())
+        layout::mode(self.size.0, self.size.1).tall()
     }
 
     pub fn rel(&self, p: &Path) -> String {
@@ -774,6 +773,7 @@ impl App {
     }
 
     fn open_image(&mut self, path: PathBuf) {
+        self.drawer = false;
         let has = self.panes.iter().enumerate().find_map(|(k, p)| {
             Some((k, p.tabs.iter().position(|t| matches!(t, Tab::Image(p, _) if *p == path))?))
         });
@@ -823,6 +823,7 @@ impl App {
     }
 
     pub fn show_doc(&mut self, id: u64) {
+        self.drawer = false;
         let has =
             |p: &Pane| p.tabs.iter().position(|t| matches!(t, Tab::Doc { id: i, .. } if *i == id));
         if let Some(i) = has(&self.panes[self.pane]) {
@@ -962,36 +963,25 @@ impl App {
     // ---- mesajlar ----
 
     pub fn handle(&mut self, m: Msg) {
-        // Editörü örten panel, sekmeler değişince ya da editöre dönülünce yolundan çekilir.
+        // Dikeyde açılan panel, sekmeler değişince yolundan çekilir; örtüyorsa editöre dönünce de.
         let covered = self.layout.as_ref().is_some_and(|l| l.covered);
-        let before = covered.then(|| (self.tabs_key(), self.focus == Focus::Editor));
+        let before = (self.vertical() && self.drawer)
+            .then(|| (self.tabs_key(), self.focus == Focus::Editor));
         self.dispatch(m);
         if let Some((key, editor)) = before
-            && (self.tabs_key() != key || (!editor && self.focus == Focus::Editor))
+            && (self.tabs_key() != key || (covered && !editor && self.focus == Focus::Editor))
         {
-            self.leave_panel();
+            self.drawer = false;
         }
     }
 
-    /// Örten panelden editöre döner. Sekme varsa odak yeter; panel, pencere yataya dönünce yerindedir.
-    pub fn leave_panel(&mut self) {
-        self.focus = Focus::Editor;
-        if self.tab().is_none() {
-            (self.sidebar, self.term_open) = (false, false);
-        }
+    /// Kenar paneli açık mı. Dikey pencerenin kendi durumu vardır: orada kapanan panel yatayda açık kalır.
+    pub fn side(&self) -> bool {
+        if self.vertical() { self.drawer } else { self.sidebar }
     }
 
-    /// Kenar paneli ekranda mı.
-    pub fn panel_shown(&self) -> bool {
-        self.sidebar && !self.panel_hidden(self.size)
-    }
-
-    /// Panel editörü örterdi ama odak editörde: çizilmez.
-    pub fn panel_hidden(&self, (w, h): (u16, u16)) -> bool {
-        layout::mode(w, h).tall()
-            && (self.full_panels() || h < layout::SHORT)
-            && self.focus == Focus::Editor
-            && self.tab().is_some()
+    pub fn set_side(&mut self, on: bool) {
+        *if self.vertical() { &mut self.drawer } else { &mut self.sidebar } = on;
     }
 
     fn dispatch(&mut self, m: Msg) {
@@ -1329,6 +1319,7 @@ impl App {
         if !out.is_empty() {
             self.pane = s.pane.min(out.len() - 1);
             self.panes = out;
+            self.drawer = false;
         }
         if let Some((_, p)) = PANELS.iter().find(|x| x.0 == s.panel) {
             self.panel = *p;
@@ -1401,8 +1392,8 @@ impl App {
             self.state.update(|s| s.minimap = None);
             self.minimap = self.cfg.minimap;
         }
-        if old.tam_ekran_panel != self.cfg.tam_ekran_panel {
-            self.state.update(|s| s.full_panels = None);
+        if old.tam_ekran_menu != self.cfg.tam_ekran_menu {
+            self.state.update(|s| s.full_menu = None);
         }
         w.or_else(|| (!kw.is_empty()).then(|| kw.join(", ")))
     }

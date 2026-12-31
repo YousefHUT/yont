@@ -68,7 +68,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Serveurs de langage :** complétion et erreurs avec rust-analyzer, clangd, pyright, typescript-language-server, gopls et lua-language-server s'ils sont installés.
 - **Compatibilité IA :** les outils en ligne de commande comme `claude` et `opencode` fonctionnent dans le terminal intégré. Les lignes modifiées par un autre programme sont signalées et peuvent être annulées bloc par bloc. Votre texte non enregistré n'est jamais écrasé.
 - **Graphe de contexte :** montre pourquoi les fichiers sont liés. `Alt+B` copie un résumé du fichier courant et de ses voisins. La sortie de [graphify](https://github.com/Graphify-Labs/graphify) est lue si elle existe.
-- **Apparence :** 14 thèmes et 9 langues (**Affichage → Langue**). Dans une fenêtre verticale, le bouton **Menu** en bas ouvre les panneaux en plein écran ; ils se ferment quand vous ouvrez ou changez d'onglet. Désactivez **Affichage → Panneaux plein écran** pour les garder sous l'éditeur.
+- **Apparence :** 14 thèmes et 9 langues (**Affichage → Langue**). Une fenêtre verticale propose deux types de menu : le bouton **Menu** en bas ouvre les panneaux sous l'éditeur ; avec **Affichage → Menu plein écran**, le bouton en haut à gauche les ouvre en plein écran. Les deux se ferment quand vous ouvrez ou changez d'onglet.
 
 ## Sécurité et vie privée
 

@@ -210,13 +210,7 @@ impl App {
                 let on = self.minimap;
                 self.state.update(|s| s.minimap = Some(on));
             }
-            C::Menu => {
-                if self.layout.as_ref().is_some_and(|l| l.mode == layout::Mode::Mobile) {
-                    self.open_mobile_menu()
-                } else {
-                    self.open_menu(0)
-                }
-            }
+            C::Menu => self.open_menu(0),
             C::AddWorkspace => {
                 let dir = if self.empty {
                     crate::config::home()
@@ -330,9 +324,9 @@ impl App {
                 Ask::Line,
                 s!("Satır veya satır:sütun", "Line or line:column"),
             ),
-            C::FullPanels => {
-                let on = !self.full_panels();
-                self.state.update(|s| s.full_panels = Some(on));
+            C::FullMenu => {
+                let on = !self.full_menu();
+                self.state.update(|s| s.full_menu = Some(on));
             }
             C::NextPane => {
                 self.pane = (self.pane + 1) % self.panes.len();
@@ -374,12 +368,13 @@ impl App {
                 }
             }
             C::Sidebar => {
-                self.sidebar = !self.panel_shown();
-                self.focus = if self.sidebar { Focus::Sidebar } else { Focus::Editor };
+                let on = !self.side();
+                self.set_side(on);
+                self.focus = if on { Focus::Sidebar } else { Focus::Editor };
             }
             C::FocusNext => {
                 self.focus = match self.focus {
-                    Focus::Editor if self.sidebar => Focus::Sidebar,
+                    Focus::Editor if self.side() => Focus::Sidebar,
                     Focus::Editor | Focus::Sidebar if self.term_open => Focus::Terminal,
                     _ => Focus::Editor,
                 }
@@ -892,7 +887,7 @@ impl App {
 
     pub fn show_panel(&mut self, p: Panel) {
         self.panel = p;
-        self.sidebar = true;
+        self.set_side(true);
         self.focus = Focus::Sidebar;
         (self.search_focus, self.commit_focus) = (false, false);
         if p == Panel::Git {
@@ -1329,6 +1324,7 @@ impl App {
             self.term_open = true;
             self.focus = Focus::Terminal;
         }
+        self.drawer = false;
     }
 
     pub fn new_terminal(&mut self, cmd: Option<&str>) {
@@ -1501,6 +1497,7 @@ impl App {
     }
 
     fn show_viewer(&mut self, v: Viewer) {
+        self.drawer = false;
         for (k, p) in self.panes.iter_mut().enumerate() {
             for (i, t) in p.tabs.iter_mut().enumerate() {
                 if let Tab::View(o) = t
@@ -2327,28 +2324,12 @@ impl App {
             }
             Act::ToggleDir(p) => self.tree.toggle(&p),
             Act::Panel(p) => {
-                if self.sidebar
-                    && self.panel == p
-                    && self.layout.as_ref().is_some_and(|l| l.vertical() && l.sidebar.is_some())
-                {
-                    self.sidebar = false;
-                    self.focus = Focus::Editor;
-                } else {
-                    self.show_panel(p);
-                    if p == Panel::Search {
-                        self.search_focus = true;
-                    }
+                self.show_panel(p);
+                if p == Panel::Search {
+                    self.search_focus = true;
                 }
             }
             Act::FoldTree => self.folded = !self.folded,
-            Act::MorePanels => self.more_menu(),
-            Act::FullMenu => {
-                if self.layout.as_ref().is_some_and(|l| l.sidebar.is_some()) {
-                    self.leave_panel();
-                } else {
-                    self.show_panel(self.panel);
-                }
-            }
             Act::SelectTab(p, i) => {
                 self.pane = p.min(self.panes.len() - 1);
                 let p = &mut self.panes[self.pane];
@@ -2546,9 +2527,7 @@ impl App {
                     None => self.push_tab(Tab::Graph),
                 }
                 self.focus = Focus::Editor;
-                if self.vertical() {
-                    self.sidebar = false;
-                }
+                self.drawer = false;
             }
             Act::TermTab(i) => {
                 self.term = i.min(self.terms.len().saturating_sub(1));
@@ -2695,7 +2674,6 @@ impl App {
             Act::Preview(markdown::Action::Task(l)) => self.toggle_task(l),
             Act::Complete(i) => self.accept_completion(i),
             Act::Menu(i) => self.open_menu(i),
-            Act::MobileMenu => self.open_mobile_menu(),
             Act::Theme(id) => {
                 self.apply_theme(id);
                 self.state.update(|s| s.theme = Some(id.into()));
