@@ -378,7 +378,7 @@ impl App {
         // Terminal ve komut paleti (`>_`) düğmeleri her genişlikte sağdadır.
         let mut term = s!(" Terminal ", " Terminal ");
         let cmds = " >_ ";
-        let size = |t: &str| (t.width() + cmds.width()) as u16 + 6;
+        let size = |t: &str| (t.width() + cmds.width()) as u16 + 8;
         if size(term) + 8 > r.width {
             term = s!(" Trm ", " Term ");
         }
@@ -388,17 +388,26 @@ impl App {
         let on = Style::new().bg(t.raised).fg(t.accent).add_modifier(Modifier::BOLD);
         let open = self.layout.as_ref().is_some_and(|l| l.terminal.is_some());
         let busy = self.is_running();
-        let (mark, col) = if busy { (" ■ ", t.red) } else { (" ▶ ", t.green) };
+        let (mark, col) = if busy { (" ■ ▾ ", t.red) } else { (" ▶ ▾ ", t.green) };
         let v = vec![
             (mark.into(), btn.fg(col), Act::Cmd(Command::Run)),
             (term.into(), if open { on } else { btn }, Act::Cmd(Command::Terminal)),
             (
                 cmds.into(),
-                btn.fg(t.accent).add_modifier(Modifier::BOLD),
+                // Sol üstteki panel düğmesiyle aynı renk.
+                base.fg(t.accent).add_modifier(Modifier::BOLD),
                 Act::Cmd(Command::Palette),
             ),
         ];
         self.buttons(c, all, v);
+        // `▾` ayrı düğmedir: diğer çalıştırma seçeneklerini açar.
+        let run =
+            self.hits.iter().rev().find(|h| h.1 == Hit::Act(Act::Cmd(Command::Run))).map(|h| h.0);
+        if let Some(b) = run {
+            let arrow = Rect { x: b.right() - 2, width: 2, ..b };
+            put(c, arrow.x, arrow.y, 2, "▾ ", btn);
+            self.hits.push((arrow, Hit::Act(Act::Cmd(Command::RunPick))));
+        }
         let pos = self.current_doc().map_or(0, |d| {
             let (l, k) = d.d.buffer.line_col(d.d.buffer.primary().head);
             format!(" {}:{} ", l + 1, k + 1).len() as u16
@@ -543,7 +552,11 @@ impl App {
                 Panel::Graph => {
                     s!(" Enter merkez · Space aç ", " Enter center · Space open ").into()
                 }
-                _ => s!(" Enter aç · Sağ tık menü ", " Enter open · Right click menu ").into(),
+                _ => s!(
+                    " Enter aç · Tab panel · Shift+F10 menü ",
+                    " Enter open · Tab panel · Shift+F10 menu "
+                )
+                .into(),
             },
             Focus::Editor => String::new(),
         };
@@ -1569,7 +1582,11 @@ impl App {
             self.follow_outline(on);
         }
         let list = Rect { y, height: r.bottom() - y, ..r };
-        self.draw_list(c, list, on && !self.search_focus && !self.commit_focus);
+        self.draw_list(
+            c,
+            list,
+            on && !self.search_focus && !self.commit_focus && self.space_sel.is_none(),
+        );
         cur
     }
 
@@ -1590,8 +1607,12 @@ impl App {
         let t = self.theme;
         let v = self.spaces.clone();
         let n = (v.len() as u16).min(r.height / 3).max(1);
-        for (i, (id, name, _)) in v.iter().take(n as usize).enumerate() {
+        let sel = self.space_sel.filter(|_| self.focus == Focus::Sidebar);
+        // Klavyeyle seçilen satır görünür kalır.
+        let first = sel.map_or(0, |s| (s.0 + 1).saturating_sub(n as usize));
+        for (i, (id, name, _)) in v.iter().skip(first).take(n as usize).enumerate() {
             let on = *id == self.space;
+            let col = sel.filter(|s| s.0 == first + i).map(|s| s.1);
             let line = Rect { y: r.y + i as u16, height: 1, ..r };
             let bg = if on { t.raised } else { t.panel };
             fill(c, line, Style::new().bg(bg));
@@ -1602,11 +1623,16 @@ impl App {
             if on {
                 right.insert(0, (" + ".into(), b.fg(t.green), Act::Cmd(Command::AddWorkspace)));
             }
+            let picked = Style::new().bg(t.accent).fg(t.deep);
+            if let Some(b) = col.and_then(|c| right.get_mut(c.checked_sub(1)?)) {
+                b.1 = picked;
+            }
             let w = self.buttons(c, Rect { width: r.width - 1, ..line }, right);
             let st = Style::new()
                 .bg(bg)
                 .fg(if on { t.accent } else { t.sub })
                 .add_modifier(if on { Modifier::BOLD } else { Modifier::empty() });
+            let st = if col == Some(0) { picked } else { st };
             put(
                 c,
                 r.x + 1,
@@ -1627,6 +1653,12 @@ impl App {
         let l = self.lists.entry(self.panel).or_default();
         l.height = h;
         l.sel = l.sel.min(rows.len().saturating_sub(1));
+        // Klavyenin seçimi her zaman seçilebilen bir satırdadır.
+        let can = |r: &RowItem| r.act.is_some() || !r.right.is_empty();
+        if on && rows.get(l.sel).is_some_and(|r| !can(r)) {
+            let below = rows[l.sel..].iter().position(can).map(|i| i + l.sel);
+            l.sel = below.or_else(|| rows.iter().rposition(can)).unwrap_or(l.sel);
+        }
         if std::mem::take(&mut l.follow) {
             if l.sel < l.scroll {
                 l.scroll = l.sel;
@@ -1636,20 +1668,28 @@ impl App {
         }
         l.scroll = l.scroll.min(rows.len().saturating_sub(h));
         let (sel, scroll, total) = (l.sel, l.scroll, rows.len());
+        let button = l.button.filter(|_| on);
         self.hits.push((r, Hit::List));
         for (i, row) in rows.into_iter().enumerate().skip(scroll).take(h) {
             let y = r.y + (i - scroll) as u16;
             let line = Rect { y, height: 1, ..r };
-            let bg = if on && i == sel && row.act.is_some() { t.raised } else { t.panel };
+            // Yalnızca düğmesi olan satır da seçilebilir.
+            let bg = if on && i == sel && can(&row) { t.raised } else { t.panel };
             fill(c, line, Style::new().bg(bg));
             if row.act.is_some() || row.path.is_some() {
                 self.hits.push((line, Hit::ListRow(i)));
             }
             let inner = Rect { x: r.x + 1, width: r.width.saturating_sub(2), ..line };
+            let mut n = 0;
             let right: Vec<_> = row
                 .right
                 .into_iter()
-                .map(|(s, st, a)| (s, if st.bg.is_none() { st.bg(bg) } else { st }, a))
+                .map(|(s, st, a)| {
+                    let picked = i == sel && a != Act::None && button == Some(n);
+                    n += usize::from(a != Act::None);
+                    let st = if st.bg.is_none() { st.bg(bg) } else { st };
+                    (s, if picked { st.bg(t.accent).fg(t.deep) } else { st }, a)
+                })
                 .collect();
             let w = if right.is_empty() { inner.width } else { self.buttons(c, inner, right) };
             let mut x = inner.x;

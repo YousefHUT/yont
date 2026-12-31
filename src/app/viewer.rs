@@ -82,6 +82,8 @@ pub struct Viewer {
     pub commit: Option<(Arc<Commit>, Option<usize>)>,
     /// Listeden dosyaya geçerken bırakılan yer.
     pub back: (usize, usize),
+    /// Son istenen dosya; geç gelen eski sonuçlar buna bakılarak atılır.
+    pub wanted: Option<usize>,
     /// Dosya listesinin kurulduğu genişlik.
     width: usize,
 }
@@ -120,6 +122,7 @@ impl Viewer {
             sel: 0,
             commit: None,
             back: (0, 0),
+            wanted: None,
             width: 0,
         };
         v.build(t);
@@ -393,6 +396,7 @@ impl Viewer {
             sel: 0,
             commit: None,
             back: (0, 0),
+            wanted: None,
             width: 0,
         }
     }

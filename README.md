@@ -53,8 +53,8 @@ yont -s work            # open the session named "work"
 | `Ctrl+P` | Find file |
 | `Alt+F` | Search project |
 | `Alt+T` | Terminal |
-| `F5` | Preview |
-| `F4` | Run / stop |
+| `F4` | Preview |
+| `F5` | Run / stop |
 | `F6` | Move between areas |
 | `Ctrl+B` | Show / hide the side panel |
 | `F1` | All shortcuts |
@@ -66,9 +66,9 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Editor:** 221 syntaxes, multiple cursors, automatic indentation and brackets, find and replace, project search, per-file indentation, a minimap. Unsaved text is restored after a crash.
 - **Git:** status, diff, staging single hunks, commit, branches, pull and push.
 - **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
-- **Run:** `F4` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool.
+- **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool.
 - **Language packs:** **File → Add a language or tool** creates a small TOML file that adds highlighting, comments, indentation, a language server, outline rules and run commands for any language, including your own.
-- **Outline and commits:** `Alt+7` lists the definitions or headings of the open file. Clicking a commit shows its message and changed files; each file opens as a colored diff.
+- **Outline and commits:** `Alt+2` lists the definitions or headings of the open file. Clicking a commit shows its message and changed files; each file opens as a colored diff.
 - **Binary files:** programs and other non-text files open as bytes that you can search and overwrite. **Strings** lists the text inside; **Info** shows architecture, libraries, sections and symbols of ELF, PE and Mach-O files. **View → Open as hex** does the same for text files.
 - **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images.
 - **Markdown:** formatting while you type, clickable task boxes, `[[links]]`, table alignment.

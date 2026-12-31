@@ -53,8 +53,8 @@ yont -s work            # abre a sessão "work"
 | `Ctrl+P` | Buscar arquivo |
 | `Alt+F` | Buscar no projeto |
 | `Alt+T` | Terminal |
-| `F5` | Visualização |
-| `F4` | Executar / parar |
+| `F4` | Visualização |
+| `F5` | Executar / parar |
 | `F6` | Alternar entre áreas |
 | `Ctrl+B` | Mostrar / ocultar o painel lateral |
 | `F1` | Todos os atalhos |
@@ -66,9 +66,9 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Editor:** 221 sintaxes, vários cursores, recuo e parênteses automáticos, localizar e substituir, busca no projeto, recuo por arquivo e minimapa. Texto não salvo é restaurado após uma falha.
 - **Git:** status, diff, preparar trechos separados, commit, branches, pull e push.
 - **Sessões:** **Arquivo → Salvar sessão** guarda com um nome os espaços de trabalho, painéis e abas e os atualiza enquanto você trabalha. **Arquivo → Abrir sessão** (`Alt+L`) alterna entre elas.
-- **Executar:** `F4` ou **▶** encontra o projeto do arquivo aberto e lista o que pode ser executado: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou o próprio arquivo. A escolha é lembrada por projeto; você também pode digitar seu comando ou o caminho da ferramenta.
+- **Executar:** `F5` ou **▶** encontra o projeto do arquivo aberto e lista o que pode ser executado: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou o próprio arquivo. A escolha é lembrada por projeto; você também pode digitar seu comando ou o caminho da ferramenta.
 - **Pacotes de linguagem:** **Arquivo → Adicionar uma linguagem ou ferramenta** cria um pequeno arquivo TOML que adiciona realce, comentários, recuo, servidor de linguagem, regras de estrutura e comandos para qualquer linguagem, inclusive a sua.
-- **Estrutura e commits:** `Alt+7` lista as definições ou títulos do arquivo aberto. Clicar em um commit mostra a mensagem e os arquivos alterados; cada um abre como diff colorido.
+- **Estrutura e commits:** `Alt+2` lista as definições ou títulos do arquivo aberto. Clicar em um commit mostra a mensagem e os arquivos alterados; cada um abre como diff colorido.
 - **Arquivos binários:** programas e outros arquivos que não são texto abrem como bytes que você pode buscar e sobrescrever. **Textos** lista as cadeias contidas; **Info** mostra arquitetura, bibliotecas, seções e símbolos de arquivos ELF, PE e Mach-O. **Exibir → Abrir como hex** faz o mesmo com arquivos de texto.
 - **Visualização:** Markdown, HTML, CSV e JSON; imagens PNG, JPEG, GIF, WebP e BMP.
 - **Markdown:** formatação enquanto você digita, caixas de tarefa clicáveis, `[[links]]`, alinhamento de tabelas.

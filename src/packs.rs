@@ -173,7 +173,7 @@ extensions = ["{id}"]
 # Özet paneli için kural; son parantez tanımın adıdır:
 # symbols = '^\s*(islev|tip)\s+(\w+)'
 
-# F4 ile çalışan komutlar. Yer tutucular: {{program}} {{file}} {{name}} {{folder}} {{project}}
+# F5 ile çalışan komutlar. Yer tutucular: {{program}} {{file}} {{name}} {{folder}} {{project}}
 # [[run]]
 # name = "Çalıştır"
 # command = "{{program}} {{file}}"
@@ -204,7 +204,7 @@ extensions = ["{id}"]
 # Rule for the Outline panel; the last group is the name:
 # symbols = '^\s*(func|type)\s+(\w+)'
 
-# Commands for F4. Placeholders: {{program}} {{file}} {{name}} {{folder}} {{project}}
+# Commands for F5. Placeholders: {{program}} {{file}} {{name}} {{folder}} {{project}}
 # [[run]]
 # name = "Run"
 # command = "{{program}} {{file}}"

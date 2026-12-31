@@ -293,7 +293,7 @@ fn alt_menu() {
         assert!(!t.a.side());
         // Sekme değişince kendiliğinden kapanır; panel içinde gezinmek kapatmaz.
         for k in ["ctrl+t", "alt+,", "ctrl+q"] {
-            t.keys("alt+3 down alt+1");
+            t.keys("alt+4 down alt+1");
             assert!(t.a.side(), "{k}");
             t.keys(k);
             assert!(!t.a.side() && t.a.focus == Focus::Editor, "{w}x{h} {k}\n{}", t.screen());
@@ -365,9 +365,9 @@ fn tall_split_and_dragging() {
     t.keys("alt+v");
     let l = t.a.layout.clone().unwrap();
     assert!(l.panes.len() == 2 && l.panes[0].body.x == l.panes[1].body.x);
-    t.keys("alt+v alt+1 f5");
+    t.keys("alt+v alt+1 f4");
     assert_eq!(t.a.layout.as_ref().unwrap().panes.len(), 2);
-    t.keys("f5 alt+1");
+    t.keys("f4 alt+1");
     // Panel üst kenarından sürüklenir.
     let y = t.a.layout.as_ref().unwrap().sidebar.unwrap().y;
     let (down, drag, up) = (
@@ -388,7 +388,7 @@ fn status_bar_buttons() {
     t.a.open(&t.path("a.rs"), None);
     t.draw();
     // Terminal, komut düğmesinin hemen solundadır.
-    assert!(last_line(&t).ends_with(" ▶   Terminal   >_"), "{}", last_line(&t));
+    assert!(last_line(&t).ends_with(" ▶ ▾   Terminal   >_"), "{}", last_line(&t));
     t.click_on(">_");
     assert!(matches!(t.a.overlay, Some(Overlay::Pick(_))));
     t.keys("esc");
@@ -490,7 +490,7 @@ fn disk_change_reloads_clean_document() {
     assert!(!d.d.is_dirty());
     assert!(t.screen().contains("◆ 3 dosya değişti"));
     // Farkı aç, parçayı geri al.
-    t.keys("alt+5");
+    t.keys("alt+6");
     t.click_on("◆ a.rs");
     t.until("fark", |t| t.screen().contains("Parça 1/1"));
     t.click_on("Geri al");
@@ -651,7 +651,7 @@ fn markdown_actions() {
     t.draw();
     t.click_on("[ ]");
     assert!(t.body().contains("- [x] iş"));
-    t.keys("f5");
+    t.keys("f4");
     assert!(t.screen().contains("• [x] iş"), "{}", t.screen());
     t.click_on("• [x]");
     let (x, y) = t.find("• [x]");
@@ -673,13 +673,13 @@ fn markdown_actions() {
 fn git_panel() {
     let mut t = repo(&[("a b.rs", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")], 140, 40);
     std::fs::write(t.path("a b.rs"), "BİR\n2\n3\n4\n5\n6\n7\n8\nDOKUZ\n").unwrap();
-    t.keys("alt+3");
+    t.keys("alt+4");
     t.until("değişen", |t| t.screen().contains("Değişen (1)"));
     t.click_on("a b.rs");
     t.until("fark", |t| t.screen().contains("Parça 2/2"));
     t.keys("end h");
     t.until("hazır", |t| t.screen().contains("Hazır (1)"));
-    t.keys("alt+3 up up up up up").text("ilk commit denemesi").keys("enter");
+    t.keys("alt+4 up up up up up").text("ilk commit denemesi").keys("enter");
     t.until("commit", |t| t.toast().starts_with("Commit:"));
     assert_eq!(git::head_text(&t.a.root, "a b.rs").unwrap(), "1\n2\n3\n4\n5\n6\n7\n8\nDOKUZ\n");
     assert_eq!(t.read("a b.rs"), "BİR\n2\n3\n4\n5\n6\n7\n8\nDOKUZ\n");
@@ -710,7 +710,7 @@ fn graph_and_context() {
         c.contains("### src/yardim.rs") && c.contains("pub fn hesapla()") && !c.contains("GIZLI"),
         "{c}"
     );
-    t.keys("alt+4");
+    t.keys("alt+5");
     t.click_on(" Aç ");
     assert!(t.screen().contains("Bunun kullandıkları (1)"), "{}", t.screen());
     t.a.sidebar = false;
@@ -858,7 +858,7 @@ fn html_and_image_preview() {
         40,
     );
     t.a.open(&t.path("a.html"), None);
-    t.keys("f5");
+    t.keys("f4");
     assert!(
         t.screen().contains("Tarayıcıda aç") && t.screen().contains("bir bağ"),
         "{}",
@@ -1182,7 +1182,7 @@ fn graph_builds_on_request() {
     t.until("bağlam", |t| t.toast().contains("Bağlam kopyalandı"));
     // Paneli açmak başlatmaz; düğmesi başlatır.
     let mut t = T::new(&files, 120, 30);
-    t.keys("alt+4");
+    t.keys("alt+5");
     t.settle();
     assert!(!t.a.graph_started() && t.screen().contains("2 dosya taranacak"), "{}", t.screen());
     t.click_on("Grafı kur");
@@ -1208,7 +1208,7 @@ fn commit_page() {
     t.git(&["add", "-A"]);
     t.git(&["commit", "-qm", "başlık satırı\n\nuzun açıklama"]);
     t.a.refresh_git();
-    t.keys("alt+3");
+    t.keys("alt+4");
     t.until("commit listesi", |t| t.screen().contains("başlık satırı"));
     t.click_on("başlık satırı");
     // Durum satırı da "3 dosya değişti" yazar; sayfanın kendi sözü beklenir.
@@ -1229,6 +1229,11 @@ fn commit_page() {
     t.until("ilk", |t| t.screen().contains("1/3 "));
     t.keys("backspace");
     assert!(t.screen().contains("uzun açıklama") && t.a.panes[0].tabs.len() == tabs);
+    // Fark yüklenirken geri dönülürse geç gelen sonuç listeyi kapatmaz.
+    t.a.act(Act::CommitFile(Some(0)));
+    t.a.act(Act::CommitFile(None));
+    t.settle();
+    assert!(t.screen().contains("uzun açıklama"), "{}", t.screen());
     // Silinen dosyada açma düğmesi yoktur.
     t.click_on("sil.txt");
     t.until("silinen", |t| t.screen().contains("2/3 "));
@@ -1249,7 +1254,7 @@ fn outline_panel() {
     let md = "# Giriş\nmetin\n## Kurulum\nmetin\n";
     let mut t = T::new(&[("a.rs", code), ("b.md", md)], 120, 30);
     t.a.open(&t.path("a.rs"), Some((3, 0)));
-    t.keys("alt+7");
+    t.keys("alt+2");
     t.until("özet", |t| t.screen().contains("ƒ kapat"));
     let scr = t.screen();
     assert!(
@@ -1267,11 +1272,11 @@ fn outline_panel() {
     t.keys("up up up");
     assert_eq!(t.a.lists[&Panel::Outline].sel, 3);
     // Yazınca süzer, Enter gider, Esc süzgeci temizler.
-    t.keys("alt+7").text("kap");
+    t.keys("alt+2").text("kap");
     assert!(t.screen().contains("⌕ kap") && !t.screen().contains("ƒ aç"), "{}", t.screen());
     t.keys("enter");
     assert_eq!(line(&mut t), 3);
-    t.keys("alt+7 esc");
+    t.keys("alt+2 esc");
     assert!(t.a.outline_query.is_empty() && t.screen().contains("ƒ aç"));
     // Düzenleme durulunca yenilenir.
     t.keys("esc ctrl+end").text("fn yeni_is() {}\n");
@@ -1279,7 +1284,7 @@ fn outline_panel() {
     // Markdown başlıkları; önizlemeden tıklamak kaynağa gider.
     t.a.open(&t.path("b.md"), None);
     t.until("başlık", |t| t.screen().contains("▏ Kurulum"));
-    t.keys("f5 ctrl+w");
+    t.keys("f4 ctrl+w");
     let (x, y) = t.find("▏ Kurulum");
     t.click(x + 3, y);
     assert_eq!(line(&mut t), 2);
@@ -1328,27 +1333,27 @@ fn run_button_flow() {
     let term = |t: &T| t.a.terms.first().map(|x| x.screen().contents()).unwrap_or_default();
     // Tanınmayan dosyada öneri yoktur ama komut yazılabilir; hiçbir şey sormadan çalışmaz.
     t.a.open(&t.path("b.xyz"), None);
-    t.keys("f4");
+    t.keys("f5");
     assert!(t.a.terms.is_empty() && t.screen().contains("Süz ya da komut yaz"), "{}", t.screen());
     t.keys("esc");
     // İlk basış seçtirir, komut tam görünür.
     t.a.open(&t.path("p/a.txt"), None);
-    t.keys("f4");
+    t.keys("f5");
     assert!(t.a.terms.is_empty() && t.screen().contains("make run"), "{}", t.screen());
     t.keys("enter");
     t.until("çıktı", |t| term(t).contains("bitti42") && term(t).contains("Bitti ·"));
     assert!(term(&t).contains("eski") && t.a.focus == Focus::Editor && !t.a.is_running());
     // Hatırlanır: ikinci basış sormaz ve aynı sekmeyi yeniler. Kaydedilmemiş dosyayı sorar.
-    t.text("yeni ").keys("f4");
+    t.text("yeni ").keys("f5");
     assert!(t.screen().contains("Kaydedilmemiş dosya var") && t.read("p/a.txt") == "eski\n");
     t.keys("right enter");
     t.until("kaydetmeden", |t| term(t).contains("Bitti ·"));
     assert!(!term(&t).contains("yeni eski") && t.a.terms.len() == 1);
-    t.keys("f4 enter");
+    t.keys("f5 enter");
     t.until("kaydederek", |t| term(t).contains("yeni eski") && term(t).contains("Bitti ·"));
     assert_eq!(t.read("p/a.txt"), "yeni eski\n");
     // Vazgeçince ne kaydeder ne çalıştırır.
-    t.text("x").keys("f4 esc");
+    t.text("x").keys("f5 esc");
     assert!(!t.a.is_running() && t.read("p/a.txt") == "yeni eski\n");
     t.keys("ctrl+z");
     // Başka komut seçmek, durdurmak ve hata kodu.
@@ -1399,10 +1404,10 @@ fn language_pack_and_program_path() {
     t.a.run(Command::ToggleComment);
     assert!(t.body().contains(";") || line.contains(';'), "{}", t.body());
     t.a.run(Command::ToggleComment);
-    t.keys("ctrl+s alt+7");
+    t.keys("ctrl+s alt+2");
     t.until("özet", |t| t.a.current_doc().is_some_and(|d| !d.outline.is_empty()));
     // Araç bulunamaz: yol sorulur, yanlış yol kabul edilmez, doğru yol hatırlanır.
-    t.keys("esc f4");
+    t.keys("esc f5");
     assert!(t.screen().contains("kurulu değil"), "{}", t.screen());
     t.keys("enter").text("/yok/boyle").keys("enter");
     assert!(t.toast().contains("Dosya bulunamadı") && t.a.terms.is_empty());
@@ -1424,7 +1429,7 @@ fn language_pack_and_program_path() {
 fn runs_on_every_system() {
     let mut t = T::new(&[("iki söz/a.txt", "x")], 120, 30);
     t.a.open(&t.path("iki söz/a.txt"), None);
-    t.keys("f4").text("echo merhaba && exit 5").keys("enter");
+    t.keys("f5").text("echo merhaba && exit 5").keys("enter");
     t.until("bitti", |t| {
         let s = t.a.terms.first().map(|x| x.screen().contents()).unwrap_or_default();
         s.contains("merhaba") && s.contains("Hata kodu 5")
@@ -1598,4 +1603,87 @@ fn hex_strings_and_info() {
     assert!(scr.contains("⌕ benzersiz") && scr.contains("benzersiz yazı"), "{scr}");
     t.click_on("benzersiz yazı");
     assert!(t.screen().contains(&format!("({})", 4001)), "{}", t.screen());
+}
+
+/// Çalıştırmanın yanındaki `▾` ve kısayollar.
+#[test]
+fn run_arrow_and_new_keys() {
+    let mut t = T::new(&[("Makefile", "run:\n\t@echo a\nikinci:\n\t@echo b\n")], 120, 30);
+    t.a.open(&t.path("Makefile"), None);
+    t.draw();
+    let (x, y) = t.find("▶ ▾");
+    t.click(x + 2, y);
+    assert!(t.screen().contains("make ikinci"), "{}", t.screen());
+    t.keys("esc shift+f5");
+    assert!(t.screen().contains("make ikinci"), "{}", t.screen());
+    t.keys("esc");
+    // Komut düğmesi, panel düğmesiyle aynı renktedir.
+    let look = |t: &T, s: &str| {
+        let (x, y) = t.find(s);
+        let c = &t.term.backend().buffer()[(x, y)];
+        (c.fg, c.bg)
+    };
+    assert_eq!(look(&t, ">_"), look(&t, "«"));
+    // Kısayollar soldan sağa sıralıdır.
+    for (i, p) in PANELS.iter().enumerate() {
+        t.keys(&format!("alt+{}", i + 1));
+        assert_eq!(t.a.panel, p.2);
+    }
+}
+
+/// Yan menü yalnızca klavyeyle gezilir ve açık dosyayı değiştirmez.
+#[test]
+fn sidebar_by_keyboard() {
+    let mut t = repo(&[("a.rs", "bir\n"), ("b.rs", "iki\n")], 120, 30);
+    t.a.spaces = vec![
+        (0, shell::name(&t.a.root), t.a.root.clone()),
+        (7, "diger".into(), t.a.root.join("yok")),
+    ];
+    t.a.open(&t.path("a.rs"), None);
+    t.draw();
+    // Tab bütün panelleri dolaşıp başa döner.
+    t.keys("alt+1");
+    let mut seen = vec![t.a.panel];
+    while seen.len() < 20 {
+        t.keys("tab");
+        if t.a.panel == Panel::Files {
+            break;
+        }
+        if seen.last() != Some(&t.a.panel) {
+            seen.push(t.a.panel);
+        }
+    }
+    assert_eq!(seen, PANELS.map(|p| p.2));
+    t.keys("shift+tab");
+    assert_eq!(t.a.panel, Panel::Problems);
+    // Düzenleme tuşları dosyaya gitmez.
+    t.keys("tab backspace ctrl+k ctrl+d alt+up shift+down");
+    assert_eq!(t.body(), "bir\n");
+    // Ağacın üstünde çalışma alanları seçilir.
+    t.keys("home up");
+    assert_eq!(t.a.space_sel, Some((1, 0)));
+    t.keys("enter");
+    assert_eq!(t.a.request.take(), Some(SpaceReq::Switch(7)));
+    t.keys("up right right");
+    assert_eq!(t.a.space_sel, Some((0, 2)));
+    t.keys("left enter");
+    assert!(t.a.overlay.is_some(), "{}", t.screen());
+    t.keys("esc down down");
+    assert_eq!(t.a.space_sel, None);
+    // Sağ tık menüsü klavyeyle açılır.
+    t.keys("shift+f10");
+    assert!(matches!(t.a.overlay, Some(Overlay::Pick(_))), "{}", t.screen());
+    t.keys("esc");
+    // Satırdaki düğmeye sağ okla girilir.
+    std::fs::write(t.path("b.rs"), "üç\n").unwrap();
+    t.keys("alt+4");
+    t.until("değişen", |t| t.screen().contains("Değişen (1)"));
+    // Dal, düğmeler, "Değişen" başlığı.
+    t.keys("home down down");
+    let s = t.a.lists[&Panel::Git].sel;
+    assert!(!t.a.rows(Panel::Git)[s].right.is_empty());
+    t.keys("right enter");
+    t.until("hazır", |t| t.a.git.as_ref().unwrap().entries[0].staged());
+    t.keys("esc esc");
+    assert_eq!(t.a.focus, Focus::Editor);
 }

@@ -53,8 +53,8 @@ yont -s work            # abre la sesión «work»
 | `Ctrl+P` | Buscar archivo |
 | `Alt+F` | Buscar en el proyecto |
 | `Alt+T` | Terminal |
-| `F5` | Vista previa |
-| `F4` | Ejecutar / detener |
+| `F4` | Vista previa |
+| `F5` | Ejecutar / detener |
 | `F6` | Cambiar de zona |
 | `Ctrl+B` | Mostrar / ocultar el panel lateral |
 | `F1` | Todos los atajos |
@@ -66,9 +66,9 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Editor:** 221 sintaxis, varios cursores, sangría y paréntesis automáticos, buscar y reemplazar, búsqueda en el proyecto, sangría por archivo y minimapa. El texto sin guardar se recupera tras un fallo.
 - **Git:** estado, diferencias, preparar fragmentos sueltos, commit, ramas, pull y push.
 - **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas.
-- **Ejecutar:** `F4` o **▶** encuentra el proyecto del archivo abierto y muestra lo que se puede ejecutar: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker o el propio archivo. La elección se recuerda por proyecto; también puedes escribir tu comando o la ruta de la herramienta.
+- **Ejecutar:** `F5` o **▶** encuentra el proyecto del archivo abierto y muestra lo que se puede ejecutar: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker o el propio archivo. La elección se recuerda por proyecto; también puedes escribir tu comando o la ruta de la herramienta.
 - **Paquetes de lenguaje:** **Archivo → Añadir un lenguaje o herramienta** crea un pequeño archivo TOML que añade resaltado, comentarios, sangría, servidor de lenguaje, reglas de esquema y comandos para cualquier lenguaje, incluso el tuyo.
-- **Esquema y commits:** `Alt+7` lista las definiciones o títulos del archivo abierto. Al pulsar un commit ves su mensaje y los archivos cambiados; cada uno se abre como diff en color.
+- **Esquema y commits:** `Alt+2` lista las definiciones o títulos del archivo abierto. Al pulsar un commit ves su mensaje y los archivos cambiados; cada uno se abre como diff en color.
 - **Archivos binarios:** los programas y otros archivos que no son texto se abren como bytes que puedes buscar y sobrescribir. **Textos** lista las cadenas que contienen; **Info** muestra arquitectura, bibliotecas, secciones y símbolos de archivos ELF, PE y Mach-O. **Ver → Abrir como hex** hace lo mismo con archivos de texto.
 - **Vista previa:** Markdown, HTML, CSV y JSON; imágenes PNG, JPEG, GIF, WebP y BMP.
 - **Markdown:** formato mientras escribes, casillas de tareas con clic, `[[enlaces]]`, alineación de tablas.

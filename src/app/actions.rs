@@ -957,6 +957,7 @@ impl App {
     /// Paneli açar ve odağı ona verir.
     pub fn show_panel(&mut self, p: Panel) {
         self.panel = p;
+        self.space_sel = None;
         self.set_side(true);
         self.focus = Focus::Sidebar;
         (self.search_focus, self.commit_focus) = (false, false);
@@ -1697,6 +1698,7 @@ impl App {
         if open.is_some() {
             v.commit = Some((c.clone(), Some(i)));
         }
+        v.wanted = Some(i);
         let id = c.id.clone();
         self.job(
             move || {
@@ -1715,16 +1717,16 @@ impl App {
                     let (a, b) = git::commit_texts(&top, &c, &f);
                     Viewer::diff(title, path, Source::Commit, Arc::new(a), Arc::new(b), &t)
                 };
-                (v.commit, v.back) = (Some((c, Some(i))), back);
+                (v.commit, v.back, v.wanted) = (Some((c, Some(i))), back, Some(i));
                 v
             },
             move |a, v| {
-                // Sekme bu sırada kapandıysa ya da başka commit'e geçtiyse sonuç atılır.
+                // Sekme bu sırada kapandıysa, listeye dönüldüyse ya da başka dosya istendiyse sonuç atılır.
                 let tab = a.panes.iter_mut().flat_map(|p| &mut p.tabs).find_map(|t| match t {
                     Tab::View(o)
                         if o.commit
                             .as_ref()
-                            .is_some_and(|c| c.0.id == id && c.1.is_none_or(|n| n == i)) =>
+                            .is_some_and(|c| c.0.id == id && o.wanted == Some(i)) =>
                     {
                         Some(o)
                     }

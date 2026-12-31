@@ -53,8 +53,8 @@ yont -s work            # ouvre la session « work »
 | `Ctrl+P` | Chercher un fichier |
 | `Alt+F` | Rechercher dans le projet |
 | `Alt+T` | Terminal |
-| `F5` | Aperçu |
-| `F4` | Exécuter / arrêter |
+| `F4` | Aperçu |
+| `F5` | Exécuter / arrêter |
 | `F6` | Changer de zone |
 | `Ctrl+B` | Afficher / masquer le panneau latéral |
 | `F1` | Tous les raccourcis |
@@ -66,9 +66,9 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Éditeur :** 221 syntaxes, curseurs multiples, indentation et parenthèses automatiques, rechercher et remplacer, recherche dans le projet, indentation par fichier, minicarte. Le texte non enregistré est restauré après un plantage.
 - **Git :** état, diff, indexation bloc par bloc, commit, branches, pull et push.
 - **Sessions :** **Fichier → Enregistrer la session** conserve sous un nom les espaces de travail, volets et onglets, et les met à jour pendant le travail. **Fichier → Ouvrir une session** (`Alt+L`) passe de l'une à l'autre.
-- **Exécuter :** `F4` ou **▶** trouve le projet du fichier ouvert et liste ce qui peut être lancé : Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou le fichier lui-même. Le choix est mémorisé par projet ; vous pouvez saisir votre commande ou le chemin d'un outil.
+- **Exécuter :** `F5` ou **▶** trouve le projet du fichier ouvert et liste ce qui peut être lancé : Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou le fichier lui-même. Le choix est mémorisé par projet ; vous pouvez saisir votre commande ou le chemin d'un outil.
 - **Packs de langage :** **Fichier → Ajouter un langage ou un outil** crée un petit fichier TOML qui apporte coloration, commentaires, indentation, serveur de langage, règles de plan et commandes à n'importe quel langage, y compris le vôtre.
-- **Plan et commits :** `Alt+7` liste les définitions ou titres du fichier ouvert. Un clic sur un commit affiche son message et les fichiers modifiés ; chacun s'ouvre en diff coloré.
+- **Plan et commits :** `Alt+2` liste les définitions ou titres du fichier ouvert. Un clic sur un commit affiche son message et les fichiers modifiés ; chacun s'ouvre en diff coloré.
 - **Fichiers binaires :** les programmes et autres fichiers non textuels s'ouvrent en octets que vous pouvez rechercher et remplacer. **Textes** liste les chaînes contenues ; **Infos** affiche architecture, bibliothèques, sections et symboles des fichiers ELF, PE et Mach-O. **Affichage → Ouvrir en hexadécimal** fait de même pour un fichier texte.
 - **Aperçus :** Markdown, HTML, CSV et JSON ; images PNG, JPEG, GIF, WebP et BMP.
 - **Markdown :** mise en forme pendant la frappe, cases à cocher cliquables, `[[liens]]`, alignement des tableaux.

@@ -423,6 +423,8 @@ pub struct ListState {
     pub follow: bool,
     /// Son çizimdeki satır sayısı.
     pub height: usize,
+    /// Klavyeyle seçilmiş satır düğmesi.
+    pub button: Option<usize>,
 }
 
 /// Projede arama paneli.
@@ -601,6 +603,8 @@ pub struct App {
     pub panel: Panel,
     /// Panellerin seçim ve kaydırma yerleri.
     pub lists: HashMap<Panel, ListState>,
+    /// Klavyeyle seçilmiş çalışma alanı satırı ve düğmesi (0 satırın kendisi).
+    pub space_sel: Option<(usize, usize)>,
     /// Dosya ağacı.
     pub tree: Tree,
     /// Ağaç, kök satırından kapatılmış.
@@ -786,6 +790,7 @@ impl App {
             sidebar: true,
             drawer: true,
             panel: Panel::Files,
+            space_sel: None,
             lists: HashMap::new(),
             files: Arc::default(),
             git: None,

@@ -96,6 +96,14 @@ impl App {
             return;
         }
         if let Some(c) = cmd {
+            // Yan menüdeyken düzenleme ve imleç tuşları açık dosyaya gitmez.
+            let edits = matches!(
+                c.title_en().0,
+                "Edit" | "Cursor" | "Select" | "Multi-cursor" | "Markdown"
+            );
+            if self.focus == Focus::Sidebar && edits && c != Command::Escape {
+                return;
+            }
             return self.run(c);
         }
         // Windows'ta AltGr, Ctrl+Alt olarak gelir; `@ { [` böyle yazılır.
@@ -162,8 +170,20 @@ impl App {
                     }
                     return true;
                 }
-                KeyCode::Tab | KeyCode::BackTab if search => {
-                    self.search.field = 1 - self.search.field;
+                KeyCode::Tab if search && self.search.field == 0 => {
+                    self.search.field = 1;
+                    return true;
+                }
+                KeyCode::BackTab if search && self.search.field == 1 => {
+                    self.search.field = 0;
+                    return true;
+                }
+                KeyCode::BackTab if search || commit => {
+                    self.next_panel(false);
+                    return true;
+                }
+                KeyCode::Tab if search && self.rows(Panel::Search).is_empty() => {
+                    self.next_panel(true);
                     return true;
                 }
                 KeyCode::Down | KeyCode::Tab if search || commit => {
@@ -309,9 +329,21 @@ impl App {
 
     /// Kenar panelindeki listede gezinme; işlenmeyen tuşta `false`.
     fn list_key(&mut self, k: &KeyEvent, cmd: Option<Command>) -> bool {
+        match k.code {
+            KeyCode::Tab if k.modifiers.is_empty() => return self.next_panel(true),
+            KeyCode::BackTab => return self.next_panel(false),
+            KeyCode::Tab if k.modifiers == KeyModifiers::SHIFT => return self.next_panel(false),
+            KeyCode::Menu => return self.list_menu(),
+            KeyCode::F(10) if k.modifiers == KeyModifiers::SHIFT => return self.list_menu(),
+            _ => {}
+        }
+        if self.space_sel.is_some() && k.modifiers.is_empty() {
+            return self.space_key(k);
+        }
         let rows = self.rows(self.panel);
         let n = rows.len();
         let panel = self.panel;
+        let has_spaces = panel == Panel::Files && !self.empty && !self.spaces.is_empty();
         let l = self.lists.entry(panel).or_default();
         l.sel = l.sel.min(n.saturating_sub(1));
         let page = l.height.max(2) - 1;
@@ -333,6 +365,33 @@ impl App {
         if !k.modifiers.is_empty() {
             return false;
         }
+        // Satırdaki basılabilen düğmeler; yalnızca yazı olanlar atlanır.
+        let buttons: Vec<&Act> = rows
+            .get(l.sel)
+            .map(|r| r.right.iter().map(|b| &b.2).filter(|a| **a != Act::None).collect())
+            .unwrap_or_default();
+        l.button = l.button.filter(|_| !buttons.is_empty()).map(|b| b.min(buttons.len() - 1));
+        match (k.code, l.button) {
+            (KeyCode::Right, None) if !buttons.is_empty() && panel != Panel::Files => {
+                l.button = Some(0);
+                return true;
+            }
+            (KeyCode::Right, Some(b)) => {
+                l.button = Some((b + 1).min(buttons.len() - 1));
+                return true;
+            }
+            (KeyCode::Left | KeyCode::Esc, Some(b)) => {
+                l.button = b.checked_sub(1).filter(|_| k.code == KeyCode::Left);
+                return true;
+            }
+            (KeyCode::Enter, Some(b)) => {
+                let a = buttons[b].clone();
+                self.act(a);
+                return true;
+            }
+            (KeyCode::Up | KeyCode::Down, _) => l.button = None,
+            _ => {}
+        }
         match k.code {
             KeyCode::Up => {
                 if l.sel == 0
@@ -340,6 +399,9 @@ impl App {
                 {
                     self.search_focus = panel == Panel::Search;
                     self.commit_focus = panel == Panel::Git;
+                    if has_spaces {
+                        self.space_sel = Some((self.spaces.len() - 1, 0));
+                    }
                 } else {
                     step(l, false, 1);
                 }
@@ -411,6 +473,74 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    /// Sıradaki ya da önceki panele geçer. Arama panelinde önce yazı alanı seçilir.
+    fn next_panel(&mut self, forward: bool) -> bool {
+        let n = PANELS.len();
+        let i = PANELS.iter().position(|p| p.2 == self.panel).unwrap_or(0);
+        let p = PANELS[(i + if forward { 1 } else { n - 1 }) % n].2;
+        self.show_panel(p);
+        if p == Panel::Search && (forward || self.rows(p).is_empty()) {
+            self.search_focus = true;
+            self.search.field = usize::from(!forward);
+        }
+        true
+    }
+
+    /// Seçili satırın sağ tık menüsünü klavyeyle açar.
+    fn list_menu(&mut self) -> bool {
+        let sel = self.lists.get(&self.panel).map_or(0, |l| l.sel);
+        let spaces = self.space_sel.is_some();
+        let row = self.rows(self.panel).into_iter().nth(sel).filter(|_| !spaces);
+        let items = self.row_menu(&row.unwrap_or_default());
+        let list =
+            |h: &&(Rect, Hit)| if spaces { h.1 == Hit::List } else { h.1 == Hit::ListRow(sel) };
+        let at = self.hits.iter().find(list).map(|h| (h.0.x + 4, h.0.y + u16::from(!spaces)));
+        if let Some(at) = at.filter(|_| !items.is_empty()) {
+            self.menu(at, items);
+        }
+        true
+    }
+
+    /// Çalışma alanı satırları seçiliyken gelen tuşlar.
+    fn space_key(&mut self, k: &KeyEvent) -> bool {
+        let n = self.spaces.len();
+        let Some((i, col)) = self.space_sel.filter(|s| s.0 < n) else {
+            self.space_sel = None;
+            return true;
+        };
+        let id = self.spaces[i].0;
+        let acts = self.space_acts(id);
+        self.space_sel = match k.code {
+            KeyCode::Up => Some((i.saturating_sub(1), 0)),
+            KeyCode::Down => (i + 1 < n).then_some((i + 1, 0)),
+            KeyCode::Right => Some((i, (col + 1).min(acts.len() - 1))),
+            KeyCode::Left => Some((i, col.saturating_sub(1))),
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                self.act(acts[col.min(acts.len() - 1)].clone());
+                return true;
+            }
+            KeyCode::Delete => {
+                self.act(Act::CloseSpace(id));
+                return true;
+            }
+            KeyCode::Esc => {
+                self.space_sel = None;
+                return false;
+            }
+            _ => return false,
+        };
+        true
+    }
+
+    /// Çalışma alanı satırının işleri: satırın kendisi, varsa `+`, sonra `×`.
+    pub fn space_acts(&self, id: u64) -> Vec<Act> {
+        if id == self.space {
+            vec![Act::FoldTree, Act::Cmd(Command::AddWorkspace), Act::CloseSpace(id)]
+        } else {
+            vec![Act::SwitchSpace(id), Act::CloseSpace(id)]
+        }
     }
 
     /// Metin olmayan sekmelerdeki tuşlar; işlenmeyen tuşta `false`.
