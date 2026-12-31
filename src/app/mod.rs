@@ -172,6 +172,10 @@ pub enum Act {
     Schemas(bool),
     /// Açık dosyanın sunucusunu yeniden başlatır.
     ServerRestart,
+    /// İlk kez açılan projede penceresiz Godot'u başlatır.
+    GodotStart,
+    /// Açık dosyanın sunucusunu kapatır.
+    ServerStop,
     /// İndirilmiş aracı kaldırmayı sorar.
     ToolAsk(PathBuf),
     /// İndirilmiş aracı kaldırır.
@@ -747,6 +751,12 @@ pub struct App {
     pub lsp: BTreeMap<String, lsp::Client>,
     /// Sunucuların art arda çökme sayısı.
     lsp_fails: HashMap<String, u32>,
+    /// Varsayılan kapıdaki Godot başka bir projede; o kapanana kadar bağlanılmaz.
+    godot_other: bool,
+    /// Kullanıcının düzenleyicisine en son bakılan an.
+    godot_at: Option<Instant>,
+    /// Kullanıcının içe aktarılmasına izin verdiği Godot projesi.
+    godot_import: Option<PathBuf>,
     /// Kurulmakta olan sunucular.
     installing: Vec<String>,
     /// Sunucunun bildirdiği süren iş.
@@ -942,6 +952,9 @@ impl App {
             quiet: None,
             lsp: BTreeMap::new(),
             lsp_fails: HashMap::new(),
+            godot_other: false,
+            godot_at: None,
+            godot_import: None,
             installing: Vec::new(),
             lsp_busy: None,
             lsp_error: None,

@@ -863,6 +863,7 @@ impl App {
             }
         }
         let r = d.d.save(force);
+        let text = d.d.buffer.text();
         let (name, path) = (d.d.name(), d.d.path.clone());
         match r {
             Ok(()) => {
@@ -871,7 +872,7 @@ impl App {
                     self.mark_own(&p);
                     self.breakpoints_saved(&p);
                     for c in self.lsp.values_mut() {
-                        c.saved(&p);
+                        c.saved(&p, &text);
                     }
                     if App::is_config(&p) {
                         self.reload_config();
@@ -2153,6 +2154,8 @@ impl App {
             .last()
             .unwrap_or(&self.root)
             .to_path_buf();
+        // Godot tek projeyi açar; iç içe projelerde dosyanınki seçilir.
+        let dir = crate::godot::project(p, &self.root).filter(|_| ext == "gd").unwrap_or(dir);
         Some((format!("{}@{}", cmd.join(" "), dir.display()), lang, cmd, dir))
     }
 
@@ -2190,9 +2193,17 @@ impl App {
             let py = self.python_path().filter(|_| lang == "python");
             let ext = crate::document::ext_of(&p);
             let found = crate::servers::find(&ext, &p, &self.root, &self.cfg.servers);
+            let godot = found.as_ref().is_some_and(|f| {
+                f.place != crate::servers::Place::Config
+                    && f.server.is_some_and(|s| s.name == "godot")
+            });
             let setup =
                 found.and_then(|f| Some(f.server?.setup(self.state.schemas, f.place, &dir)));
-            let setup = setup.unwrap_or_default();
+            let mut setup = setup.unwrap_or_default();
+            if godot {
+                let Some(l) = self.godot_link(&dir) else { return };
+                setup.link = Some(l);
+            }
             match lsp::Client::start(cid, &cmd, &dir, py.as_deref(), setup, self.tx.clone()) {
                 Ok(c) => {
                     self.lsp.insert(key.clone(), c);
@@ -2276,6 +2287,12 @@ impl App {
             // Sunucu kapandı: en fazla 3 kez yeniden başlatılır.
             let c = self.lsp.remove(&key).unwrap();
             self.lsp_busy = None;
+            // Kullanıcı Godot'u kapattı ya da kapıyı başka bir program kullanıyor: çökme sayılmaz.
+            if c.link.is_some_and(|l| l.shared) {
+                self.godot_other = !c.ready;
+                drop(c);
+                return self.lsp_reopen();
+            }
             if !c.ready {
                 // Hiç açılamayan sunucuyu yeniden denemek sonucu değiştirmez.
                 self.lsp_fails.insert(key, 3);
@@ -2298,13 +2315,26 @@ impl App {
                     ),
                 );
             }
-            for id in self.docs.iter().map(|d| d.d.id).collect::<Vec<_>>() {
-                self.lsp_open(id);
-            }
-            return;
+            return self.lsp_reopen();
         };
+        let shared = self.lsp[&key].link.is_some_and(|l| l.shared);
         for e in self.lsp.get_mut(&key).unwrap().handle(m) {
+            if matches!(e, Event::Elsewhere) {
+                if shared {
+                    self.godot_other = true;
+                    self.lsp.remove(&key);
+                    return self.lsp_reopen();
+                }
+                continue;
+            }
             self.lsp_event(e);
+        }
+    }
+
+    /// Açık dosyaları yeniden sunucularına bildirir; kapalı sunucular başlar.
+    pub fn lsp_reopen(&mut self) {
+        for id in self.docs.iter().map(|d| d.d.id).collect::<Vec<_>>() {
+            self.lsp_open(id);
         }
     }
 
@@ -2321,6 +2351,8 @@ impl App {
                 }
             }
             Event::Busy(s) => self.lsp_busy = s,
+            // Bağlantıyı yöneten yer zaten ilgilendi.
+            Event::Elsewhere => {}
             Event::Diagnostics(p, v) => {
                 if let Some(d) = self.docs.iter_mut().find(|d| d.d.path.as_deref() == Some(&p)) {
                     d.diags = v.clone();
@@ -2758,6 +2790,8 @@ impl App {
             Act::ServerInstall(n) => self.server_install(n),
             Act::Schemas(on) => self.schemas_set(on),
             Act::ServerRestart => self.server_restart(),
+            Act::GodotStart => self.godot_start(),
+            Act::ServerStop => self.server_stop(),
             Act::ToolAsk(d) => self.tool_ask(d),
             Act::ToolRemove(d) => self.tool_remove(&d),
             Act::NoteOpen(id) => self.note_open(&id),

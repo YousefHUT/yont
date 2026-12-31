@@ -28,10 +28,10 @@ pub struct Adapter {
 }
 
 /// Bağlantının okunan ve yazılan ucu, bir de kapatması.
-type Wire = (Box<dyn Read + Send>, Box<dyn Write + Send>, Box<dyn FnOnce() + Send>);
+pub type Wire = (Box<dyn Read + Send>, Box<dyn Write + Send>, Box<dyn FnOnce() + Send>);
 
 /// Yerel kapıya ya da sokete bağlanır.
-fn connect(port: u16, socket: Option<&std::path::Path>) -> std::io::Result<Wire> {
+pub fn connect(port: u16, socket: Option<&std::path::Path>) -> std::io::Result<Wire> {
     #[cfg(unix)]
     if let Some(p) = socket {
         let s = std::os::unix::net::UnixStream::connect(p)?;

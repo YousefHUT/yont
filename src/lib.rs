@@ -9,6 +9,7 @@ pub mod debug;
 pub mod document;
 pub mod fetch;
 pub mod git;
+pub mod godot;
 pub mod graph;
 pub mod handoff;
 pub mod hex;

@@ -78,12 +78,12 @@ pub struct Session {
     /// Biri dururken duran öteki süreçler; sürdürünce sırayla gösterilir.
     waiting: Vec<(u64, Value)>,
     /// Yeni bağlantıların kurulacağı kapı.
-    port: Option<u16>,
+    pub port: Option<u16>,
     /// Hazırlık bitince terminalde başlatılacak program.
     after: Option<debug::Start>,
     /// Başlatma tarifi; Godot'ta açık düzenleyici uygun değilse yenisi denenir.
     plan: Plan,
-    /// Penceresiz Godot düzenleyicisini biz açtık.
+    /// Kullanıcının açık Godot düzenleyicisi değil, yont'un açtığı kullanılıyor.
     own: bool,
     /// Durum.
     pub status: Status,
@@ -496,9 +496,10 @@ impl App {
             },
             Kind::Godot { .. } => {
                 // Açık düzenleyici varsa o kullanılır: iki düzenleyici aynı projeye yazmasın.
-                let taken = ("127.0.0.1", debug::GODOT_PORT);
-                let open = std::net::TcpStream::connect(taken).is_ok();
-                if let Some(l) = debug::godot(&plan, !open) {
+                let port = crate::godot::DAP_PORT;
+                let open = crate::godot::listening(port);
+                let near = if open { Some(port) } else { self.godot_dap(&plan) };
+                if let Some(l) = debug::godot(&plan, near) {
                     self.debug_open(plan, l, !open);
                 }
             }
@@ -684,6 +685,16 @@ impl App {
             r.debug = true;
         }
         Ok(())
+    }
+
+    /// Tamamlama için bu projede açılmış penceresiz Godot'un hata ayıklama kapısı.
+    fn godot_dap(&self, plan: &Plan) -> Option<u16> {
+        let Kind::Godot { exe } = &plan.kind else { return None };
+        let same = |c: &&crate::lsp::Client| {
+            c.ready && c.root == plan.dir && c.cmd.first().is_some_and(|p| Path::new(p) == exe)
+        };
+        let link = self.lsp.values().find(same)?.link?;
+        (!link.shared).then_some(link.dap)
     }
 
     /// Hata ayıklanacak programı terminalde başlatır.
@@ -887,7 +898,8 @@ impl App {
                 if matches!(d.plan.kind, Kind::Godot { .. }) && !d.own {
                     let plan = d.plan.clone();
                     self.debug_close();
-                    if let Some(l) = debug::godot(&plan, true) {
+                    let near = self.godot_dap(&plan);
+                    if let Some(l) = debug::godot(&plan, near) {
                         self.debug_open(plan, l, true);
                     }
                     return;

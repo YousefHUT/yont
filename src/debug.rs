@@ -1,6 +1,7 @@
 //! Hangi komutun hangi hata ayıklayıcıyla, nasıl başlatılacağı. Arayüzü bilmez.
 
 use crate::dap::Adapter;
+use crate::godot::free_port;
 use crate::python;
 use crate::run::{Env, quote};
 use crate::{config, f, fetch, s};
@@ -594,12 +595,6 @@ pub fn asm(
     Ok(l)
 }
 
-/// Boş bir yerel kapı.
-fn free_port() -> Option<u16> {
-    let l = std::net::TcpListener::bind(("127.0.0.1", 0)).ok()?;
-    l.local_addr().ok().map(|a| a.port())
-}
-
 /// Tarifin gerektirdiği, bu bilgisayarda bulunmayan indirilebilir araç.
 pub fn missing(p: &Plan, env: &Env) -> Option<fetch::Package> {
     match p.kind {
@@ -836,35 +831,20 @@ pub fn dotnet(p: &Plan, tool: Option<PathBuf>, tty: Option<&Path>) -> Result<Lau
     Ok(Launch { adapter, name: "netcoredbg", args: launch, attach: false })
 }
 
-/// Godot düzenleyicisinin varsayılan hata ayıklama kapısı.
-pub const GODOT_PORT: u16 = 6006;
-
-/// Godot projesini başlatır. `own` ise penceresiz bir düzenleyici açar, değilse açık olana bağlanır.
-pub fn godot(p: &Plan, own: bool) -> Option<Launch> {
+/// Godot projesini başlatır. `open` açık düzenleyicinin kapısıdır; yoksa penceresiz bir düzenleyici
+/// açılır.
+pub fn godot(p: &Plan, open: Option<u16>) -> Option<Launch> {
     let Kind::Godot { exe } = &p.kind else { return None };
-    let mut adapter = Adapter { dir: p.dir.clone(), port: Some(GODOT_PORT), ..Default::default() };
-    if own {
-        let (dap, lsp) = (free_port()?, free_port()?);
-        adapter.port = Some(dap);
-        adapter.cmd = vec![
-            exe.into(),
-            "--headless".into(),
-            "-e".into(),
-            "--path".into(),
-            p.dir.clone().into(),
-        ];
-        for (k, v) in [("--dap-port", dap), ("--lsp-port", lsp)] {
-            adapter.cmd.extend([k.into(), v.to_string().into()]);
-        }
+    let mut adapter = Adapter { dir: p.dir.clone(), port: open, ..Default::default() };
+    if open.is_none() {
+        let link = crate::godot::Link::own()?;
+        adapter.port = Some(link.dap);
+        (adapter.cmd, adapter.env) = crate::godot::editor(exe, &p.dir, link);
     }
     let mut args = json!({"project": p.dir, "scene": "main"});
     if cfg!(test) {
-        // Testte pencere açılmaz ve kullanıcının Godot ayarlarına dokunulmaz.
+        // Testte oyunun penceresi açılmaz.
         args["playArgs"] = json!(["--headless"]);
-        let own = config::cache_dir().join("godot");
-        for k in ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] {
-            adapter.env.push((k.into(), own.join(k).into()));
-        }
     }
     Some(Launch { adapter, name: "godot", args, attach: false })
 }

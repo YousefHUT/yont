@@ -2,6 +2,7 @@
 
 use super::overlay::{Item, Kind as List, Overlay, Picker};
 use super::{Act, App, Level};
+use crate::godot::{self, Link};
 use crate::run::Env;
 use crate::servers::{self, Place};
 use crate::{f, s};
@@ -10,6 +11,11 @@ use std::time::{Duration, Instant};
 
 /// Açık dosyası kalmayan sunucunun kapanmadan önce beklediği süre.
 const IDLE: Duration = Duration::from_secs(180);
+
+/// yont'un açtığı Godot çalışırken kullanıcının düzenleyicisine bakma aralığı.
+const GODOT_CHECK: Duration = Duration::from_secs(5);
+/// Açık düzenleyicinin tanışma isteğini yanıtlaması için beklenen süre.
+const GODOT_REPLY: Duration = Duration::from_secs(10);
 
 /// Baytı okunur yazar.
 fn size(bytes: u64) -> String {
@@ -47,8 +53,38 @@ impl App {
             };
             let on = self.client().is_some();
             let state = if on { s!("çalışıyor", "running") } else { s!("hazır", "ready") };
-            items.push(Item::new(format!("✓ {name}: {state}"), at, Act::None));
-            items.push(Item::new(s!("Yeniden başlat", "Restart"), "", Act::ServerRestart));
+            let link = self.client().and_then(|c| c.link);
+            let at = match link {
+                Some(l) if l.shared => s!("açık düzenleyicin", "your open editor"),
+                Some(_) => s!("penceresiz düzenleyici", "editor without a window"),
+                None => at,
+            };
+            let project = godot::project(&p, &self.root).filter(|_| server.name == "godot");
+            if !on && project.is_some_and(|d| self.godot_link(&d).is_none()) {
+                items.push(Item::new(
+                    s!("Penceresiz Godot'u başlat", "Start Godot without a window"),
+                    s!(
+                        "proje içe aktarılır, .godot klasörü yazılır",
+                        "imports the project and writes a .godot folder"
+                    ),
+                    Act::GodotStart,
+                ));
+            } else {
+                items.push(Item::new(format!("✓ {name}: {state}"), at, Act::None));
+                items.push(Item::new(s!("Yeniden başlat", "Restart"), "", Act::ServerRestart));
+            }
+            if on {
+                items.push(Item::new(
+                    s!("Tamamlamayı kapat", "Stop completion"),
+                    s!("belleği boşaltır", "frees its memory"),
+                    Act::ServerStop,
+                ));
+            }
+        } else if server.name == "godot" && godot::project(&p, &self.root).is_none() {
+            let l =
+                s!("Bu dosya bir Godot projesinde değil", "This file is not in a Godot project");
+            let why = s!("project.godot bulunamadı", "project.godot was not found");
+            items.push(Item::new(l, why, Act::None));
         } else if let Some(why) = server.unfit() {
             items.push(Item::new(
                 f!("{name} kurulamaz", "{name} cannot be installed"; name),
@@ -224,24 +260,93 @@ impl App {
             self.lsp.remove(&key);
             self.lsp_fails.remove(&key);
         }
+        self.godot_other = false;
         self.lsp_error = None;
-        for id in self.docs.iter().map(|d| d.d.id).collect::<Vec<_>>() {
-            self.lsp_open(id);
+        self.lsp_reopen();
+    }
+
+    /// Açık dosyanın sunucusunu kapatır; yeniden başlatılana kadar açılmaz.
+    pub fn server_stop(&mut self) {
+        let Some((key, ..)) = self.current_path().and_then(|p| self.lsp_key(&p)) else { return };
+        if self.lsp.remove(&key).is_some() {
+            self.lsp_fails.insert(key, 3);
+            self.lsp_busy = None;
+            self.say(Level::Good, s!("Tamamlama kapatıldı", "Completion was stopped"));
         }
+    }
+
+    // ---- Godot ----
+
+    /// Projenin dil sunucusu için kullanılacak düzenleyici. Açık olan varsa o; yoksa penceresiz
+    /// açılır. Godot'ta hiç açılmamış proje, içine klasör yazılacağı için önce izin ister.
+    pub fn godot_link(&self, dir: &Path) -> Option<Link> {
+        if !self.godot_other && godot::listening(godot::LSP_PORT) {
+            return Some(Link::open());
+        }
+        let allowed = godot::imported(dir) || self.godot_import.as_deref() == Some(dir);
+        allowed.then(Link::own)?
+    }
+
+    /// Açık dosyanın projesini içe aktarmaya izin verir ve Godot'u başlatır.
+    pub fn godot_start(&mut self) {
+        let dir = self.current_path().and_then(|p| godot::project(&p, &self.root));
+        self.godot_import = dir;
+        self.server_restart();
+    }
+
+    /// Kullanıcı düzenleyiciyi sonradan açtıysa ona geçilir: aynı projede iki düzenleyici kalmaz.
+    fn godot_tick(&mut self) {
+        let late = |c: &crate::lsp::Client| {
+            !c.ready && c.link.is_some_and(|l| l.shared) && c.since.elapsed() > GODOT_REPLY
+        };
+        if self.lsp.values().any(late) {
+            // Kapıyı dinleyen program Godot gibi yanıt vermiyor.
+            self.godot_other = true;
+            self.lsp.retain(|_, c| !late(c));
+            self.lsp_reopen();
+        }
+        if self.godot_at.is_some_and(|t| t.elapsed() < GODOT_CHECK) || !self.godot_running() {
+            return;
+        }
+        self.godot_at = Some(Instant::now());
+        let open = godot::listening(godot::LSP_PORT);
+        self.godot_other &= open;
+        if open && !self.godot_other && !self.debugging() {
+            self.lsp.retain(|_, c| c.link.is_none_or(|l| l.shared));
+            self.lsp_reopen();
+        }
+    }
+
+    /// yont'un açtığı bir Godot var.
+    fn godot_running(&self) -> bool {
+        self.lsp.values().any(|c| c.link.is_some_and(|l| !l.shared))
     }
 
     // ---- boşta kalan sunucular ----
 
-    /// Açık dosyası kalmayan sunucunun kapatılacağı an.
+    /// Boştaki sunucunun kapatılacağı ya da Godot'a yeniden bakılacağı an.
     pub fn server_deadline(&self) -> Option<Instant> {
-        self.lsp.values().filter_map(|c| c.idle()).min().map(|t| t + IDLE)
+        // Hata ayıklama aynı Godot'u kullanıyor olabilir; bitene kadar kapatılmaz.
+        let free = |c: &&crate::lsp::Client| !(self.debugging() && c.link.is_some());
+        let idle = self.lsp.values().filter(free).filter_map(|c| c.idle()).min().map(|t| t + IDLE);
+        let next = self.godot_at.map_or_else(Instant::now, |t| t + GODOT_CHECK);
+        let wait = |c: &crate::lsp::Client| {
+            (!c.ready && c.link.is_some_and(|l| l.shared)).then(|| c.since + GODOT_REPLY)
+        };
+        let late = self.lsp.values().filter_map(wait).min();
+        idle.into_iter().chain(self.godot_running().then_some(next)).chain(late).min()
     }
 
     /// Süresi dolan boş sunucuları kapatır; dosyası yeniden açılınca kendiliğinden başlarlar.
     pub fn server_tick(&mut self) {
-        let done = |t: Instant| t.elapsed() >= IDLE;
-        if self.lsp.values().any(|c| c.idle().is_some_and(done)) {
-            self.lsp.retain(|_, c| !c.idle().is_some_and(done));
+        self.godot_tick();
+        // Hata ayıklama aynı Godot'u kullanıyor olabilir.
+        let debugging = self.debugging();
+        let done = |c: &crate::lsp::Client| {
+            c.idle().is_some_and(|t| t.elapsed() >= IDLE) && !(debugging && c.link.is_some())
+        };
+        if self.lsp.values().any(done) {
+            self.lsp.retain(|_, c| !done(c));
             self.lsp_busy = None;
         }
     }

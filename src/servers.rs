@@ -56,6 +56,8 @@ pub struct Setup {
     pub triggers: String,
     /// Ek ortam değişkenleri.
     pub env: Vec<(String, std::ffi::OsString)>,
+    /// Godot'ta bağlanılacak düzenleyici; verilirse standart akış kullanılmaz.
+    pub link: Option<crate::godot::Link>,
 }
 
 /// Bir dosya için bulunan sunucu.
@@ -150,6 +152,12 @@ pub fn find(
     }
     for_ext(ext).find_map(|s| {
         let name = s.command.first()?;
+        if s.name == "godot" {
+            // Projenin istediği sürüm aranır; proje dışındaki betiğin sunucusu olmaz.
+            let exe = crate::godot::exe(&crate::godot::project(file, root)?)?;
+            let cmd = vec![exe.to_string_lossy().into_owned()];
+            return Some(Found { lang: lang(Some(s)), cmd, place: Place::System, server: Some(s) });
+        }
         let near = file.ancestors().skip(1).take_while(|d| d.starts_with(root)).find_map(|d| {
             ["node_modules/.bin", "vendor/bin"].iter().find_map(|b| in_dir(&d.join(b), name))
         });
@@ -280,7 +288,7 @@ impl Server {
             "ruby-lsp" => ruby_env(place, root),
             _ => Vec::new(),
         };
-        Setup { options, settings, triggers: self.triggers.clone(), env }
+        Setup { options, settings, triggers: self.triggers.clone(), env, link: None }
     }
 
     /// Önbellekteki klasörü.

@@ -1,5 +1,6 @@
 //! Dil sunucusu istemcisi: kurulu sunucuyu başlatır, JSON-RPC ile konuşur.
 
+use crate::godot::Link;
 use crate::{Msg, Tx};
 use crate::{f, s};
 use serde_json::{Value, json};
@@ -7,8 +8,9 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 // ---- konumlar ----
 
@@ -177,6 +179,8 @@ pub enum Event {
     Busy(Option<String>),
     /// Dosyadaki tanımlar.
     Symbols(PathBuf, Vec<crate::outline::Entry>),
+    /// Bağlanılan düzenleyicide başka bir proje açık.
+    Elsewhere,
 }
 
 /// Çalışan bir dil sunucusuyla bağlantı.
@@ -193,8 +197,14 @@ pub struct Client {
     caps: Value,
     /// Sunucuya yazan iş parçacığının kuyruğu.
     tx: Sender<Value>,
-    /// Sunucu süreci.
-    child: Child,
+    /// Sunucu süreci; kullanıcının açık düzenleyicisine bağlanıldıysa yoktur.
+    child: Option<Child>,
+    /// Projenin klasörü.
+    pub root: PathBuf,
+    /// Godot'ta bağlanılan düzenleyici.
+    pub link: Option<Link>,
+    /// Bağlanmaya başlandığı an.
+    pub since: std::time::Instant,
     /// Sıradaki istek numarası.
     next: u64,
     /// Yanıt bekleyen istekler.
@@ -251,53 +261,89 @@ impl Client {
         setup: crate::servers::Setup,
         out: Tx,
     ) -> Result<Self, String> {
-        let mut child = Command::new(&cmd[0])
-            .args(&cmd[1..])
-            .current_dir(root)
+        let link = setup.link;
+        let mut c = Command::new(&cmd[0]);
+        c.args(&cmd[1..]);
+        let pipe = || if link.is_some() { Stdio::null() } else { Stdio::piped() };
+        if let Some(l) = link {
+            let (all, env) = crate::godot::editor(Path::new(&cmd[0]), root, l);
+            c.args(&all[1..]).envs(env);
+            // Godot bağlantı kopunca kapanmaz; yont çökerse geride kalmasın.
+            die_with_parent(&mut c);
+        }
+        c.current_dir(root)
             .envs(
                 python
                     .map(|p| crate::python::vars(p, std::env::var_os("PATH")))
                     .unwrap_or_default(),
             )
             .envs(setup.env.iter().map(|(k, v)| (k, v)))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        let mut stdin = child.stdin.take().unwrap();
-        let mut stdout = BufReader::new(child.stdout.take().unwrap());
+            .stdin(pipe())
+            .stdout(pipe())
+            .stderr(Stdio::piped());
+        let shared = link.is_some_and(|l| l.shared);
+        let mut child =
+            if shared { None } else { Some(c.spawn().map_err(|e| crate::document::io_text(&e))?) };
         // Sunucu açılamazsa nedenini söyleyebilmek için hata çıktısının sonu tutulur.
         let errors = Arc::new(Mutex::new(String::new()));
-        let (e2, stderr) = (errors.clone(), BufReader::new(child.stderr.take().unwrap()));
-        std::thread::spawn(move || {
-            for l in stderr.lines().map_while(Result::ok).filter(|l| !l.trim().is_empty()) {
-                *e2.lock().unwrap() = l.chars().take(300).collect();
-            }
-        });
+        if let Some(stderr) = child.as_mut().and_then(|c| c.stderr.take()) {
+            let (e2, out) = (errors.clone(), out.clone());
+            std::thread::spawn(move || {
+                let lines = BufReader::new(stderr).lines().map_while(Result::ok);
+                for l in lines.filter(|l| !l.trim().is_empty()) {
+                    *e2.lock().unwrap() = l.chars().take(300).collect();
+                }
+                // Kapıdan konuşulan program açılamadan kapandıysa boşuna beklenmez.
+                if link.is_some() {
+                    let _ = out.send(Msg::Lsp { id, msg: None });
+                }
+            });
+        }
         let (tx, rx) = channel::<Value>();
-        std::thread::spawn(move || {
-            for v in rx {
-                let b = v.to_string();
-                if write!(stdin, "Content-Length: {}\r\n\r\n{b}", b.len())
-                    .and_then(|()| stdin.flush())
-                    .is_err()
-                {
-                    return;
-                }
-            }
-        });
-        std::thread::spawn(move || {
-            while let Some(v) = read_msg(&mut stdout) {
-                if out.send(Msg::Lsp { id, msg: Some(v) }).is_err() {
-                    return;
-                }
-            }
-            let _ = out.send(Msg::Lsp { id, msg: None });
-        });
+        let pipes = child.as_mut().and_then(|c| Some((c.stdin.take()?, c.stdout.take()?)));
+        if let Some((stdin, stdout)) = pipes {
+            std::thread::spawn(move || talk(stdin, Vec::new(), &rx));
+            std::thread::spawn(move || listen(id, stdout, &out));
+        } else {
+            let port = link.map_or(0, |l| l.lsp);
+            // Açılmakta olan düzenleyici beklenir: büyük projede içe aktarma dakikalar sürebilir.
+            let end = std::time::Instant::now() + Duration::from_secs(if shared { 0 } else { 300 });
+            std::thread::spawn(move || {
+                let mut early = Vec::new();
+                let (r, w, close) = loop {
+                    match crate::dap::connect(port, None) {
+                        Ok(x) => break x,
+                        Err(_) if std::time::Instant::now() < end => {
+                            match rx.recv_timeout(Duration::from_millis(100)) {
+                                Ok(v) => early.push(v),
+                                Err(RecvTimeoutError::Timeout) => {}
+                                // İstemci bu arada kapatıldı.
+                                Err(RecvTimeoutError::Disconnected) => return,
+                            }
+                        }
+                        Err(_) => {
+                            let _ = out.send(Msg::Lsp { id, msg: None });
+                            return;
+                        }
+                    }
+                };
+                std::thread::spawn(move || listen(id, r, &out));
+                talk(w, early, &rx);
+                close();
+            });
+        }
         let mut c = Self {
             id,
-            name: Path::new(&cmd[0]).file_stem().unwrap_or_default().to_string_lossy().into_owned(),
+            name: match link {
+                Some(_) => "Godot".into(),
+                None => {
+                    let stem = Path::new(&cmd[0]).file_stem().unwrap_or_default();
+                    stem.to_string_lossy().into_owned()
+                }
+            },
+            root: root.into(),
+            link,
+            since: std::time::Instant::now(),
             cmd: cmd.to_vec(),
             ready: false,
             caps: Value::Null,
@@ -440,9 +486,14 @@ impl Client {
     }
 
     /// Belgenin kaydedildiğini bildirir.
-    pub fn saved(&mut self, p: &Path) {
+    pub fn saved(&mut self, p: &Path, text: &str) {
         if self.versions.contains_key(p) {
-            self.notify("textDocument/didSave", json!({"textDocument": {"uri": uri(p)}}));
+            let mut v = json!({"textDocument": {"uri": uri(p)}});
+            // Metni isteyip alamayan Godot 4.3 dosyayı boş sanır.
+            if self.caps["textDocumentSync"]["save"]["includeText"] == json!(true) {
+                v["text"] = json!(text);
+            }
+            self.notify("textDocument/didSave", v);
             // Kaydedilen dosya ötekilerin sorunlarını da değiştirebilir.
             self.pull(None);
         }
@@ -546,6 +597,15 @@ impl Client {
                         .unwrap_or_default();
                     vec![Event::Diagnostics(path, d)]
                 }
+                // Godot hangi projede olduğunu tanışırken bildirir.
+                "gdscript_client/changeWorkspace" => {
+                    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.into());
+                    let other = |p: &str| real(Path::new(p)) != real(&self.root);
+                    match p["path"].as_str().is_some_and(other) {
+                        true => vec![Event::Elsewhere],
+                        false => Vec::new(),
+                    }
+                }
                 "$/progress" => {
                     let x = &p["value"];
                     let t = x["title"].as_str().or_else(|| x["message"].as_str()).map(String::from);
@@ -585,7 +645,10 @@ impl Client {
                 let a = r["items"].as_array().or_else(|| r.as_array());
                 let mut v: Vec<(String, Item)> =
                     a.map(|a| a.iter().filter_map(item).collect()).unwrap_or_default();
-                v.sort_by(|a, b| a.0.cmp(&b.0));
+                // Godot sıralama anahtarı vermez; önce projenin adlarını yazıp kendisi sıralar.
+                if self.link.is_none() {
+                    v.sort_by(|a, b| a.0.cmp(&b.0));
+                }
                 vec![Event::Completion(v.into_iter().map(|x| x.1).collect())]
             }
             Ask::Hover => {
@@ -596,7 +659,7 @@ impl Client {
                 let s = c
                     .as_array()
                     .map_or_else(|| one(c), |a| a.iter().map(one).collect::<Vec<_>>().join("\n\n"));
-                vec![Event::Hover(s)]
+                vec![Event::Hover(plain_links(&s))]
             }
             Ask::Definition | Ask::References => {
                 let list = r
@@ -653,11 +716,59 @@ impl Client {
 impl Drop for Client {
     /// Sunucuyu kapatır.
     fn drop(&mut self) {
+        let Some(child) = &mut self.child else {
+            // Kullanıcının düzenleyicisi açık kalır; dosyalar yeniden diskten okunsun.
+            for p in self.versions.keys() {
+                let v = json!({"textDocument": {"uri": uri(p)}});
+                let _ = self.tx.send(
+                    json!({"jsonrpc": "2.0", "method": "textDocument/didClose", "params": v}),
+                );
+            }
+            return;
+        };
         let _ = self.tx.send(json!({"jsonrpc": "2.0", "id": self.next, "method": "shutdown"}));
         let _ = self.tx.send(json!({"jsonrpc": "2.0", "method": "exit"}));
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let _ = child.kill();
+        let _ = child.wait();
     }
+}
+
+/// yont beklenmedik biçimde kapanırsa program da kapansın.
+fn die_with_parent(c: &mut Command) {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        use std::os::unix::process::CommandExt;
+        // Güvenli: çatallanmadan sonra yalnızca bir sistem çağrısı yapılır.
+        unsafe {
+            c.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
+                Ok(())
+            });
+        }
+    }
+    let _ = c;
+}
+
+/// Kuyruktaki mesajları sunucuya yazar.
+fn talk(mut to: impl Write, first: Vec<Value>, rx: &Receiver<Value>) {
+    for v in first.into_iter().chain(rx.iter()) {
+        let b = v.to_string();
+        let sent = write!(to, "Content-Length: {}\r\n\r\n{b}", b.len());
+        if sent.and_then(|()| to.flush()).is_err() {
+            return;
+        }
+    }
+}
+
+/// Sunucudan gelenleri arayüze iletir; bağlantı kapanınca `None` gönderir.
+fn listen(id: u64, from: impl std::io::Read, out: &Tx) {
+    let mut from = BufReader::new(from);
+    while let Some(v) = read_msg(&mut from) {
+        if out.send(Msg::Lsp { id, msg: Some(v) }).is_err() {
+            return;
+        }
+    }
+    let _ = out.send(Msg::Lsp { id, msg: None });
 }
 
 /// Ayarlardaki bölüm: `a.b` iç içe aranır. Yoksa boş.
@@ -746,6 +857,15 @@ fn item(v: &Value) -> Option<(String, Item)> {
     ))
 }
 
+/// Markdown bağlantılarının yalnızca yazısını bırakır; `a[0](x)` gibi kodlara dokunmaz.
+fn plain_links(s: &str) -> String {
+    /// Adresi bir şemayla başlayan bağlantı.
+    static LINK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"\[([^\]\n]+)\]\((?:https?|file|command):[^)\n]*\)").unwrap()
+    });
+    LINK.replace_all(s, "$1").into_owned()
+}
+
 /// Öneri türünün listede görünen adı.
 pub fn kind_name(k: u8) -> &'static str {
     match k {
@@ -765,6 +885,13 @@ pub fn kind_name(k: u8) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Açıklamadaki bağlantının adresi yazılmaz, kod değişmez.
+    #[test]
+    fn hover_links() {
+        let s = "Defined in [res://a.gd](file:///p/a%20b.gd), [x](https://a.b/c) a[0](1)";
+        assert_eq!(plain_links(s), "Defined in res://a.gd, x a[0](1)");
+    }
     #[cfg(unix)]
     use std::time::Duration;
 

@@ -114,6 +114,29 @@ impl Env {
     }
 }
 
+/// Kurulu Godot sürümleri; `dir` projesinin istediği sürüm başa gelir.
+pub fn godots(env: &Env, dir: &Path) -> Vec<PathBuf> {
+    let t = std::fs::read_to_string(dir.join("project.godot")).unwrap_or_default();
+    // config/features=PackedStringArray("4.7", "Mobile")
+    let want: Option<&str> = t.lines().find(|l| l.starts_with("config/features")).and_then(|l| {
+        l.split('"').skip(1).step_by(2).find(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    let mut all: Vec<PathBuf> = ["godot", "godot4"].iter().filter_map(|n| env.which(n)).collect();
+    all.extend(env.from_menu("godot"));
+    let mono = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| e.path().extension().is_some_and(|x| x == "csproj"));
+    // Sürümü tutan önce; C# projesinde mono derlemesi, değilse düz olanı.
+    all.sort_by_key(|p| {
+        let n = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        let version = want.is_some_and(|w| n.contains(&format!("v{w}")));
+        (!version, n.contains("mono") != mono, std::cmp::Reverse(n))
+    });
+    all
+}
+
 /// Bir klasörün seçeneklerini toplayan yardımcı.
 struct Find<'a> {
     /// Araçların arandığı yerler.
@@ -222,29 +245,7 @@ impl Find<'_> {
 
     /// Godot sürümleri; projenin istediği sürüm başa gelir.
     fn godot(&mut self) {
-        let t = self.read("project.godot");
-        // config/features=PackedStringArray("4.7", "Mobile")
-        let want: Option<&str> =
-            t.lines().find(|l| l.starts_with("config/features")).and_then(|l| {
-                l.split('"')
-                    .skip(1)
-                    .step_by(2)
-                    .find(|v| v.starts_with(|c: char| c.is_ascii_digit()))
-            });
-        let mut all: Vec<PathBuf> =
-            ["godot", "godot4"].iter().filter_map(|n| self.env.which(n)).collect();
-        all.extend(self.env.from_menu("godot"));
-        let mono = std::fs::read_dir(&self.dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .any(|e| e.path().extension().is_some_and(|x| x == "csproj"));
-        // Sürümü tutan önce; C# projesinde mono derlemesi, değilse düz olanı.
-        all.sort_by_key(|p| {
-            let n = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-            let version = want.is_some_and(|w| n.contains(&format!("v{w}")));
-            (!version, n.contains("mono") != mono, std::cmp::Reverse(n))
-        });
+        let all = godots(self.env, &self.dir);
         let mut list: Vec<Option<PathBuf>> = all.into_iter().map(Some).collect();
         if list.is_empty() {
             list.push(None);

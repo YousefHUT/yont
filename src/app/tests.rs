@@ -2312,6 +2312,7 @@ fn debug_rust_program() {
 #[test]
 #[ignore]
 fn debug_godot_project() {
+    let _one = GODOT.lock().unwrap_or_else(|e| e.into_inner());
     // Kullanıcının düzenleyicisi önce başka bir projede, sonra bu projede açık.
     godot_flow(false);
     godot_flow(true);
@@ -2328,7 +2329,7 @@ fn godot_flow(same: bool) {
     let other = tempfile::tempdir().unwrap();
     std::fs::write(other.path().join("project.godot"), project).unwrap();
     let godot = crate::run::Env::system().from_menu("godot").pop().unwrap();
-    let port = crate::debug::GODOT_PORT;
+    let port = crate::godot::DAP_PORT;
     let busy = || std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
     assert!(!busy(), "{port} kapısını kullanan bir Godot açık");
     let mut c = std::process::Command::new(godot);
@@ -3273,4 +3274,152 @@ fn debug_php_program() {
     }
     t.keys("shift+f5");
     t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+}
+
+/// Godot testleri aynı varsayılan kapıları kullanır; sırayla çalışırlar.
+static GODOT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Kullanıcının düzenleyicisi gibi, varsayılan dil sunucusu kapısında Godot açar.
+#[cfg(target_os = "linux")]
+fn user_godot(dir: &Path) -> std::process::Child {
+    let exe = crate::godot::exe(dir).unwrap();
+    let link = crate::godot::Link { dap: 16006, ..crate::godot::Link::open() };
+    let (cmd, env) = crate::godot::editor(&exe, dir, link);
+    let null = std::process::Stdio::null;
+    let mut c = std::process::Command::new(&cmd[0]);
+    c.args(&cmd[1..]).envs(env).stdout(null()).stderr(null()).spawn().unwrap()
+}
+
+/// GDScript tamamlaması gerçek Godot ile: izin, hata, öneri, kaydetme, açık düzenleyiciye geçme,
+/// başka projedeki düzenleyici, hata ayıklamayla ortak kullanım, kapatma.
+#[cfg(target_os = "linux")]
+fn godot_completion(version: &str) {
+    let project = |v: &str| {
+        format!(
+            "config_version=5\n[application]\nconfig/name=\"t\"\nrun/main_scene=\"res://m.tscn\"\nconfig/features=PackedStringArray(\"{v}\")\n[rendering]\nrenderer/rendering_method=\"gl_compatibility\"\n"
+        )
+    };
+    let scene = "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://m.gd\" id=\"1\"]\n[node name=\"M\" type=\"Node\"]\nscript = ExtResource(\"1\")\n";
+    let main = "extends Node\nfunc _ready():\n\tvar x = 41\n\tx += 1\n\tprint(\"sonuc \", x)\n\tget_tree().quit()\n";
+    let src = "extends Node\nfunc f() -> void:\n\tvar t := Tas.new()\n\tt.kes(1)\n\tyok(1)\n";
+    let own = project(version);
+    let files = [
+        ("oyun/project.godot", own.as_str()),
+        ("oyun/m.tscn", scene),
+        ("oyun/m.gd", main),
+        ("oyun/a.gd", src),
+        (
+            "oyun/tas.gd",
+            "class_name Tas\nextends RefCounted\nfunc kes(a: int) -> int:\n\treturn a\n",
+        ),
+        ("dis.gd", "extends Node\n"),
+    ];
+    let mut t = T::new(&files, 130, 40);
+    assert!(!crate::godot::listening(crate::godot::LSP_PORT), "açık bir Godot var");
+    t.a.state.update(|s| {
+        s.trusted.insert(t.a.root.clone(), true);
+    });
+    let link = |t: &mut T| t.a.client().filter(|c| c.ready).and_then(|c| c.link);
+    // Projenin dışındaki betikte neden yazar.
+    t.a.open(&t.path("dis.gd"), None);
+    t.a.run(Command::Server);
+    t.draw();
+    assert!(t.screen().contains("Godot projesinde değil"), "{}", t.screen());
+    t.keys("esc");
+    // İlk açılışta projeye yazmadan önce izin beklenir.
+    let p = t.path("oyun/a.gd");
+    t.a.open(&p, None);
+    t.settle();
+    assert!(t.a.client().is_none() && !t.path("oyun/.godot").exists());
+    t.a.run(Command::Server);
+    t.draw();
+    assert!(t.screen().contains("Penceresiz Godot'u başlat"), "{}", t.screen());
+    t.keys("enter");
+    t.within(40, "Godot", |t| link(t).is_some_and(|l| !l.shared));
+    let problem = |t: &mut T| {
+        t.within(20, "hata", |t| {
+            t.a.problems.get(&p).is_some_and(|v| v.len() == 1 && v[0].message.contains("yok()"))
+        });
+    };
+    let complete = |t: &mut T| {
+        t.a.goto_line(4, 6);
+        t.within(20, "öneri", |t| {
+            t.keys("ctrl+space");
+            t.settle();
+            // Projenin kendi yöntemi Godot'un sabitlerinden önce gelir.
+            let hit = |c: &Completion| c.items.first().is_some_and(|i| i.label.starts_with("kes"));
+            t.a.completion.as_ref().is_some_and(hit)
+        });
+        t.keys("esc");
+    };
+    problem(&mut t);
+    complete(&mut t);
+    // Kaydedince betik boşalmış sayılmaz: hata değişmez.
+    t.a.goto_line(1, 1);
+    t.text("# a").keys("enter ctrl+s");
+    t.settle();
+    std::thread::sleep(Duration::from_millis(600));
+    problem(&mut t);
+    t.keys("ctrl+z ctrl+s");
+    // Hata ayıklama ikinci bir Godot açmaz.
+    let dap = link(&mut t).unwrap().dap;
+    let m = t.path("oyun/m.gd");
+    t.a.open(&m, None);
+    t.draw();
+    t.a.toggle_breakpoint(&m, 3);
+    // İlk seçenek projenin istediği sürümdür.
+    t.keys("ctrl+f5");
+    t.settle();
+    if t.a.overlay.is_some() {
+        t.keys("enter");
+    }
+    stopped_at(&mut t, 4);
+    shows(&mut t, "x = 41");
+    assert_eq!(t.a.debug.session.as_ref().unwrap().port, Some(dap));
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    assert_eq!(link(&mut t).unwrap().dap, dap);
+    // Kullanıcı projeyi Godot'ta açınca ona geçilir, kapatınca geri dönülür.
+    t.a.open(&p, None);
+    let mut editor = user_godot(&t.path("oyun"));
+    t.within(40, "açık düzenleyici", |t| link(t).is_some_and(|l| l.shared));
+    problem(&mut t);
+    complete(&mut t);
+    let _ = editor.kill();
+    let _ = editor.wait();
+    t.within(40, "geri dönüş", |t| link(t).is_some_and(|l| !l.shared));
+    // Başka projedeki düzenleyiciye bağlı kalınmaz.
+    let other = tempfile::tempdir().unwrap();
+    std::fs::write(other.path().join("project.godot"), project(version)).unwrap();
+    let mut editor = user_godot(other.path());
+    t.within(40, "öteki düzenleyici", |t| t.a.godot_other);
+    t.within(40, "kendi Godot'umuz", |t| link(t).is_some_and(|l| !l.shared));
+    complete(&mut t);
+    assert!(editor.try_wait().unwrap().is_none());
+    let _ = editor.kill();
+    let _ = editor.wait();
+    // Kapatılınca bellek boşalır, kendiliğinden açılmaz.
+    let port = link(&mut t).unwrap().lsp;
+    t.a.server_stop();
+    t.a.lsp_reopen();
+    assert!(t.a.client().is_none());
+    t.within(5, "kapanış", |_| !crate::godot::listening(port));
+}
+
+/// GDScript tamamlaması Godot 4.7 ile.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn complete_godot_new() {
+    let _one = GODOT.lock().unwrap_or_else(|e| e.into_inner());
+    godot_completion("4.7");
+}
+
+/// GDScript tamamlaması Godot 4.3 ile.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn complete_godot_old() {
+    let _one = GODOT.lock().unwrap_or_else(|e| e.into_inner());
+    godot_completion("4.3");
 }
