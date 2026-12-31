@@ -3,7 +3,7 @@
 use crate::dap::Adapter;
 use crate::python;
 use crate::run::{Env, quote};
-use crate::{config, f, s};
+use crate::{config, f, fetch, s};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -38,6 +38,26 @@ pub enum Kind {
         build: String,
         /// Derlenen programın yeri.
         find: Find,
+        /// Programın argümanları.
+        args: Vec<String>,
+    },
+    /// Node.js programı ya da `package.json` betiği.
+    Js {
+        /// `node` ya da paket yöneticisi.
+        exe: PathBuf,
+        /// Dosyadan önceki argümanlar; betikte `run ad`.
+        before: Vec<String>,
+        /// Çalıştırılacak dosya.
+        file: Option<PathBuf>,
+        /// Programın argümanları.
+        args: Vec<String>,
+    },
+    /// .NET projesi ya da tek C# dosyası.
+    Dotnet {
+        /// `dotnet` programı.
+        exe: PathBuf,
+        /// Derlenecek proje ya da dosya; boşsa klasördeki proje.
+        target: String,
         /// Programın argümanları.
         args: Vec<String>,
     },
@@ -159,6 +179,29 @@ pub fn plan(
                 "{e} -S . -B {b} -DCMAKE_BUILD_TYPE=Debug && {e} --build {b} --config Debug"
             );
             own(Kind::Native { build, find: Find::Name(to, name), args: Vec::new() })
+        }
+        "node" => {
+            // Değerini ayrı argümanda alan seçenekler dosya adı sanılmasın.
+            let pair = ["--import", "--require", "-r", "--loader", "--env-file"];
+            let mut i = 0;
+            while rest.get(i)?.starts_with('-') {
+                i += if pair.contains(&rest[i].as_str()) { 2 } else { 1 };
+            }
+            let file = Some(dir.join(rest.get(i)?));
+            own(Kind::Js { exe, before: args(&rest[..i]), file, args: args(&rest[i + 1..]) })
+        }
+        "npm" | "pnpm" | "yarn" if rest.len() == 2 && rest[0] == "run" => {
+            own(Kind::Js { exe, before: rest, file: None, args: Vec::new() })
+        }
+        "dotnet" if rest.first().is_some_and(|a| a == "run") => {
+            let cut = rest.iter().position(|a| a == "--").unwrap_or(rest.len());
+            let target = match &rest[1..cut] {
+                [] => String::new(),
+                [f] if !f.starts_with('-') => f.clone(),
+                [p, f] if p == "--project" => f.clone(),
+                _ => return None,
+            };
+            own(Kind::Dotnet { exe, target, args: args(rest.get(cut + 1..).unwrap_or(&[])) })
         }
         "godot" if !rest.iter().any(|a| a == "-e") => own(Kind::Godot { exe }),
         _ => None,
@@ -352,6 +395,180 @@ pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result
     Ok(Launch { adapter, name: "lldb-dap", args })
 }
 
+/// Aracın yolu; yoksa adını söyleyen hata.
+fn found(p: Option<PathBuf>, name: &str) -> Result<PathBuf, String> {
+    p.ok_or_else(|| f!("{name} bulunamadı", "{name} was not found"; name))
+}
+
+/// Boş bir yerel kapı.
+fn free_port() -> Option<u16> {
+    let l = std::net::TcpListener::bind(("127.0.0.1", 0)).ok()?;
+    l.local_addr().ok().map(|a| a.port())
+}
+
+/// Tarifin gerektirdiği, bu bilgisayarda bulunmayan indirilebilir araç.
+pub fn missing(p: &Plan, env: &Env) -> Option<fetch::Package> {
+    match p.kind {
+        Kind::Js { .. } => Some(fetch::JS_DEBUG).filter(|p| p.installed().is_none()),
+        Kind::Dotnet { .. } if env.which("netcoredbg").is_none() => {
+            fetch::netcoredbg().filter(|p| p.installed().is_none())
+        }
+        _ => None,
+    }
+}
+
+/// Node.js programını başlatır; program yont'un terminalinde çalışır.
+pub fn js(p: &Plan, env: &Env) -> Result<Launch, String> {
+    let Kind::Js { exe, before, file, args } = &p.kind else { return Err(String::new()) };
+    let server = fetch::JS_DEBUG.installed().ok_or("js-debug")?;
+    let node = found(env.which("node"), "node")?;
+    let port = free_port().ok_or("127.0.0.1")?;
+    // Derlenmiş TypeScript'in kaynak haritaları yalnızca projenin kendi dosyalarında aranır.
+    let own = json!([format!("{}/**", p.dir.display()), "!**/node_modules/**"]);
+    let mut v = json!({
+        "type": "pwa-node", "request": "launch", "name": "yont", "cwd": p.dir, "args": args,
+        "console": "integratedTerminal", "skipFiles": ["<node_internals>/**"],
+        "runtimeExecutable": exe, "runtimeArgs": before, "sourceMaps": true,
+        "outFiles": [format!("{}/**/*.(m|c|)js", p.dir.display()), "!**/node_modules/**"],
+        "resolveSourceMapLocations": own, "rootPath": p.dir, "__workspaceFolder": p.dir
+    });
+    if let Some(f) = file {
+        v["program"] = json!(f);
+    }
+    let cmd = vec![node.into(), server.into(), port.to_string().into(), "127.0.0.1".into()];
+    let adapter = Adapter { cmd, dir: p.dir.clone(), port: Some(port), ..Default::default() };
+    Ok(Launch { adapter, name: "js-debug", args: v })
+}
+
+/// .NET projesini derleyen komut.
+pub fn dotnet_build(exe: &Path, target: &str) -> String {
+    let t = if target.is_empty() { String::new() } else { format!(" {}", quote(target)) };
+    format!("{} build{t}", quote(&exe.to_string_lossy()))
+}
+
+/// Derlenen .NET programının dosyası ve çalışacağı klasör; projenin kendisinden okunur.
+fn dotnet_program(p: &Plan, exe: &Path, target: &str) -> Result<(PathBuf, PathBuf), String> {
+    let ask = |framework: Option<&str>| -> Option<Value> {
+        let mut c = Command::new(exe);
+        c.arg("build").args((!target.is_empty()).then_some(target)).current_dir(&p.dir);
+        c.args(framework.map(|f| format!("-p:TargetFramework={f}")));
+        for k in ["TargetPath", "OutputType", "RunWorkingDirectory", "TargetFrameworks"] {
+            c.arg(format!("-getProperty:{k}"));
+        }
+        serde_json::from_str::<Value>(&output(&mut c)?).ok().map(|v| v["Properties"].clone())
+    };
+    let none = || s!("derlenen program bulunamadı", "the built program was not found").to_string();
+    let text = |v: &Value, k: &str| v[k].as_str().unwrap_or("").trim().to_string();
+    let mut v = ask(None).ok_or_else(none)?;
+    // Birden çok sürüm için derlenen projede ilk uygun sürüm seçilir.
+    if text(&v, "TargetPath").is_empty() {
+        let all = text(&v, "TargetFrameworks");
+        let first = all.split(';').find(|f| cfg!(windows) || !f.contains("-windows"));
+        v = ask(first.filter(|f| !f.is_empty())).ok_or_else(none)?;
+    }
+    if text(&v, "OutputType").eq_ignore_ascii_case("library") {
+        return Err(s!(
+            "bu proje bir kitaplık, çalıştırılamaz",
+            "this project is a library and cannot run"
+        )
+        .into());
+    }
+    let dll = PathBuf::from(text(&v, "TargetPath"));
+    let dir = PathBuf::from(text(&v, "RunWorkingDirectory"));
+    let dir = if dir.is_dir() { dir } else { p.dir.clone() };
+    if dll.is_file() { Ok((dll, dir)) } else { Err(none()) }
+}
+
+/// `dotnet run` gibi, projenin ilk başlatma profilindeki ortam değişkenleri ve adresler.
+fn dotnet_profile(project: &Path) -> serde_json::Map<String, Value> {
+    let file = project.join("Properties/launchSettings.json");
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_default();
+    let all = v["profiles"].as_object().into_iter().flatten().map(|(_, v)| v);
+    let Some(p) = all.into_iter().find(|v| v["commandName"] == json!("Project")) else {
+        return Default::default();
+    };
+    let mut env = p["environmentVariables"].as_object().cloned().unwrap_or_default();
+    if let Some(u) = p["applicationUrl"].as_str() {
+        env.entry("ASPNETCORE_URLS").or_insert_with(|| u.into());
+    }
+    env
+}
+
+/// Dağıtımın .NET paketi `libunwind`'a bağlanmadan derlenmişse hata ayıklayıcıya verilecek kütüphane.
+///
+/// Arch'ın `dotnet-runtime` paketi böyledir: `libmscordaccore.so` yüklenemez ve her hata ayıklayıcı
+/// `0x80131c3c` ile durur.
+fn unwind_fix(dotnet: &Path) -> Option<PathBuf> {
+    use object::{Object, ObjectSymbol};
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let root = std::fs::canonicalize(dotnet).ok()?;
+    let all = std::fs::read_dir(root.parent()?.join("shared/Microsoft.NETCore.App")).ok()?;
+    let bad = all.flatten().any(|d| {
+        let Ok(b) = std::fs::read(d.path().join("libmscordaccore.so")) else { return false };
+        let Ok(o) = object::File::parse(&*b) else { return false };
+        let linked = b.windows(10).any(|w| w == b"libunwind." || w == b"libunwind-");
+        !linked
+            && o.dynamic_symbols().any(|s| {
+                s.is_undefined()
+                    && s.name().is_ok_and(|n| {
+                        n.starts_with("_U") && (n.contains("x86_64_") || n.contains("aarch64_"))
+                    })
+            })
+    });
+    let name = format!("libunwind-{}.so.8", std::env::consts::ARCH);
+    ["/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu"]
+        .iter()
+        .map(|d| Path::new(d).join(&name))
+        .find(|p| bad && p.is_file())
+}
+
+/// .NET hata ayıklayıcısı: sistemde kurulu olan ya da yont'un indirdiği.
+pub fn netcoredbg(env: &Env) -> Option<PathBuf> {
+    env.which("netcoredbg").or_else(|| fetch::netcoredbg()?.installed())
+}
+
+/// Derlenmiş .NET programını başlatır. `tty` programın okuyup yazacağı terminaldir.
+pub fn dotnet(p: &Plan, tool: Option<PathBuf>, tty: Option<&Path>) -> Result<Launch, String> {
+    let Kind::Dotnet { exe, target, args } = &p.kind else { return Err(String::new()) };
+    let tool = found(tool, "netcoredbg")?;
+    let (dll, dir) = dotnet_program(p, exe, target)?;
+    let project = p.dir.join(target);
+    let project =
+        if project.is_file() { project.parent().unwrap_or(&p.dir).into() } else { project };
+    let mut vars = dotnet_profile(&project);
+    let mut list = vec![json!(exe), json!(dll)];
+    list.extend(args.iter().map(|a| json!(a)));
+    let mut program = json!(exe);
+    match tty {
+        // Kabuk girdi ve çıktıyı terminale bağlar, `exec` ile yerini programa bırakır.
+        Some(t) => {
+            program = json!("/bin/sh");
+            let head = [json!("-c"), json!("exec \"$@\" <>\"$0\" >&0 2>&0"), json!(t)];
+            list.splice(0..0, head);
+        }
+        None => {
+            list.remove(0);
+        }
+    }
+    let mut adapter = Adapter {
+        cmd: vec![tool.into(), "--interpreter=vscode".into()],
+        dir: dir.clone(),
+        ..Default::default()
+    };
+    if let Some(l) = unwind_fix(exe) {
+        adapter.env.push(("LD_PRELOAD".into(), l.into()));
+        vars.insert("LD_PRELOAD".into(), "".into());
+    }
+    let launch = json!({
+        "type": "coreclr", "program": program, "args": list, "cwd": dir, "env": vars,
+        "justMyCode": true, "stopAtEntry": false
+    });
+    Ok(Launch { adapter, name: "netcoredbg", args: launch })
+}
+
 /// Godot düzenleyicisinin varsayılan hata ayıklama kapısı.
 pub const GODOT_PORT: u16 = 6006;
 
@@ -360,11 +577,7 @@ pub fn godot(p: &Plan, own: bool) -> Option<Launch> {
     let Kind::Godot { exe } = &p.kind else { return None };
     let mut adapter = Adapter { dir: p.dir.clone(), port: Some(GODOT_PORT), ..Default::default() };
     if own {
-        let free = || {
-            let l = std::net::TcpListener::bind(("127.0.0.1", 0)).ok()?;
-            l.local_addr().ok().map(|a| a.port())
-        };
-        let (dap, lsp) = (free()?, free()?);
+        let (dap, lsp) = (free_port()?, free_port()?);
         adapter.port = Some(dap);
         adapter.cmd = vec![
             exe.into(),
@@ -394,7 +607,7 @@ pub fn hello(name: &str) -> Value {
     json!({
         "clientID": "yont", "clientName": "yont", "adapterID": name, "pathFormat": "path",
         "linesStartAt1": true, "columnsStartAt1": true, "supportsVariableType": true,
-        "supportsRunInTerminalRequest": true
+        "supportsRunInTerminalRequest": true, "supportsStartDebuggingRequest": name == "js-debug"
     })
 }
 
@@ -414,6 +627,16 @@ pub fn supports(ext: &str) -> bool {
             | "hh"
             | "hxx"
             | "ino"
+            | "js"
+            | "mjs"
+            | "cjs"
+            | "jsx"
+            | "ts"
+            | "mts"
+            | "cts"
+            | "tsx"
+            | "cs"
+            | "fs"
     )
 }
 
@@ -467,7 +690,25 @@ mod tests {
             at("{program} --path {project}", "godot"),
             Some(Kind::Godot { exe: exe.into() })
         );
+        let js = |before: &[&str], file: Option<&str>| {
+            let before = before.iter().map(|s| s.to_string()).collect();
+            let file = file.map(Into::into);
+            Some(Kind::Js { exe: exe.into(), before, file, args: Vec::new() })
+        };
+        let tsx = "{program} --import tsx {file}";
+        assert_eq!(at(tsx, "node"), js(&["--import", "tsx"], Some("/p/iki söz/a.py")));
+        assert_eq!(at("{program} run dev", "pnpm"), js(&["run", "dev"], None));
+        let net = |target: &str, args: &[&str]| {
+            let args = args.iter().map(|s| s.to_string()).collect();
+            Some(Kind::Dotnet { exe: exe.into(), target: target.into(), args })
+        };
+        assert_eq!(at("{program} run --project A.csproj -- x", "dotnet"), net("A.csproj", &["x"]));
+        assert_eq!(at("{program} run {file}", "dotnet"), net("/p/iki söz/a.py", &[]));
+        assert_eq!(dotnet_build(exe, "iki söz/A.csproj"), "/b/x build 'iki söz/A.csproj'");
         for (c, t) in [
+            ("{program} test", "dotnet"),
+            ("{program} run dev", "bun"),
+            ("{program}", "node"),
             ("{program} -e --path {project}", "godot"),
             ("{program} test", "cargo"),
             ("make run", ""),
@@ -475,6 +716,19 @@ mod tests {
             assert_eq!(at(c, t), None, "{c}");
         }
         assert_eq!(plan("{program} {file}", "python", Some(exe), d, None), None);
+    }
+
+    /// Başlatma profilinin ortamı `dotnet run` ile aynı okunur.
+    #[test]
+    fn launch_profile() {
+        let t = tempfile::tempdir().unwrap();
+        std::fs::create_dir(t.path().join("Properties")).unwrap();
+        let text = "\u{feff}{\"profiles\": {\"IIS\": {\"commandName\": \"IISExpress\"}, \"http\": {\"commandName\": \"Project\", \"applicationUrl\": \"http://localhost:5001\", \"environmentVariables\": {\"ASPNETCORE_ENVIRONMENT\": \"Development\"}}}}";
+        std::fs::write(t.path().join("Properties/launchSettings.json"), text).unwrap();
+        let v = dotnet_profile(t.path());
+        assert_eq!(v["ASPNETCORE_ENVIRONMENT"], "Development");
+        assert_eq!(v["ASPNETCORE_URLS"], "http://localhost:5001");
+        assert!(dotnet_profile(Path::new("/yok")).is_empty());
     }
 
     /// gdb sürümü değişik dağıtımların yazdığı satırdan okunur.

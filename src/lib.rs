@@ -6,6 +6,7 @@ pub mod config;
 pub mod dap;
 pub mod debug;
 pub mod document;
+pub mod fetch;
 pub mod git;
 pub mod graph;
 pub mod handoff;

@@ -51,7 +51,16 @@ impl Env {
             .unwrap_or_default();
         // Masaüstünden açılan yont'un PATH'inde bunlar olmayabilir.
         path.extend(
-            [".cargo/bin", ".local/bin", "go/bin", ".bun/bin", ".deno/bin"].map(|d| home.join(d)),
+            [
+                ".cargo/bin",
+                ".local/bin",
+                "go/bin",
+                ".bun/bin",
+                ".deno/bin",
+                ".dotnet",
+                ".dotnet/tools",
+            ]
+            .map(|d| home.join(d)),
         );
         let apps = if cfg!(all(unix, not(target_os = "macos"))) {
             vec![home.join(".local/share/applications"), "/usr/share/applications".into()]
@@ -311,6 +320,44 @@ impl Find<'_> {
         }
     }
 
+    /// .NET projelerinin çalıştırma, test ve derleme komutları.
+    fn dotnet(&mut self, projects: &[String]) {
+        let mut test = false;
+        for p in projects {
+            let t = self.read(p).to_lowercase();
+            let has = |v: &[&str]| v.iter().any(|x| t.contains(x));
+            let tests = has(&["microsoft.net.test.sdk", "mstest.sdk", "tunit", "xunit.v3"]);
+            test |= tests;
+            let windows = has(&["<usewindowsforms>true", "<usewpf>true"]);
+            let program = has(&[
+                "<outputtype>exe",
+                "<outputtype>winexe",
+                "sdk.web\"",
+                "sdk.worker\"",
+                "sdk.blazorwebassembly\"",
+            ]);
+            // Türü yazmayan proje kitaplıktır; hiç okunamayan projede denemek kullanıcıya kalır.
+            if (program || !t.contains("<project")) && !tests && (cfg!(windows) || !windows) {
+                self.add("dotnet", "", &format!("{{program}} run --project {}", quote(p)));
+            }
+        }
+        if test {
+            self.add("dotnet", "", "{program} test");
+        }
+        self.add("dotnet", "", "{program} build");
+    }
+
+    /// TypeScript dosyası: projedeki `tsx`, `bun`, sonra tür yazımını kendisi atlayan `node`.
+    fn typescript(&mut self) {
+        if self.dir.ancestors().take(6).any(|d| d.join("node_modules/tsx").is_dir()) {
+            self.add("node", "", "{program} --import tsx {file}");
+        }
+        if self.env.which("bun").is_some() {
+            self.add("bun", "", "{program} {file}");
+        }
+        self.add("node", "", "{program} {file}");
+    }
+
     /// Projenin sanal ortamındaki Python, yoksa sistemdeki.
     fn python(&mut self) -> (String, Option<PathBuf>) {
         let venv = crate::python::envs(&self.dir)
@@ -385,10 +432,19 @@ impl Find<'_> {
         // Unity projesi kendi düzenleyicisinden çalışır; csproj dosyalarını o üretir.
         let unity = self.dir.join("ProjectSettings/ProjectVersion.txt").is_file();
         if !unity && !has("project.godot") {
-            if let Some(p) = ext(".csproj").or_else(|| ext(".fsproj")) {
-                self.add("dotnet", "", &format!("{{program}} run --project {}", quote(&p)));
-            } else if ext(".sln").or_else(|| ext(".slnx")).is_some() {
-                self.add("dotnet", "", "{program} build");
+            if let Some(p) = ext(".slnx").or_else(|| ext(".sln")) {
+                let text = self.read(&p);
+                // İki biçimde de proje yolları tırnak içindedir; Windows ayracıyla yazılmış olabilir.
+                let list: Vec<String> = text
+                    .split('"')
+                    .filter(|s| [".csproj", ".fsproj", ".vbproj"].iter().any(|e| s.ends_with(e)))
+                    .map(|s| s.replace('\\', "/"))
+                    .collect();
+                self.dotnet(&list);
+            } else if let Some(p) =
+                ext(".csproj").or_else(|| ext(".fsproj")).or_else(|| ext(".vbproj"))
+            {
+                self.dotnet(&[p]);
             }
         }
         if has("go.mod") {
@@ -440,7 +496,17 @@ impl Find<'_> {
             "fish" => ("fish", "{program} {file}"),
             "zsh" => ("zsh", "{program} {file}"),
             "js" | "mjs" | "cjs" => ("node", "{program} {file}"),
-            "ts" | "mts" => ("bun", "{program} {file}"),
+            "ts" | "mts" | "cts" => return self.typescript(),
+            // Unity betiği kendi başına çalışmaz.
+            "cs" if self
+                .dir
+                .ancestors()
+                .any(|d| d.join("ProjectSettings/ProjectVersion.txt").is_file()) =>
+            {
+                return;
+            }
+            "cs" => ("dotnet", "{program} run {file}"),
+            "fsx" => ("dotnet", "{program} fsi {file}"),
             "lua" => ("lua", "{program} {file}"),
             "rb" => ("ruby", "{program} {file}"),
             "php" => ("php", "{program} {file}"),
@@ -539,9 +605,10 @@ pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env)
         f.project(file, &top);
         if !f.out.is_empty() {
             // Projenin yanında açık dosyayı tek başına çalıştırmak da seçenektir.
-            if let Some(p) =
-                file.filter(|_| matches!(ext.as_str(), "py" | "sh" | "bash" | "js" | "mjs" | "lua"))
-            {
+            if let Some(p) = file.filter(|_| {
+                let own = ["py", "sh", "bash", "js", "mjs", "cjs", "ts", "mts", "cts", "lua"];
+                own.contains(&ext.as_str())
+            }) {
                 f.single(p);
             }
             return Some(Target { key: d.into(), dir: d.into(), choices: f.out });
@@ -647,6 +714,24 @@ mod tests {
                 ("web/src/a.ts", ""),
                 ("cs/A.csproj", ""),
                 ("cs/A.cs", ""),
+                (
+                    "net/N.sln",
+                    "Project(\"{9A}\") = \"Web\", \"src\\Web\\Web.csproj\", \"{1}\"\nProject(\"{9A}\") = \"Ortak\", \"src\\Ortak\\Ortak.csproj\", \"{2}\"\nProject(\"{9A}\") = \"T\", \"test\\T.csproj\", \"{3}\"\nProject(\"{9A}\") = \"Form\", \"Form.csproj\", \"{4}\"\n",
+                ),
+                ("net/readme.txt", ""),
+                ("net/src/Web/Web.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"/>"),
+                ("net/src/Ortak/Ortak.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"/>"),
+                (
+                    "net/test/T.csproj",
+                    "<Project><PackageReference Include=\"Microsoft.NET.Test.Sdk\"/></Project>",
+                ),
+                (
+                    "net/Form.csproj",
+                    "<Project><OutputType>WinExe</OutputType><UseWPF>true</UseWPF></Project>",
+                ),
+                ("tek/d.cs", ""),
+                ("tsx/a.ts", ""),
+                ("tsx/node_modules/tsx/package.json", ""),
                 ("unity/U.csproj", ""),
                 ("unity/ProjectSettings/ProjectVersion.txt", ""),
                 ("unity/Assets/O.cs", ""),
@@ -683,9 +768,15 @@ mod tests {
         assert_eq!(t.at("lib/src/lib.rs", &[]), ["cargo test"]);
         assert_eq!(
             t.at("web/src/a.ts", &[]),
-            ["vite: pnpm run dev", "vite build: pnpm run build", "x: pnpm run test"]
+            ["vite: pnpm run dev", "vite build: pnpm run build", "x: pnpm run test", "node {file}"]
         );
-        assert_eq!(t.at("cs/A.cs", &[]), ["dotnet run --project A.csproj"]);
+        assert_eq!(t.at("cs/A.cs", &[]), ["dotnet run --project A.csproj", "dotnet build"]);
+        assert_eq!(
+            t.at("net/readme.txt", &[]),
+            ["dotnet run --project src/Web/Web.csproj", "dotnet test", "dotnet build"]
+        );
+        assert_eq!(t.at("tek/d.cs", &[]), ["dotnet run {file}"]);
+        assert_eq!(t.at("tsx/a.ts", &[]), ["node --import tsx {file}", "node {file}"]);
         assert!(t.at("unity/Assets/O.cs", &[]).is_empty());
         assert_eq!(t.at("mod/src/M.java", &[])[0], "Oyunu modla aç: gradle runClient");
         assert_eq!(t.at("app/settings.gradle.kts", &[])[0], "Telefona kur: gradle installDebug");

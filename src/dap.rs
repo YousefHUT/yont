@@ -42,6 +42,8 @@ pub enum Ask {
     Vars(Vec<usize>, u8),
     /// Bir ifadenin değeri.
     Eval(String),
+    /// Programı durduran hatanın açıklaması.
+    Why,
     /// Yanıtında yapılacak iş olmayan istek.
     Other,
 }

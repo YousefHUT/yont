@@ -2360,3 +2360,157 @@ fn godot_flow(same: bool) {
     let _ = editor.wait();
     assert!(out.contains("sonuc 50") && running, "{out}");
 }
+
+/// İndirme sorulunca onaylar; araç önceden indirilmişse soru gelmez.
+fn accept_download(t: &mut T) {
+    t.within(20, "indirme sorusu ya da başlangıç", |t| {
+        t.a.overlay.is_some() || t.a.debugging() || t.a.is_running()
+    });
+    if t.a.overlay.is_some() {
+        t.draw();
+        assert!(t.screen().contains("GitHub"), "{}", t.screen());
+        t.keys("enter");
+        assert!(t.a.overlay.is_none());
+        t.within(60, "indirme", |t| {
+            assert!(t.a.overlay.is_none(), "{}", t.screen());
+            t.a.debugging() || t.a.is_running()
+        });
+    }
+}
+
+/// TypeScript gerçek js-debug ile: girdi, yerel değişkenler, hatada durma, çıkış kodu; npm betiği ve
+/// alt süreç. İndirdiği için elle çalıştırılır.
+#[test]
+#[ignore]
+fn debug_typescript_program() {
+    let src = "function topla(v: number[]): number {\n    let s = 0;\n    for (const x of v) s += x;\n    return s;\n}\nconst kutu: { ad: string } = { ad: \"taş\" };\nconsole.log(\"sonuc\", topla([1, 2, 3]), kutu.ad);\nthrow new Error(\"bilerek\");\n";
+    let main = "const { fork } = require('child_process');\nfork(__dirname + '/alt.js').on('exit', (k) => {\n    console.log('alt bitti', k);\n});\n";
+    let child = "const sayi = 42;\nconsole.log('altta', sayi);\n";
+    let files = [
+        ("tek/a.ts", src),
+        ("npm/package.json", "{\"scripts\": {\"start\": \"node ana.js\"}}"),
+        ("npm/ana.js", main),
+        ("npm/alt.js", child),
+    ];
+    let mut t = T::new(&files, 140, 40);
+    let p = t.path("tek/a.ts");
+    t.a.open(&p, None);
+    t.draw();
+    t.a.toggle_breakpoint(&p, 3);
+    t.keys("ctrl+f5");
+    accept_download(&mut t);
+    stopped_at(&mut t, 4);
+    shows(&mut t, "s = 6");
+    assert!(t.screen().contains("topla"), "{}", t.screen());
+    t.keys("f5");
+    shows(&mut t, "Error: bilerek");
+    stopped_at(&mut t, 8);
+    let out = t.a.terms[0].screen().contents();
+    assert!(out.contains("sonuc 6 taş"), "{out}");
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    t.within(10, "çıktı", |t| t.a.terms[0].screen().contents().contains("Hata kodu 1"));
+    // npm betiği: hem programda hem başlattığı alt süreçte durur.
+    let (ana, alt) = (t.path("npm/ana.js"), t.path("npm/alt.js"));
+    t.a.open(&ana, None);
+    t.settle();
+    t.a.breakpoints.clear();
+    t.a.toggle_breakpoint(&ana, 2);
+    t.a.toggle_breakpoint(&alt, 1);
+    t.keys("shift+f5").text("Hata ayıkla · npm");
+    t.keys("enter");
+    t.within(30, "alt süreç", |t| {
+        t.a.debug_stopped() && !t.a.debug_signs(&alt).iter().all(|s| s.1 != 2)
+    });
+    shows(&mut t, "sayi = 42");
+    t.keys("f5");
+    t.within(20, "ana süreç", |t| t.a.debug_signs(&ana).contains(&(2, 2)));
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    t.within(10, "çıktı", |t| t.a.terms.last().unwrap().screen().contents().contains("Bitti"));
+    // Derlenmiş TypeScript: breakpoint kaynakta, çalışan dosya `dist` içindedir.
+    let dir = t.path("derli");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("package.json"), "{\"scripts\": {\"start\": \"node dist/a.js\"}}")
+        .unwrap();
+    std::fs::create_dir_all(dir.join("dist")).unwrap();
+    let p = dir.join("src/a.ts");
+    let source = "interface A {\n    b: number;\n}\nconst a: A = { b: 7 };\nconsole.log(a.b);\n";
+    let map =
+        "{\"version\":3,\"sources\":[\"../src/a.ts\"],\"names\":[],\"mappings\":\";AAGA;AACA\"}";
+    let js =
+        "\"use strict\";\nconst a = { b: 7 };\nconsole.log(a.b);\n//# sourceMappingURL=a.js.map\n";
+    std::fs::write(&p, source).unwrap();
+    std::fs::write(dir.join("dist/a.js"), js).unwrap();
+    std::fs::write(dir.join("dist/a.js.map"), map).unwrap();
+    t.a.breakpoints.clear();
+    t.a.open(&p, None);
+    t.a.toggle_breakpoint(&p, 4);
+    t.keys("shift+f5").text("Hata ayıkla · npm");
+    t.keys("enter");
+    t.within(30, "kaynakta durma", |t| t.a.debug_signs(&p).contains(&(4, 2)));
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    // Sonsuz döngü duraklatılır ve durdurulur.
+    t.a.breakpoints.clear();
+    let p = t.path("tek/b.js");
+    std::fs::write(&p, "let n = 0;\nsetInterval(() => {\n    n++;\n}, 5);\n").unwrap();
+    t.a.open(&p, None);
+    t.keys("ctrl+f5 alt+8");
+    shows(&mut t, "Çalışıyor");
+    t.settle();
+    t.keys("f5");
+    t.within(20, "duraklama", |t| t.a.debug_stopped());
+    t.keys("shift+f5");
+    t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+}
+
+/// C# gerçek netcoredbg ile: tek dosya, girdi, adım, hata; proje ve başlatma profili. Elle çalıştırılır.
+#[test]
+#[ignore]
+fn debug_csharp_program() {
+    let src = "using System.Collections.Generic;\nint Topla(List<int> v) {\n    int s = 0;\n    foreach (var x in v) s += x;\n    return s;\n}\nvar ad = Console.ReadLine();\nvar toplam = Topla([1, 2, 3]);\nConsole.WriteLine($\"sonuc {toplam} {ad}\");\nthrow new InvalidOperationException(\"bilerek\");\n";
+    let project = "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>";
+    let profile = "{\"profiles\": {\"a\": {\"commandName\": \"Project\", \"environmentVariables\": {\"TAS\": \"mermer\"}}}}";
+    let files = [
+        ("tek/a.cs", src),
+        ("proje/P.csproj", project),
+        (
+            "proje/Program.cs",
+            "var t = Environment.GetEnvironmentVariable(\"TAS\");\nConsole.WriteLine(t);\n",
+        ),
+        ("proje/Properties/launchSettings.json", profile),
+    ];
+    let mut t = T::new(&files, 140, 40);
+    let p = t.path("tek/a.cs");
+    t.a.open(&p, None);
+    t.draw();
+    t.a.toggle_breakpoint(&p, 4);
+    t.keys("ctrl+f5");
+    accept_download(&mut t);
+    t.within(60, "derleme", |t| t.a.debugging());
+    t.settle();
+    t.a.focus = Focus::Terminal;
+    t.text("Ayşe").keys("enter");
+    stopped_at(&mut t, 5);
+    shows(&mut t, "s = 6");
+    assert!(t.screen().contains("a.cs:8"), "{}", t.screen());
+    t.keys("shift+f11");
+    t.within(20, "dışarı", |t| t.a.debug_signs(&p).contains(&(7, 2)));
+    t.keys("f5");
+    shows(&mut t, "bilerek");
+    stopped_at(&mut t, 10);
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+    let out = t.a.terms.last().unwrap().screen().contents();
+    assert!(out.contains("sonuc 6 Ayşe") && out.contains("Hata kodu"), "{out}");
+    let p = t.path("proje/Program.cs");
+    t.a.open(&p, None);
+    t.a.toggle_breakpoint(&p, 1);
+    t.keys("ctrl+f5");
+    t.within(60, "derleme", |t| t.a.debugging());
+    stopped_at(&mut t, 2);
+    shows(&mut t, "\"mermer\"");
+    t.keys("f5");
+    t.within(20, "bitiş", |t| !t.a.debugging());
+}

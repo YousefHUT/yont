@@ -134,5 +134,5 @@ Windows Forms, WPF, görsel form tasarımcısı, kod çalıştıran eklentiler, 
 ## Deneme sonuçları (2026-12-31)
 
 - **`js-debug` 1.151.0:** TypeScript kaynak satırında durdu, adımladı, yakalanmayan hatada durdu. Asıl oturum ikinci bir bağlantıdadır: bağdaştırıcı `startDebugging` ister, yont aynı kapıya yeniden bağlanır.
-- **`netcoredbg` 3.2.0 ve .NET 11.0.1:** program yont'un terminalinde askıda başlar (`DOTNET_DefaultDiagnosticPortSuspend=1`), hata ayıklayıcı bağlanır, sonra program sürdürülür. Böylece `Console.ReadLine` çalışır.
+- **`netcoredbg` 3.2.0 ve .NET 11.0.1:** programı hata ayıklayıcı başlatır; `/bin/sh` araya girip girdi ve çıktıyı yont'un terminaline bağlar, `exec` ile yerini programa bırakır. İlk satırdaki breakpoint 10 denemenin 10'unda tuttu, `Console.ReadLine` çalıştı. Askıda başlatıp sonradan bağlanmak ilk satırları kaçırdığı için kullanılmaz. Windows'ta girdi bağlanamaz.
 - **Arch'ın `dotnet-runtime` paketi:** `libmscordaccore.so` `libunwind`'a bağlanmadan derlenmiş, bu yüzden her hata ayıklayıcı `0x80131c3c` verir. yont eksik simgeyi görünce kütüphaneyi yalnızca hata ayıklayıcıya `LD_PRELOAD` ile verir.

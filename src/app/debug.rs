@@ -69,8 +69,14 @@ pub struct Session {
     client: Client,
     /// Hata ayıklayıcının adı; hatalarda gösterilir.
     name: &'static str,
-    /// `launch` isteğinin argümanları.
-    launch: Value,
+    /// Bağlantılara göre başlatma isteği (`launch` ya da `attach`) ve argümanları.
+    launch: HashMap<u64, (String, Value)>,
+    /// Aynı programın öteki bağlantıları: js-debug her süreç için ayrı bağlantı ister.
+    others: Vec<Client>,
+    /// Biri dururken duran öteki süreçler; sürdürünce sırayla gösterilir.
+    waiting: Vec<(u64, Value)>,
+    /// Yeni bağlantıların kurulacağı kapı.
+    port: Option<u16>,
     /// Başlatma tarifi; Godot'ta açık düzenleyici uygun değilse yenisi denenir.
     plan: Plan,
     /// Penceresiz Godot düzenleyicisini biz açtık.
@@ -94,7 +100,7 @@ pub struct Session {
     /// Hata ayıklayıcının kabul etmediği satırlar.
     refused: HashSet<(PathBuf, usize)>,
     /// Hata ayıklayıcının breakpoint numaraları ve ait oldukları satırlar.
-    ids: HashMap<i64, (PathBuf, usize)>,
+    ids: HashMap<(u64, i64), (PathBuf, usize)>,
     /// Oturum bitince dönülecek panel ve kenar çubuğunun durumu.
     before: Option<(Panel, bool)>,
     /// Durdurma istendiyse zorla kapatma zamanı.
@@ -112,7 +118,7 @@ pub struct DebugState {
     ended: Option<Instant>,
     /// Terminaldeki derleme bitince başlatılacak tarif.
     build: Option<Plan>,
-    /// `debugpy` kurulunca başlatılacak tarif.
+    /// Hata ayıklayıcı inince başlatılacak tarif.
     install: Option<Plan>,
     /// Sıradaki çalıştırma hata ayıklayarak yapılacak.
     pub next: bool,
@@ -191,7 +197,7 @@ impl App {
             set.insert(line);
         }
         self.save_breakpoints(path);
-        self.send_breakpoints(path);
+        self.send_breakpoints(path, true);
     }
 
     /// Dosyanın breakpoint'lerini saklar; hiç kalmadıysa kaydını siler.
@@ -245,12 +251,12 @@ impl App {
     pub fn breakpoints_saved(&mut self, path: &Path) {
         if self.breakpoints.contains_key(path) || self.state.breakpoints.contains_key(path) {
             self.save_breakpoints(path);
-            self.send_breakpoints(path);
+            self.send_breakpoints(path, true);
         }
     }
 
-    /// Dosyanın breakpoint'lerini hata ayıklayıcıya gönderir.
-    fn send_breakpoints(&mut self, path: &Path) {
+    /// Dosyanın breakpoint'lerini hata ayıklayıcıya gönderir; `all` ise bütün bağlantılara.
+    fn send_breakpoints(&mut self, path: &Path, all: bool) {
         let lines: Vec<Value> = self
             .breakpoints
             .get(path)
@@ -263,6 +269,9 @@ impl App {
         };
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let args = json!({"source": {"path": path, "name": name}, "breakpoints": lines});
+        for c in d.others.iter_mut().filter(|_| all) {
+            c.ask(Ask::Breakpoints(path.into()), "setBreakpoints", args.clone());
+        }
         d.client.ask(Ask::Breakpoints(path.into()), "setBreakpoints", args);
     }
 
@@ -395,6 +404,9 @@ impl App {
     /// Tarifi uygular: gerekirse derler, bağdaştırıcıyı bulur, oturumu açar.
     fn debug_start(&mut self, plan: Plan) {
         self.debug_close();
+        if let Some(p) = debug::missing(&plan, &Env::system()) {
+            return self.debug_ask_install(plan, Some(p));
+        }
         match plan.kind.clone() {
             Kind::Python { exe, .. } => {
                 let p = plan.clone();
@@ -402,7 +414,7 @@ impl App {
                     move || debug::debugpy(&exe).and_then(|a| debug::python(&p, &a)),
                     move |a, l| match l {
                         Some(l) => a.debug_open(plan, l, false),
-                        None => a.debug_ask_install(plan),
+                        None => a.debug_ask_install(plan, None),
                     },
                 );
             }
@@ -411,6 +423,15 @@ impl App {
                 self.run_start(&build, &dir);
                 self.debug.build = self.running.is_some().then_some(plan);
             }
+            Kind::Dotnet { exe, target, .. } => {
+                let dir = plan.dir.clone();
+                self.run_start(&debug::dotnet_build(&exe, &target), &dir);
+                self.debug.build = self.running.is_some().then_some(plan);
+            }
+            Kind::Js { .. } => match debug::js(&plan, &Env::system()) {
+                Ok(l) => self.debug_open(plan, l, false),
+                Err(e) => self.say(Level::Bad, e),
+            },
             Kind::Godot { .. } => {
                 // Açık düzenleyici varsa o kullanılır: iki düzenleyici aynı projeye yazmasın.
                 let taken = ("127.0.0.1", debug::GODOT_PORT);
@@ -425,13 +446,16 @@ impl App {
     /// Derleme bitti: başarılıysa programı bulup başlatır.
     pub fn debug_built(&mut self, code: u32) {
         let Some(plan) = self.debug.build.take().filter(|_| code == 0) else { return };
-        let Kind::Native { find, .. } = plan.kind.clone() else { return };
         // Programın yazacağı terminal önceden açılır; hata ayıklayıcı ona yönlendirir.
         let tty = self.debug_console(&plan.dir);
         let p = plan.clone();
+        let net = debug::netcoredbg(&Env::system());
         self.job(
             move || {
-                let program = debug::locate(&find, &p.dir).ok_or_else(|| {
+                let Kind::Native { find, .. } = &p.kind else {
+                    return debug::dotnet(&p, net, tty.as_deref());
+                };
+                let program = debug::locate(find, &p.dir).ok_or_else(|| {
                     s!("derlenen program bulunamadı", "the built program was not found").to_string()
                 })?;
                 debug::native(&p, &program, tty.as_deref(), &Env::system())
@@ -446,14 +470,23 @@ impl App {
         );
     }
 
-    /// `debugpy` yoksa indirmeyi sorar.
-    fn debug_ask_install(&mut self, plan: Plan) {
+    /// Hata ayıklayıcı yoksa indirmeyi sorar. `p` verilmezse `debugpy`'dir.
+    fn debug_ask_install(&mut self, plan: Plan, p: Option<crate::fetch::Package>) {
         self.debug.install = Some(plan);
+        let text = p.map(|p| {
+            let name = p.title;
+            let size = format!("{:.1}", p.size as f64 / 1e6);
+            f!(
+                "Hata ayıklayıcı kurulu değil: {name}.\nGitHub'dan indirilsin mi ({size} MB)? yont'un önbelleğine kurulur,\nprojen değişmez.",
+                "The debugger is not installed: {name}.\nDownload it from GitHub ({size} MB)? It goes into Yont's cache;\nyour project stays as it is.";
+                name, size
+            )
+        });
         self.confirm(
-            s!(
+            text.unwrap_or_else(|| s!(
                 "Python hata ayıklayıcısı (debugpy, Microsoft) kurulu değil.\nPyPI'dan indirilsin mi? yont'un önbelleğine kurulur,\nprojen ve ortamın değişmez.",
                 "The Python debugger (debugpy, Microsoft) is not installed.\nDownload it from PyPI? It goes into Yont's cache;\nyour project and environment stay as they are."
-            ),
+            ).into()),
             vec![
                 (s!("İndir", "Download"), Act::DebugInstall),
                 (s!("Vazgeç", "Cancel"), Act::None),
@@ -461,16 +494,24 @@ impl App {
         );
     }
 
-    /// `debugpy`'yi indirir, sonra bekleyen oturumu başlatır.
+    /// Hata ayıklayıcıyı indirir, sonra bekleyen oturumu başlatır.
     pub fn debug_install(&mut self) {
         let Some(plan) = self.debug.install.take() else { return };
-        let Kind::Python { exe, .. } = plan.kind.clone() else { return };
-        self.say(Level::Info, s!("debugpy indiriliyor…", "Downloading debugpy…"));
+        let env = Env::system();
+        let p = debug::missing(&plan, &env);
+        let name = p.map_or("debugpy", |p| p.title);
+        self.say(Level::Info, f!("{name} indiriliyor…", "Downloading {name}…"; name));
+        let dir = p.map(|p| p.dir()).unwrap_or_default();
+        let kind = plan.kind.clone();
         self.job(
-            move || debug::install_debugpy(&exe, &Env::system()),
+            move || match (p, kind) {
+                (Some(p), _) => p.install(&dir, &env),
+                (None, Kind::Python { exe, .. }) => debug::install_debugpy(&exe, &env),
+                _ => Ok(()),
+            },
             move |a, r| match r {
                 Ok(()) => a.debug_start(plan),
-                Err(e) => a.say(Level::Bad, debug::failed("debugpy", &e)),
+                Err(e) => a.say(Level::Bad, debug::failed(name, &e)),
             },
         );
     }
@@ -523,7 +564,10 @@ impl App {
         self.debug.session = Some(Session {
             client,
             name: l.name,
-            launch: l.args,
+            launch: HashMap::from([(id, ("launch".to_string(), l.args))]),
+            others: Vec::new(),
+            waiting: Vec::new(),
+            port: l.adapter.port,
             plan,
             own,
             status: Status::Starting,
@@ -546,8 +590,15 @@ impl App {
 
     /// Hata ayıklayıcıdan gelen mesajı işler.
     pub fn dap_msg(&mut self, id: u64, m: Option<Value>) {
-        let Some(d) = self.debug.session.as_mut().filter(|d| d.client.id == id) else { return };
+        let Some(d) = self.debug.session.as_mut() else { return };
+        if d.client.id != id {
+            return self.dap_other(id, m);
+        }
         let Some(m) = m else {
+            // Ötekilerden biri sürüyorsa oturum onunla devam eder.
+            if !d.others.is_empty() && d.kill_at.is_none() {
+                return self.debug_leave();
+            }
             // Beklenmedik kopma: neden biliniyorsa söylenir.
             let (name, why) = (d.name, d.client.failure());
             let early = d.status == Status::Starting && d.kill_at.is_none();
@@ -570,8 +621,87 @@ impl App {
         }
     }
 
-    /// Hata ayıklayıcının istediği iş: programı bizim terminalimizde başlatmak.
+    /// Oturumun arkadaki bağlantılarından birinin mesajı.
+    fn dap_other(&mut self, id: u64, m: Option<Value>) {
+        let Some(d) = self.debug.session.as_mut() else { return };
+        let Some(i) = d.others.iter().position(|c| c.id == id) else { return };
+        let Some(m) = m else {
+            d.others.remove(i);
+            return;
+        };
+        let name = m["event"].as_str().unwrap_or("");
+        let front = match name {
+            // Biri zaten durmuşsa yenisi sırasını bekler.
+            "stopped" if d.status == Status::Stopped => {
+                d.waiting.push((id, m["body"].clone()));
+                return;
+            }
+            // Yeni süreç programın kendisidir; duraklatma ona gider.
+            "stopped" | "initialized" => d.status != Status::Stopped,
+            "continued" | "thread" | "exited" => return,
+            "terminated" => {
+                // Bağlantı kapanmadan süreç de kapanmaz.
+                d.others.remove(i);
+                d.waiting.retain(|w| w.0 != id);
+                return;
+            }
+            _ => false,
+        };
+        // Mesaj işlenirken gönderen öne geçer; durmadıysa eski bağlantı geri gelir.
+        std::mem::swap(&mut d.client, &mut d.others[i]);
+        let status = d.status;
+        self.dap_msg(id, Some(m));
+        let Some(d) = self.debug.session.as_mut().filter(|_| !front) else { return };
+        if status != Status::Starting {
+            d.status = status;
+            if let Some(o) = d.others.get_mut(i) {
+                std::mem::swap(&mut d.client, o);
+            }
+        }
+    }
+
+    /// Öndeki bağlantı bitti; oturum kalanlardan biriyle sürer.
+    fn debug_leave(&mut self) {
+        let Some(d) = self.debug.session.as_mut() else { return };
+        let Some(next) = d.others.pop() else { return };
+        let old = std::mem::replace(&mut d.client, next);
+        d.waiting.retain(|w| w.0 != old.id);
+        d.status = Status::Running;
+        d.frames.clear();
+        d.vars.clear();
+        drop(old);
+        self.debug_next_stop();
+    }
+
+    /// Sırada bekleyen duruş varsa onu gösterir.
+    fn debug_next_stop(&mut self) {
+        let Some(d) = self.debug.session.as_mut().filter(|d| !d.waiting.is_empty()) else { return };
+        let (id, body) = d.waiting.remove(0);
+        if let Some(i) = d.others.iter().position(|c| c.id == id) {
+            std::mem::swap(&mut d.client, &mut d.others[i]);
+        }
+        self.dap_event("stopped", &body);
+    }
+
+    /// js-debug yeni bir süreç buldu: aynı kapıya onun için ikinci bir bağlantı açılır.
+    fn dap_child(&mut self, a: &Value) -> Result<Value, String> {
+        let id = self.id();
+        let tx = self.tx.clone();
+        let Some(d) = self.debug.session.as_mut() else { return Err("closed".into()) };
+        let adapter = crate::dap::Adapter { port: d.port, ..Default::default() };
+        let mut c = Client::start(id, &adapter, tx)?;
+        c.ask(Ask::Init, "initialize", debug::hello(d.name));
+        let how = a["request"].as_str().unwrap_or("launch").to_string();
+        d.launch.insert(id, (how, a["configuration"].clone()));
+        d.others.push(c);
+        Ok(json!({}))
+    }
+
+    /// Hata ayıklayıcının istediği iş: programı bizim terminalimizde başlatmak ya da yeni bağlantı açmak.
     fn dap_request(&mut self, command: &str, a: &Value) -> Result<Value, String> {
+        if command == "startDebugging" {
+            return self.dap_child(a);
+        }
         if command != "runInTerminal" {
             return Err("unsupported".into());
         }
@@ -594,8 +724,9 @@ impl App {
         let Some(d) = self.debug.session.as_mut() else { return };
         match (a, r) {
             (Ask::Init, Ok(_)) => {
-                let args = d.launch.clone();
-                d.client.ask(Ask::Launch, "launch", args);
+                if let Some((how, args)) = d.launch.get(&d.client.id).cloned() {
+                    d.client.ask(Ask::Launch, &how, args);
+                }
             }
             (Ask::Launch, Err(e)) => {
                 // Açık Godot düzenleyicisi başka bir projedeyse kendi düzenleyicimiz açılır.
@@ -622,7 +753,9 @@ impl App {
                     self.breakpoints.get(&p).into_iter().flatten().copied().collect();
                 // Henüz yüklenmemiş kodun breakpoint'i "bekliyor" gelir; o reddedilmiş sayılmaz.
                 let bad = |v: &Value| {
-                    v["verified"] == json!(false) && v["reason"].as_str() != Some("pending")
+                    let text = v["message"].as_str().unwrap_or("");
+                    let later = text.contains("pending") || text.contains("provisional");
+                    v["verified"] == json!(false) && v["reason"] != json!("pending") && !later
                 };
                 let all = b["breakpoints"].as_array().into_iter().flatten();
                 let no = lines
@@ -635,12 +768,18 @@ impl App {
                 let mut moved = Vec::new();
                 for (l, v) in lines.iter().zip(b["breakpoints"].as_array().into_iter().flatten()) {
                     if let Some(id) = v["id"].as_i64() {
-                        d.ids.insert(id, (p.clone(), *l));
+                        d.ids.insert((d.client.id, id), (p.clone(), *l));
                     }
                     moved.push((v.clone(), *l));
                 }
                 for (v, l) in moved {
                     self.breakpoint_placed(&p, l, &v);
+                }
+            }
+            (Ask::Why, Ok(b)) => {
+                let text = b["description"].as_str().or_else(|| b["exceptionId"].as_str());
+                if let Some(t) = text.filter(|t| !t.is_empty() && d.crashed) {
+                    d.reason = t.lines().next().unwrap_or(t).to_string();
                 }
             }
             (Ask::Stack, Ok(b)) => self.debug_frames(&b),
@@ -716,13 +855,17 @@ impl App {
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter(|f| f["default"] == json!(true))
+                    .filter(|f| match d.name {
+                        "js-debug" => f["filter"] == json!("uncaught"),
+                        "netcoredbg" => f["filter"] == json!("user-unhandled"),
+                        _ => f["default"] == json!(true),
+                    })
                     .map(|f| f["filter"].clone())
                     .collect();
                 let filters = !d.client.caps["exceptionBreakpointFilters"].is_null();
                 for p in self.breakpoints.keys().cloned().collect::<Vec<_>>() {
                     if p.is_file() {
-                        self.send_breakpoints(&p);
+                        self.send_breakpoints(&p, false);
                     }
                 }
                 let Some(d) = self.debug.session.as_mut() else { return };
@@ -746,6 +889,9 @@ impl App {
                 d.reason = if why.is_empty() { text("reason") } else { why.join(": ") };
                 let args = json!({"threadId": d.thread, "startFrame": 0, "levels": 100});
                 d.client.ask(Ask::Stack, "stackTrace", args);
+                if d.crashed && matches!(d.name, "js-debug" | "netcoredbg") {
+                    d.client.ask(Ask::Why, "exceptionInfo", json!({"threadId": d.thread}));
+                }
             }
             "continued" => {
                 d.status = Status::Running;
@@ -765,7 +911,12 @@ impl App {
             }
             "breakpoint" if b["reason"] == json!("changed") => {
                 let v = &b["breakpoint"];
-                if let Some((p, l)) = v["id"].as_i64().and_then(|i| d.ids.get(&i)).cloned() {
+                if let Some((p, l)) =
+                    v["id"].as_i64().and_then(|i| d.ids.get(&(d.client.id, i))).cloned()
+                {
+                    if v["verified"] == json!(true) {
+                        d.refused.remove(&(p.clone(), l));
+                    }
                     self.breakpoint_placed(&p, l, v);
                 }
             }
@@ -773,6 +924,8 @@ impl App {
                 d.exit = Some(b["exitCode"].as_i64().unwrap_or(0) as u32);
             }
             // Son çıktı terminale ayrı yoldan, bitiş haberinden sonra ulaşabilir; kısa süre beklenir.
+            // Tek süreç bitti; program terminaldeki ilk süreçle birlikte biter.
+            "terminated" if d.name == "js-debug" && !d.others.is_empty() => self.debug_leave(),
             "terminated" => {
                 d.exit.get_or_insert(0);
                 let ms = if d.name == "godot" { 400 } else { 150 };
@@ -868,7 +1021,10 @@ impl App {
     pub fn debug_continue(&mut self) {
         let Some(d) = self.debug.session.as_mut() else { return };
         match d.status {
-            Status::Stopped => self.debug_step("continue"),
+            Status::Stopped => {
+                self.debug_step("continue");
+                self.debug_next_stop();
+            }
             Status::Running => {
                 d.client.ask(Ask::Other, "pause", json!({"threadId": d.thread}));
             }
@@ -886,7 +1042,9 @@ impl App {
         if d.client.can("supportsTerminateRequest") && d.name == "godot" {
             d.client.ask(Ask::Other, "terminate", json!({}));
         } else {
-            d.client.ask(Ask::Other, "disconnect", json!({"terminateDebuggee": true}));
+            for c in d.others.iter_mut().chain([&mut d.client]) {
+                c.ask(Ask::Other, "disconnect", json!({"terminateDebuggee": true}));
+            }
         }
     }
 
@@ -937,8 +1095,9 @@ impl App {
     /// Terminal kapandı ya da içindeki program bitti; oturum onunla biter.
     pub fn debug_term_gone(&mut self, id: u64, code: u32) {
         let own = self.running.as_ref().is_some_and(|r| r.term == id);
-        // Python'da terminaldeki süreç programın kendisidir.
-        if own && self.debug.session.as_ref().is_some_and(|d| d.name == "debugpy") {
+        // Python ve Node.js'te terminaldeki süreç programın kendisidir.
+        let ends = |d: &Session| matches!(d.name, "debugpy" | "js-debug");
+        if own && self.debug.session.as_ref().is_some_and(ends) {
             self.debug_end(code);
         }
     }
