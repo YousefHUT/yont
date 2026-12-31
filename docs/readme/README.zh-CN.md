@@ -97,7 +97,7 @@ yont -s work            # 打开名为“work”的会话
 - **二进制文件:** 程序和其他非文本文件以字节形式打开,可搜索和覆盖。**字符串** 列出其中的文本;**信息** 显示 ELF、PE 和 Mach-O 文件的架构、库、节和符号。**视图 → 以十六进制打开** 也可用于文本文件。
 - **预览:** Markdown、HTML、CSV 和 JSON;PNG、JPEG、GIF、WebP 和 BMP 图片。
 - **Markdown:** 边写边显示格式、可点击的任务框、`[[链接]]`、表格对齐。
-- **语言服务器:** 为 Rust、C、C++、Python、TypeScript、JavaScript、Go、Lua、C#、汇编、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig、Java 和 GDScript 提供补全与错误提示。点击状态栏中的语言名称即可安装、重启或移除服务器。Python、TypeScript、JavaScript、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig 和 Java 的服务器由 Yont 安装,其他的会显示安装方法。优先使用项目或系统中的副本。三分钟内没有打开相关文件时,服务器会关闭。GDScript 的补全来自您已打开的 Godot 编辑器,或由 Yont 无窗口启动的编辑器。
+- **语言服务器:** 为 Rust、C、C++、Python、TypeScript、JavaScript、Go、Lua、C#、汇编、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig、Java 和 GDScript 提供补全与错误提示。点击状态栏中的语言名称即可安装、重启或移除服务器。Python、TypeScript、JavaScript、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig 和 Java 的服务器由 Yont 安装,其他的会显示安装方法。优先使用项目或系统中的副本。三分钟内没有打开相关文件,或十分钟未操作 Yont 时,服务器会关闭;再次按键时会重新启动(`server_sleep`)。GDScript 的补全来自您已打开的 Godot 编辑器,或由 Yont 无窗口启动的编辑器。
 - **Java 与 Minecraft 模组:** Fabric、NeoForge 和 Forge 项目按加载器分别提供运行选项。保存的方法无需关闭游戏即可生效。调试时还可以单步进入 Minecraft 自身的代码并设置断点。`F12` 可打开 `fabric.mod.json`、mixin 列表和访问权限文件中的类名。Yont 会选择项目的 Gradle 能够运行的 JDK,并提示未列入列表的 mixin。
 - **AI 兼容性:** `claude`、`opencode` 等命令行工具可在内置终端中运行。其他程序修改的行会被标记,并可逐块还原。未保存的文本不会被覆盖。
 - **上下文关系图:** 显示文件之间为何相关。`Alt+B` 复制当前文件及其相邻文件的摘要。如有 [graphify](https://github.com/Graphify-Labs/graphify) 输出,也会读取。

@@ -45,6 +45,8 @@ pub struct Config {
     /// AI bağlamının yaklaşık token sınırı.
     #[serde(alias = "baglam_siniri")]
     pub context_limit: usize,
+    /// yont'a dokunulmadan geçen kaç dakika sonra tamamlama sunucuları kapanır; 0 kapatmaz.
+    pub server_sleep: u64,
     /// Uzantıya göre girinti ayarları.
     #[serde(alias = "diller")]
     pub languages: BTreeMap<String, LangConfig>,
@@ -84,6 +86,7 @@ impl Default for Config {
             legacy_backspace: false,
             shell: None,
             context_limit: 4000,
+            server_sleep: 10,
             languages: BTreeMap::new(),
             keys: BTreeMap::new(),
             servers: BTreeMap::new(),
@@ -106,6 +109,7 @@ pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başı
 # legacy_backspace = false       # Backspace kelime siliyorsa true yap
 # shell = "/usr/bin/fish"        # Terminal panelindeki kabuk
 # context_limit = 4000           # AI bağlamı için yaklaşık token sınırı
+# server_sleep = 10              # Bu kadar dakika dokunmazsan tamamlama sunucuları kapanır; 0 kapatmaz
 
 # Uzantıya göre varsayılan girinti (dosyada girinti yoksa kullanılır):
 # [languages.js]
@@ -137,6 +141,7 @@ pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable
 # legacy_backspace = false       # Set to true if Backspace deletes whole words
 # shell = "/usr/bin/fish"        # Shell for the terminal panel
 # context_limit = 4000           # Approximate token limit for AI context
+# server_sleep = 10              # Completion servers stop after this many idle minutes; 0 keeps them
 
 # Default indentation by extension (used when the file has none):
 # [languages.js]
@@ -163,6 +168,26 @@ pub fn home() -> PathBuf {
     env_dir("HOME").or_else(|| env_dir("USERPROFILE")).unwrap_or_else(std::env::temp_dir)
 }
 
+/// Bu test sürecinin klasörü. Bitmiş süreçlerinki ilk kullanımda silinir: bazıları yüzlerce MB'tır ve
+/// geçici klasör çoğu Linux'ta bellekte durur.
+fn test_root() -> PathBuf {
+    /// Temizlik bir kez yapılır.
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let tmp = std::env::temp_dir();
+    ONCE.call_once(|| {
+        let own = |e: std::fs::DirEntry| {
+            let name = e.file_name().into_string().ok()?;
+            let pid: u32 = name.strip_prefix("yont-test-")?.parse().ok()?;
+            let gone = cfg!(target_os = "linux") && !Path::new(&format!("/proc/{pid}")).exists();
+            gone.then(|| e.path())
+        };
+        for p in std::fs::read_dir(&tmp).into_iter().flatten().flatten().filter_map(own) {
+            let _ = std::fs::remove_dir_all(p);
+        }
+    });
+    tmp.join(format!("yont-test-{}", std::process::id()))
+}
+
 /// `YONT_HOME` verilirse her şey onun altındadır (taşınabilir kullanım ve testler).
 fn dir(kind: &str, xdg: &str, fallback: &str) -> PathBuf {
     if let Some(p) = std::env::var_os("YONT_HOME")
@@ -174,10 +199,7 @@ fn dir(kind: &str, xdg: &str, fallback: &str) -> PathBuf {
     if cfg!(test) {
         // Birim testleri kullanıcının gerçek ayarına dokunmaz; her test kendi klasörünü kullanır.
         let t = hash(std::thread::current().name().unwrap_or("").as_bytes());
-        return std::env::temp_dir()
-            .join(format!("yont-test-{}", std::process::id()))
-            .join(format!("{t:x}"))
-            .join(kind);
+        return test_root().join(format!("{t:x}")).join(kind);
     }
     if cfg!(windows)
         && let Some(p) = env_dir(if kind == "config" { "APPDATA" } else { "LOCALAPPDATA" })

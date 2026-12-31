@@ -765,6 +765,10 @@ pub struct App {
     godot_at: Option<Instant>,
     /// Kullanıcının içe aktarılmasına izin verdiği Godot projesi.
     godot_import: Option<PathBuf>,
+    /// Kullanıcının yont'a son dokunduğu an.
+    used: Instant,
+    /// Uzun süre dokunulmadığı için sunucular kapatıldı; ilk tuşta yeniden açılır.
+    asleep: bool,
     /// Sıradaki komutun ek ortam değişkenleri.
     run_env: Vec<(String, std::ffi::OsString)>,
     /// Çalışan Java programına değişiklik aktarma.
@@ -967,6 +971,8 @@ impl App {
             godot_other: false,
             godot_at: None,
             godot_import: None,
+            used: Instant::now(),
+            asleep: false,
             run_env: Vec::new(),
             hot: None,
             installing: Vec::new(),
@@ -1556,7 +1562,10 @@ impl App {
     /// Mesajı türüne göre ilgili yere iletir.
     fn dispatch(&mut self, m: Msg) {
         match m {
-            Msg::Input(e) => self.input(e),
+            Msg::Input(e) => {
+                self.server_wake();
+                self.input(e);
+            }
             Msg::Done(f) => f(self),
             Msg::Highlight { doc, version, mut first, lines } => {
                 let Some(d) = self.doc_mut(doc) else { return };

@@ -54,7 +54,7 @@ impl App {
         let Some(p) = self
             .doc(id)
             .and_then(|d| d.d.path.clone())
-            .filter(|p| !self.empty && p.starts_with(&self.root))
+            .filter(|p| !self.empty && !self.asleep && p.starts_with(&self.root))
         else {
             return;
         };

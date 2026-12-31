@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 /// Açık dosyası kalmayan sunucunun kapanmadan önce beklediği süre.
 const IDLE: Duration = Duration::from_secs(180);
 
+/// Java sunucusunun belleğini geri vermeden önce boş kaldığı süre.
+const TRIM: Duration = Duration::from_secs(60);
 /// yont'un açtığı Godot çalışırken kullanıcının düzenleyicisine bakma aralığı.
 const GODOT_CHECK: Duration = Duration::from_secs(5);
 /// Açık düzenleyicinin tanışma isteğini yanıtlaması için beklenen süre.
@@ -325,6 +327,40 @@ impl App {
 
     // ---- boşta kalan sunucular ----
 
+    /// Dokunulmadan geçince sunucuların kapanacağı süre; kapanacak sunucu yoksa `None`. Kullanıcının
+    /// Godot'u bellek kazandırmaz; hata ayıklama ve bekleyen indirme de sürer.
+    fn sleep_after(&self) -> Option<Duration> {
+        let own = |c: &crate::lsp::Client| c.link.is_none_or(|l| !l.shared);
+        let some = self.cfg.server_sleep > 0 && self.lsp.values().any(own);
+        let busy = self.debugging() || !self.installing.is_empty() || self.hot.is_some();
+        (some && !busy).then(|| Duration::from_secs(self.cfg.server_sleep * 60))
+    }
+
+    /// Boş kalan Java sunucusunun belleğini geri verdirir; uzun süre dokunulmadıysa bütün sunucuları
+    /// kapatır. Hatalar ekranda kalır.
+    fn server_rest(&mut self) {
+        for c in self.lsp.values_mut().filter(|c| c.loaded && !c.trimmed) {
+            if c.touched.elapsed() >= TRIM
+                && let Some(pid) = c.trim()
+            {
+                std::thread::spawn(move || crate::java::trim(pid));
+            }
+        }
+        if self.sleep_after().is_some_and(|d| self.used.elapsed() >= d) {
+            self.lsp.retain(|_, c| c.link.is_some_and(|l| l.shared));
+            self.lsp_busy = None;
+            self.asleep = true;
+        }
+    }
+
+    /// Kullanıcı döndü: kapatılan sunucular açık dosyalar için yeniden başlar.
+    pub fn server_wake(&mut self) {
+        self.used = Instant::now();
+        if std::mem::take(&mut self.asleep) {
+            self.lsp_reopen();
+        }
+    }
+
     /// Boştaki sunucunun kapatılacağı ya da Godot'a yeniden bakılacağı an.
     pub fn server_deadline(&self) -> Option<Instant> {
         // Hata ayıklama aynı Godot'u kullanıyor olabilir; bitene kadar kapatılmaz.
@@ -335,12 +371,17 @@ impl App {
             (!c.ready && c.link.is_some_and(|l| l.shared)).then(|| c.since + GODOT_REPLY)
         };
         let late = self.lsp.values().filter_map(wait).min();
-        idle.into_iter().chain(self.godot_running().then_some(next)).chain(late).min()
+        let trim = self.lsp.values().filter(|c| c.loaded && !c.trimmed);
+        let trim = trim.map(|c| c.touched + TRIM).min();
+        let sleep = self.sleep_after().map(|d| self.used + d);
+        let idle = idle.into_iter().chain(trim).chain(sleep);
+        idle.chain(self.godot_running().then_some(next)).chain(late).min()
     }
 
     /// Süresi dolan boş sunucuları kapatır; dosyası yeniden açılınca kendiliğinden başlarlar.
     pub fn server_tick(&mut self) {
         self.godot_tick();
+        self.server_rest();
         // Hata ayıklama aynı Godot'u kullanıyor olabilir.
         let debugging = self.debugging();
         let done = |c: &crate::lsp::Client| {

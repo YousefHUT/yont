@@ -219,6 +219,10 @@ pub struct Client {
     pub link: Option<Link>,
     /// Bağlanmaya başlandığı an.
     pub since: std::time::Instant,
+    /// Son iletinin gidip geldiği an.
+    pub touched: std::time::Instant,
+    /// Kullanılmayan bellek son işten sonra geri verildi.
+    pub trimmed: bool,
     /// Çalışma klasörünün kilidi; sunucu kapanınca bırakılır.
     _lock: Option<std::fs::File>,
     /// Java projesi içe aktarıldı.
@@ -375,6 +379,8 @@ impl Client {
             root: root.into(),
             link,
             since: std::time::Instant::now(),
+            touched: std::time::Instant::now(),
+            trimmed: false,
             _lock: setup.lock,
             loaded: false,
             jump: None,
@@ -433,8 +439,15 @@ impl Client {
         self.post(json!({"jsonrpc": "2.0", "method": method, "params": params}), false);
     }
 
+    /// Java sunucusunun sürecini verir: boşta kalınca belleğini geri vermesi istenebilir.
+    pub fn trim(&mut self) -> Option<u32> {
+        self.trimmed = true;
+        self.child.as_ref().filter(|_| self.name == "jdtls").map(Child::id)
+    }
+
     /// Mesajı yazar; sunucu hazır değilse sıraya koyar.
     fn post(&mut self, v: Value, now: bool) {
+        (self.touched, self.trimmed) = (std::time::Instant::now(), false);
         if self.ready || now {
             let _ = self.tx.send(v);
         } else {
@@ -621,6 +634,7 @@ impl Client {
 
     /// Gelen mesajı işler, arayüz olaylarına çevirir.
     pub fn handle(&mut self, v: Value) -> Vec<Event> {
+        (self.touched, self.trimmed) = (std::time::Instant::now(), false);
         let method = v["method"].as_str().unwrap_or("");
         if !method.is_empty() {
             if !v["id"].is_null() {

@@ -254,12 +254,20 @@ pub fn server_command(jar: &Path, data: &Path) -> Option<Vec<OsString>> {
             "-Dosgi.configuration.cascaded=true",
             // Projeye `.project`, `.classpath` ve `.settings` yazılmaz.
             "-Djava.import.generatesMetadataFilesAtProjectRoot=false",
-            "-Xms100m",
+            // Bazı seçenekler yeni JDK'larda vardır; eskisi tanımadığını atlar.
+            "-XX:+IgnoreUnrecognizedVMOptions",
+            "-Xms64m",
             // Minecraft'ın sınıfları 1 GB'a sığmaz.
             "-Xmx2G",
-            "-XX:+UseParallelGC",
-            "-XX:GCTimeRatio=4",
-            "-XX:AdaptiveSizePolicyWeight=90",
+            // Boşta toplama yapılınca kullanılmayan bellek sisteme döner.
+            "-XX:+UseG1GC",
+            "-XX:G1HeapRegionSize=1m",
+            "-XX:ParallelGCThreads=4",
+            "-XX:ConcGCThreads=1",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=20",
+            "-XX:TrimNativeHeapInterval=60000",
+            "-XX:+UseStringDeduplication",
             "--add-modules=ALL-SYSTEM",
             "--add-opens",
             "java.base/java.util=ALL-UNNAMED",
@@ -289,7 +297,12 @@ pub fn server_settings(root: &Path) -> (Value, Value) {
         "configuration": {"runtimes": runtimes, "updateBuildConfiguration": "automatic"},
         // Değişikliği yont aktarır: sunucunun derleyicisi lambda'lara başka ad verir.
         "debug": {"settings": {"hotCodeReplace": "never"}},
-        "import": {"gradle": {"enabled": true, "wrapper": {"enabled": true}}},
+        "import": {"gradle": {
+            "enabled": true,
+            "wrapper": {"enabled": true},
+            // Gradle içe aktarmadan sonra 3 saat beklerdi.
+            "arguments": "-Dorg.gradle.daemon.idletimeout=60000",
+        }},
     });
     if let Ok(Some(j)) = for_gradle(root) {
         java["import"]["gradle"]["java"] = json!({"home": j.home});
@@ -301,6 +314,16 @@ pub fn server_settings(root: &Path) -> (Value, Value) {
         "extendedClientCapabilities": {"classFileContentsSupport": true},
     });
     (options, settings)
+}
+
+/// Sunucudan kullanmadığı belleği sisteme vermesini ister. Kitin kendi aracıyla, bir kezlik.
+pub fn trim(pid: u32) {
+    let Some(j) = server_jdk() else { return };
+    let exe = j.home.join(if cfg!(windows) { "bin/jcmd.exe" } else { "bin/jcmd" });
+    let mut c = std::process::Command::new(exe);
+    c.args([pid.to_string().as_str(), "GC.run"]);
+    let null = std::process::Stdio::null;
+    let _ = c.stdin(null()).stdout(null()).stderr(null()).status();
 }
 
 /// Kütüphane kaynaklarının okunmak için yazıldığı klasör. Açılan dosyaların yolu çözümlendiği için

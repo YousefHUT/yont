@@ -2953,7 +2953,9 @@ fn completion_server_menu() {
     t.draw();
     assert!(t.screen().contains("projenin kendi kopyası"), "{}", t.screen());
     t.keys("esc");
-    assert!(t.a.server_deadline().is_none());
+    // Açık dosyası olan sunucuyu yalnızca uzun süre dokunulmaması kapatır.
+    let far = Instant::now() + Duration::from_secs(300);
+    assert!(t.a.server_deadline().is_some_and(|d| d > far));
     let id = t.a.current().unwrap();
     t.a.lsp.values_mut().for_each(|c| c.close(&own));
     let p = t.path("a.sh");
@@ -3654,4 +3656,37 @@ fn notes_fill_tall_window() {
     t.draw();
     t.keys("enter");
     assert!(!t.a.clip.get().is_empty() && t.a.overlay.is_none());
+}
+
+/// Uzun süre dokunulmayınca sunucular kapanır, ilk tuşta geri gelir; 0 ayarı kapatmaz.
+#[cfg(unix)]
+#[test]
+fn servers_sleep_when_unused() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut t = T::new(&[("a.sh", "echo a\n")], 100, 30);
+    let own = t.path("node_modules/.bin/bash-language-server");
+    std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    std::fs::write(&own, "#!/bin/sh\nexec sleep 60\n").unwrap();
+    std::fs::set_permissions(&own, std::fs::Permissions::from_mode(0o755)).unwrap();
+    t.a.state.update(|s| {
+        s.trusted.insert(t.a.root.clone(), true);
+    });
+    t.a.open(&t.path("a.sh"), None);
+    assert_eq!(t.a.lsp.len(), 1);
+    let ago = |m: u64| Instant::now().checked_sub(Duration::from_secs(m * 60)).unwrap();
+    t.a.used = ago(9);
+    t.a.server_tick();
+    assert!(t.a.lsp.len() == 1 && t.a.server_deadline().is_some());
+    t.a.cfg.server_sleep = 0;
+    t.a.used = ago(20);
+    t.a.server_tick();
+    assert!(t.a.lsp.len() == 1 && t.a.server_deadline().is_none());
+    t.a.cfg.server_sleep = 10;
+    t.a.server_tick();
+    assert!(t.a.lsp.is_empty() && t.a.server_deadline().is_none());
+    // Dosya kendi kendine yeniden bildirilse de uyku sürer; tuş uyandırır.
+    t.a.lsp_reopen();
+    assert!(t.a.lsp.is_empty());
+    t.keys("down");
+    assert_eq!(t.a.lsp.len(), 1);
 }
