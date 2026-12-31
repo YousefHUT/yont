@@ -152,6 +152,8 @@ pub enum Ask {
     Format,
     /// Dosyadaki tanımlar.
     Symbols,
+    /// Dosyanın sorunları; bazı sunucular sorulmadan bildirmez.
+    Diagnostics,
 }
 
 /// Sunucudan gelen, arayüzü ilgilendiren olay.
@@ -203,6 +205,10 @@ pub struct Client {
     versions: HashMap<PathBuf, i64>,
     /// Son belgenin kapandığı an.
     empty_since: Option<std::time::Instant>,
+    /// Sunucu sordukça verilen ayarlar.
+    settings: Value,
+    /// Tamamlama desteğini bildirmeyen sunucunun tamamlamayı açan karakterleri.
+    triggers: String,
     /// Python sunucusuna bildirilen yorumlayıcı.
     python: Option<PathBuf>,
     /// Sunucunun hata çıktısının sonu.
@@ -242,6 +248,7 @@ impl Client {
         cmd: &[String],
         root: &Path,
         python: Option<&Path>,
+        setup: crate::servers::Setup,
         out: Tx,
     ) -> Result<Self, String> {
         let mut child = Command::new(&cmd[0])
@@ -299,6 +306,8 @@ impl Client {
             asked: HashMap::new(),
             queue: Vec::new(),
             python: python.map(Path::to_path_buf),
+            settings: setup.settings,
+            triggers: setup.triggers,
             versions: HashMap::new(),
             empty_since: None,
             errors,
@@ -307,6 +316,7 @@ impl Client {
             "processId": std::process::id(),
             "clientInfo": {"name": "yont"},
             "rootUri": uri(root),
+            "initializationOptions": setup.options,
             "workspaceFolders": [{"uri": uri(root), "name": root.file_name().unwrap_or_default().to_string_lossy()}],
             "capabilities": {
                 "textDocument": {
@@ -315,9 +325,10 @@ impl Client {
                     "hover": {"contentFormat": ["markdown", "plaintext"]},
                     "definition": {"linkSupport": true},
                     "documentSymbol": {"hierarchicalDocumentSymbolSupport": true},
-                    "references": {}, "rename": {}, "formatting": {}, "publishDiagnostics": {}
+                    "references": {}, "rename": {}, "formatting": {}, "publishDiagnostics": {},
+                    "diagnostic": {"dynamicRegistration": false}
                 },
-                "workspace": {"workspaceEdit": {"documentChanges": true}, "configuration": true, "workspaceFolders": true},
+                "workspace": {"workspaceEdit": {"documentChanges": true}, "configuration": true, "workspaceFolders": true, "diagnostics": {"refreshSupport": true}},
                 "window": {"workDoneProgress": true}
             }
         });
@@ -371,6 +382,7 @@ impl Client {
     pub fn supports(&self, a: Ask) -> bool {
         let k = match a {
             Ask::Init => return true,
+            Ask::Completion if !self.triggers.is_empty() => return true,
             Ask::Completion => "completionProvider",
             Ask::Hover => "hoverProvider",
             Ask::Definition => "definitionProvider",
@@ -378,12 +390,16 @@ impl Client {
             Ask::Rename => "renameProvider",
             Ask::Format => "documentFormattingProvider",
             Ask::Symbols => "documentSymbolProvider",
+            Ask::Diagnostics => "diagnosticProvider",
         };
         !matches!(self.caps.get(k), None | Some(Value::Null | Value::Bool(false)))
     }
 
     /// Tamamlamayı kendiliğinden açan karakterler.
     pub fn triggers(&self) -> String {
+        if !self.triggers.is_empty() {
+            return self.triggers.clone();
+        }
         self.caps["completionProvider"]["triggerCharacters"]
             .as_array()
             .map(|a| a.iter().filter_map(Value::as_str).collect())
@@ -395,6 +411,21 @@ impl Client {
         self.empty_since = None;
         if self.versions.insert(p.into(), 1).is_none() {
             self.notify("textDocument/didOpen", json!({"textDocument": {"uri": uri(p), "languageId": lang, "version": 1, "text": text}}));
+            self.pull(Some(p));
+        }
+    }
+
+    /// Sorunları kendiliğinden bildirmeyen sunucuya sorar: verilen dosyanınkini ya da hepsininkini.
+    fn pull(&mut self, only: Option<&Path>) {
+        if !self.ready || !self.supports(Ask::Diagnostics) {
+            return;
+        }
+        let all: Vec<PathBuf> = match only {
+            Some(p) => vec![p.into()],
+            None => self.versions.keys().cloned().collect(),
+        };
+        for p in all {
+            self.ask(Ask::Diagnostics, &p, Pos { line: 0, utf16: 0 }, Value::Null);
         }
     }
 
@@ -404,12 +435,15 @@ impl Client {
         *v += 1;
         let v = *v;
         self.notify("textDocument/didChange", json!({"textDocument": {"uri": uri(p), "version": v}, "contentChanges": [{"text": text}]}));
+        self.pull(Some(p));
     }
 
     /// Belgenin kaydedildiğini bildirir.
     pub fn saved(&mut self, p: &Path) {
         if self.versions.contains_key(p) {
             self.notify("textDocument/didSave", json!({"textDocument": {"uri": uri(p)}}));
+            // Kaydedilen dosya ötekilerin sorunlarını da değiştirebilir.
+            self.pull(None);
         }
     }
 
@@ -446,7 +480,7 @@ impl Client {
     /// Belge ve konum için istek gönderir.
     pub fn ask(&mut self, a: Ask, p: &Path, at: Pos, arg: Value) {
         let mut v = json!({"textDocument": {"uri": uri(p)}});
-        if !matches!(a, Ask::Format | Ask::Symbols) {
+        if !matches!(a, Ask::Format | Ask::Symbols | Ask::Diagnostics) {
             v["position"] = json!({"line": at.line, "character": at.utf16});
         }
         let m = match a {
@@ -466,6 +500,7 @@ impl Client {
                 "formatting"
             }
             Ask::Symbols => "documentSymbol",
+            Ask::Diagnostics => "diagnostic",
             Ask::Init => return,
         };
         self.request(a, &format!("textDocument/{m}"), v, Some(p.into()));
@@ -482,14 +517,20 @@ impl Client {
                         let items = v["params"]["items"].as_array();
                         let one = |i: &Value| match (&self.python, i["section"].as_str()) {
                             (Some(p), Some("python")) => json!({"pythonPath": p}),
-                            _ => Value::Null,
+                            (_, Some(s)) => section(&self.settings, s),
+                            _ => self.settings.clone(),
                         };
                         Value::Array(items.into_iter().flatten().map(one).collect())
                     }
+                    // İnternetten istenen şema: boş şema, dosyada uyarı çıkarmaz.
+                    "vscode/content" => json!("{}"),
                     "workspace/applyEdit" => json!({"applied": false}),
                     _ => Value::Null,
                 };
                 let _ = self.tx.send(json!({"jsonrpc": "2.0", "id": v["id"], "result": r}));
+                if method == "workspace/diagnostic/refresh" {
+                    self.pull(None);
+                }
                 return Vec::new();
             }
             let p = &v["params"];
@@ -520,6 +561,10 @@ impl Client {
             return Vec::new();
         };
         if !v["error"].is_null() {
+            // Yazarken yarıda kesilen sorgu hata değildir; sonraki değişiklikte yeniden sorulur.
+            if a == Ask::Diagnostics {
+                return Vec::new();
+            }
             return vec![Event::Failed(a, v["error"]["message"].as_str().unwrap_or("hata").into())];
         }
         let r = &v["result"];
@@ -532,6 +577,7 @@ impl Client {
                 for q in std::mem::take(&mut self.queue) {
                     let _ = self.tx.send(q);
                 }
+                self.pull(None);
                 vec![Event::Ready]
             }
             Ask::Completion => {
@@ -588,6 +634,13 @@ impl Client {
             Ask::Symbols => {
                 vec![Event::Symbols(path.unwrap_or_default(), crate::outline::from_lsp(r))]
             }
+            Ask::Diagnostics => {
+                let Some(d) = r["items"].as_array() else { return Vec::new() };
+                vec![Event::Diagnostics(
+                    path.unwrap_or_default(),
+                    d.iter().map(diagnostic).collect(),
+                )]
+            }
             Ask::Format => {
                 let e = r.as_array().map(|a| a.iter().map(edit).collect()).unwrap_or_default();
                 vec![Event::Edits(a, vec![(path.unwrap_or_default(), e)])]
@@ -604,6 +657,14 @@ impl Drop for Client {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// Ayarlardaki bölüm: `a.b` iç içe aranır. Yoksa boş.
+fn section(all: &Value, name: &str) -> Value {
+    if let Some(v) = all.get(name) {
+        return v.clone();
+    }
+    name.split('.').try_fold(all, |v, k| v.get(k)).cloned().unwrap_or(Value::Null)
 }
 
 /// JSON'daki sorunu okur.
@@ -751,9 +812,15 @@ mod tests {
         );
         std::fs::write(&s, body).unwrap();
         let (tx, rx) = crate::test_channel();
-        let mut c =
-            Client::start(7, &["/bin/sh".into(), s.to_string_lossy().into()], t.path(), None, tx)
-                .unwrap();
+        let mut c = Client::start(
+            7,
+            &["/bin/sh".into(), s.to_string_lossy().into()],
+            t.path(),
+            None,
+            Default::default(),
+            tx,
+        )
+        .unwrap();
         let mut ev = Vec::new();
         while let Ok(Msg::Lsp { msg: Some(v), .. }) = rx.recv_timeout(Duration::from_secs(5)) {
             ev.extend(c.handle(v));

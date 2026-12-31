@@ -2128,7 +2128,8 @@ impl App {
     /// Dosyanın sunucusu: (anahtar, dil, komut, proje kökü).
     pub fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
         let ext = crate::document::ext_of(p);
-        let (lang, cmd, _) = crate::servers::find(&ext, p, &self.root, &self.cfg.servers)?;
+        let f = crate::servers::find(&ext, p, &self.root, &self.cfg.servers)?;
+        let (lang, cmd) = (f.lang, f.cmd);
         /// Proje kökünü tanıtan dosyalar.
         const MARK: &[&str] = &[
             "Cargo.toml",
@@ -2169,9 +2170,11 @@ impl App {
             Some(true) => {}
             Some(false) => return,
             None => {
+                // Komut tam yol olabilir; soruda yalnızca programın adı yazar.
+                let name = Path::new(&cmd[0]).file_name().unwrap_or_default().to_string_lossy();
                 if self.overlay.is_none() {
                     self.confirm(
-                        f!("Bu klasöre güveniyor musun?\n{}\n\n{} çalışırsa tamamlama ve hata gösterme açılır, ama\nprojedeki derleme betiklerini çalıştırabilir.", "Do you trust this folder?\n{}\n\n{} adds completion and error checking, but it\ncan run build scripts from the project.", self.root.display(), cmd[0]),
+                        f!("Bu klasöre güveniyor musun?\n{}\n\n{} çalışırsa tamamlama ve hata gösterme açılır, ama\nprojedeki derleme betiklerini çalıştırabilir.", "Do you trust this folder?\n{}\n\n{} adds completion and error checking, but it\ncan run build scripts from the project.", self.root.display(), name),
                         vec![(s!("Güveniyorum", "I trust it"), Act::Trust(true)), (s!("Hayır", "No"), Act::Trust(false)), (s!("Sonra sor", "Ask later"), Act::None)],
                     );
                 }
@@ -2185,7 +2188,11 @@ impl App {
             let cid = self.id();
             // Buraya yalnızca güvenilen klasörde gelinir.
             let py = self.python_path().filter(|_| lang == "python");
-            match lsp::Client::start(cid, &cmd, &dir, py.as_deref(), self.tx.clone()) {
+            let ext = crate::document::ext_of(&p);
+            let found = crate::servers::find(&ext, &p, &self.root, &self.cfg.servers);
+            let setup = found.and_then(|f| f.server).map(|s| s.setup(self.state.schemas));
+            let setup = setup.unwrap_or_default();
+            match lsp::Client::start(cid, &cmd, &dir, py.as_deref(), setup, self.tx.clone()) {
                 Ok(c) => {
                     self.lsp.insert(key.clone(), c);
                 }
@@ -2748,6 +2755,7 @@ impl App {
             Act::DebugVar(p) => self.debug_var(p),
             Act::ServerAsk(n) => self.server_ask(n),
             Act::ServerInstall(n) => self.server_install(n),
+            Act::Schemas(on) => self.schemas_set(on),
             Act::ServerRestart => self.server_restart(),
             Act::ToolAsk(d) => self.tool_ask(d),
             Act::ToolRemove(d) => self.tool_remove(&d),

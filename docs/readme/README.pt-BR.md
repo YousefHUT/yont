@@ -97,14 +97,14 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Arquivos binários:** programas e outros arquivos que não são texto abrem como bytes que você pode buscar e sobrescrever. **Textos** lista as cadeias contidas; **Info** mostra arquitetura, bibliotecas, seções e símbolos de arquivos ELF, PE e Mach-O. **Exibir → Abrir como hex** faz o mesmo com arquivos de texto.
 - **Visualização:** Markdown, HTML, CSV e JSON; imagens PNG, JPEG, GIF, WebP e BMP.
 - **Markdown:** formatação enquanto você digita, caixas de tarefa clicáveis, `[[links]]`, alinhamento de tabelas.
-- **Servidores de linguagem:** autocompletar e erros com rust-analyzer, clangd, pyright, typescript-language-server, gopls, lua-language-server, csharp-ls, asm-lsp e bash-language-server. A cópia do projeto é usada primeiro, depois a do sistema. Clique no nome da linguagem na barra de status para instalar, reiniciar ou remover: o Yont instala o servidor de Bash e mostra o comando dos outros. Um servidor fecha após três minutos sem arquivos abertos.
+- **Servidores de linguagem:** autocompletar e erros para Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, assembly, Bash, HTML, CSS, JSON e YAML. Clique no nome da linguagem na barra de status para instalar, reiniciar ou remover um servidor. O Yont instala os de Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON e YAML e mostra como instalar os outros. A cópia do projeto ou do sistema é usada primeiro. Um servidor fecha após três minutos sem arquivos abertos.
 - **Compatibilidade com IA:** ferramentas de linha de comando como `claude` e `opencode` rodam no terminal embutido. Linhas alteradas por outro programa são marcadas e podem ser revertidas por partes. Seu texto não salvo nunca é sobrescrito.
 - **Grafo de contexto:** mostra por que os arquivos se relacionam. `Alt+B` copia um resumo do arquivo atual e de seus vizinhos. A saída do [graphify](https://github.com/Graphify-Labs/graphify) é lida quando existe.
 - **Aparência:** 16 temas, seus próprios temas em pequenos arquivos TOML (**Arquivo → Temas e linguagens**) e 9 idiomas (**Exibir → Idioma**). Janelas verticais têm dois tipos de menu: o botão **Menu** embaixo abre os painéis abaixo do editor; com **Exibir → Menu em tela cheia**, o botão no canto superior esquerdo os abre em tela cheia. Ambos fecham quando você abre ou troca de aba.
 
 ## Segurança e privacidade
 
-- O Yont não tem telemetria e só se conecta à rede se você aceitar baixar um depurador ou um servidor de autocompletar. Os downloads têm versão fixa e são conferidos pelo hash. O Git e os programas do terminal fazem suas próprias conexões.
+- O Yont não tem telemetria e só se conecta à rede se você aceitar baixar um depurador ou um servidor de autocompletar, ou se você ativar esquemas on-line para JSON e YAML. Os downloads têm versão fixa e são conferidos pelo hash. O Git e os programas do terminal fazem suas próprias conexões.
 - Servidores de linguagem podem executar scripts de build do projeto; por isso o Yont pergunta uma vez por pasta.
 - Arquivos `.env` e de chaves nunca entram no contexto copiado.
 - As cópias de recuperação ficam neste computador e só você pode lê-las.

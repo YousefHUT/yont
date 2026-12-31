@@ -168,6 +168,8 @@ pub enum Act {
     ServerAsk(String),
     /// Dil sunucusunu kurar.
     ServerInstall(String),
+    /// JSON ve YAML şemalarının internetten alınmasını açar ya da kapatır.
+    Schemas(bool),
     /// Açık dosyanın sunucusunu yeniden başlatır.
     ServerRestart,
     /// İndirilmiş aracı kaldırmayı sorar.

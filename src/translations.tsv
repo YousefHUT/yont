@@ -168,6 +168,7 @@ Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jo
 Exit code {code} · {time}	Exit-Code {code} · {time}	Código de salida {code} · {time}	Code de sortie {code} · {time}	Código de saída {code} · {time}	Код выхода {code} · {time}	退出代码 {code} · {time}	終了コード {code} · {time}
 F2 edit	F2 bearbeiten	F2 editar	F2 modifier	F2 editar	F2 изменить	F2 编辑	F2 編集
 F3 docs	F3 Doku	F3 documentación	F3 doc	F3 documentação	F3 документация	F3 文档	F3 ドキュメント
+field names in files such as docker-compose · schemastore.org	Feldnamen in Dateien wie docker-compose · schemastore.org	nombres de campos en archivos como docker-compose · schemastore.org	noms des champs dans des fichiers comme docker-compose · schemastore.org	nomes de campos em arquivos como docker-compose · schemastore.org	имена полей в файлах вроде docker-compose · schemastore.org	docker-compose 等文件中的字段名 · schemastore.org	docker-compose などのファイルの項目名 · schemastore.org
 File not found: {}	Datei nicht gefunden: {}	Archivo no encontrado: {}	Fichier introuvable : {}	Arquivo não encontrado: {}	Файл не найден: {}	找不到文件:{}	ファイルが見つかりません: {}
 FILE[:LINE[:COLUMN]]	DATEI[:ZEILE[:SPALTE]]	ARCHIVO[:LÍNEA[:COLUMNA]]	FICHIER[:LIGNE[:COLONNE]]	ARQUIVO[:LINHA[:COLUNA]]	ФАЙЛ[:СТРОКА[:СТОЛБЕЦ]]	文件[:行[:列]]	ファイル[:行[:列]]
 Files to scan: {}	Zu durchsuchende Dateien: {}	Archivos por analizar: {}	Fichiers à analyser : {}	Arquivos para analisar: {}	Файлов для анализа: {}	待扫描文件:{}	調べるファイル: {}
@@ -202,6 +203,7 @@ Folder not found: {}	Ordner nicht gefunden: {}	Carpeta no encontrada: {}	Dossier
 Found {name}. Should python and pip in the terminal use it?\nChoose No if you do not know this project.	{name} gefunden. Sollen python und pip im Terminal sie verwenden?\nWähle Nein, wenn du dieses Projekt nicht kennst.	Se encontró {name}. ¿Deben usarlo python y pip en la terminal?\nElige No si no conoces este proyecto.	{name} trouvé. python et pip doivent-ils l'utiliser dans le terminal ?\nChoisissez Non si vous ne connaissez pas ce projet.	{name} encontrado. python e pip devem usá-lo no terminal?\nEscolha Não se você não conhece este projeto.	Найдено {name}. Использовать его для python и pip в терминале?\nВыберите «Нет», если проект вам незнаком.	找到 {name}。终端中的 python 和 pip 是否使用它?\n如果不了解此项目,请选择“否”。	{name} が見つかりました。ターミナルの python と pip で使いますか?\nこのプロジェクトを知らない場合は「いいえ」を選んでください。
 Full path of the executable. Remembered for this project.	Vollständiger Pfad der ausführbaren Datei. Wird für dieses Projekt gemerkt.	Ruta completa del ejecutable. Se recuerda para este proyecto.	Chemin complet de l'exécutable. Mémorisé pour ce projet.	Caminho completo do executável. Lembrado para este projeto.	Полный путь к программе. Запоминается для этого проекта.	可执行文件的完整路径。会为此项目记住。	実行ファイルのフルパス。このプロジェクト用に記憶します。
 Full-screen menu (tall window)	Vollbildmenü (hohes Fenster)	Menú a pantalla completa (ventana vertical)	Menu plein écran (fenêtre verticale)	Menu em tela cheia (janela vertical)	Меню на весь экран (высокое окно)	全屏菜单(竖向窗口)	全画面メニュー (縦長ウィンドウ)
+Get schemas from the internet	Schemas aus dem Internet laden	Obtener esquemas de internet	Récupérer les schémas sur Internet	Obter esquemas da internet	Загружать схемы из интернета	从互联网获取架构	スキーマをインターネットから取得
 Git	Git	Git	Git	Git	Git	Git	Git
 Go back	Zurück	Volver	Revenir	Voltar	Назад	返回	戻る
 Go to address	Zur Adresse	Ir a la dirección	Aller à l'adresse	Ir para o endereço	Перейти к адресу	转到地址	アドレスへ移動
@@ -426,6 +428,8 @@ Save session…	Sitzung speichern…	Guardar sesión…	Enregistrer la session�
 Save your unsaved edits in this file first	Speichere zuerst deine Änderungen in dieser Datei	Primero guarda tus cambios en este archivo	Enregistrez d'abord vos modifications de ce fichier	Primeiro salve suas alterações neste arquivo	Сначала сохраните свои правки в этом файле	请先保存此文件中未保存的修改	先にこのファイルの未保存の編集を保存してください
 Save	Speichern	Guardar	Enregistrer	Salvar	Сохранить	保存	保存
 Scanning…	Wird durchsucht…	Analizando…	Analyse…	Analisando…	Сканирование…	扫描中…	走査中…
+Schemas will come from the internet	Schemas werden aus dem Internet geladen	Los esquemas se obtendrán de internet	Les schémas viendront d'Internet	Os esquemas virão da internet	Схемы будут загружаться из интернета	将从互联网获取架构	スキーマをインターネットから取得します
+Schemas will not be downloaded	Schemas werden nicht heruntergeladen	Los esquemas no se descargarán	Les schémas ne seront pas téléchargés	Os esquemas não serão baixados	Схемы загружаться не будут	不会下载架构	スキーマをダウンロードしません
 Search bytes	Bytes suchen	Buscar bytes	Rechercher des octets	Buscar bytes	Поиск байтов	搜索字节	バイトを検索
 Search for something first	Suche zuerst nach etwas	Primero busca algo	Lancez d'abord une recherche	Primeiro busque algo	Сначала выполните поиск	请先搜索内容	先に検索してください
 Search project	Projekt durchsuchen	Buscar en el proyecto	Rechercher dans le projet	Buscar no projeto	Поиск по проекту	搜索项目	プロジェクトを検索
@@ -471,6 +475,7 @@ Step out	Herausspringen	Salir	Sortir	Sair	Выйти наружу	步出	ステ�
 Step over (F10)	Nächste Zeile (F10)	Línea siguiente (F10)	Ligne suivante (F10)	Próxima linha (F10)	Следующая строка (F10)	下一行 (F10)	次の行 (F10)
 Stop (Shift+F5)	Stoppen (Shift+F5)	Detener (Shift+F5)	Arrêter (Maj+F5)	Parar (Shift+F5)	Остановить (Shift+F5)	停止 (Shift+F5)	停止 (Shift+F5)
 Stop debugging first	Beende zuerst das Debuggen	Primero detén la depuración	Arrêtez d'abord le débogage	Primeiro pare a depuração	Сначала остановите отладку	请先停止调试	先にデバッグを停止してください
+Stop getting schemas from the internet	Schemas nicht mehr aus dem Internet laden	Dejar de obtener esquemas de internet	Ne plus récupérer les schémas sur Internet	Parar de obter esquemas da internet	Не загружать схемы из интернета	停止从互联网获取架构	スキーマのインターネット取得をやめる
 Stop the program at a breakpoint first	Halte das Programm zuerst an einem Haltepunkt an	Primero detén el programa en un punto de interrupción	Arrêtez d'abord le programme sur un point d'arrêt	Primeiro pare o programa em um ponto de interrupção	Сначала остановите программу в точке останова	请先让程序停在断点处	先にブレークポイントでプログラムを止めてください
 Strings	Texte	Textos	Textes	Textos	Строки	字符串	文字列
 Structure fixed	Struktur korrigiert	Estructura corregida	Structure corrigée	Estrutura corrigida	Структура исправлена	结构已修复	構造を整えました

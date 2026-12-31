@@ -22,7 +22,12 @@ impl App {
         let Some(p) = self.current_path() else { return };
         let ext = crate::document::ext_of(&p);
         let found = servers::find(&ext, &p, &self.root, &self.cfg.servers);
-        let Some(server) = servers::for_ext(&ext) else {
+        // Bulunan, yoksa yont'un kurabileceği, o da yoksa bilinen ilk sunucu.
+        let server = found.as_ref().and_then(|f| f.server);
+        let server = server
+            .or_else(|| servers::for_ext(&ext).find(|s| s.can_install()))
+            .or_else(|| servers::for_ext(&ext).next());
+        let Some(server) = server else {
             return self.say(
                 Level::Info,
                 s!(
@@ -33,8 +38,8 @@ impl App {
         };
         let name = &server.name;
         let mut items = Vec::new();
-        if let Some((_, _, place)) = &found {
-            let at = match place {
+        if let Some(found) = &found {
+            let at = match found.place {
                 Place::Config => s!("ayar dosyası", "settings file"),
                 Place::Project => s!("projenin kendi kopyası", "the project's own copy"),
                 Place::System => s!("sistemde kurulu", "installed on the system"),
@@ -61,6 +66,18 @@ impl App {
                 server.hint.clone(),
                 Act::CopyText(server.hint.clone()),
             ));
+        }
+        if server.schemas {
+            let on = self.state.schemas;
+            let l = match on {
+                true => s!("Şemaları internetten alma", "Stop getting schemas from the internet"),
+                false => s!("Şemaları internetten al", "Get schemas from the internet"),
+            };
+            let why = s!(
+                "docker-compose gibi dosyalarda alan adları · schemastore.org",
+                "field names in files such as docker-compose · schemastore.org"
+            );
+            items.push(Item::new(l, why, Act::Schemas(!on)));
         }
         if server.installed().is_some() {
             let dir = server.dir();
@@ -168,6 +185,21 @@ impl App {
                     }
                     Err(e) => a.say(Level::Bad, f!("{name}: {e}", "{name}: {e}"; name, e)),
                 }
+            },
+        );
+    }
+
+    /// Şemaların internetten alınmasını açar ya da kapatır; ilgili sunucular yeniden başlar.
+    pub fn schemas_set(&mut self, on: bool) {
+        self.state.update(|s| s.schemas = on);
+        let file = |c: &crate::lsp::Client| ["json", "yaml"].iter().any(|n| c.name.contains(n));
+        self.lsp.retain(|_, c| !file(c));
+        self.server_restart();
+        self.say(
+            Level::Good,
+            match on {
+                true => s!("Şemalar internetten alınacak", "Schemas will come from the internet"),
+                false => s!("Şemalar internetten alınmayacak", "Schemas will not be downloaded"),
             },
         );
     }

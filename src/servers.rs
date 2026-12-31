@@ -7,6 +7,7 @@
 use crate::run::Env;
 use crate::{config, s};
 use serde::Deserialize;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -30,6 +31,42 @@ pub struct Server {
     pub size: u32,
     /// Nereden geldiği ve lisansı.
     pub source: String,
+    /// Birden çok sunucuyu içeren paketin adı.
+    package: String,
+    /// Yalnızca yont'un kurduğu kopya kullanılır.
+    own: bool,
+    /// Başlangıçta gönderilen ayarlar.
+    options: Option<toml::Value>,
+    /// Sunucu sordukça verilen ayarlar.
+    settings: Option<toml::Value>,
+    /// Şemaları internetten alabilir.
+    pub schemas: bool,
+    /// Tamamlamayı açan karakterler; desteğini bildirmeyen sunucular için.
+    triggers: String,
+}
+
+/// Sunucuya başlarken verilecekler.
+#[derive(Debug, Clone, Default)]
+pub struct Setup {
+    /// Başlangıç ayarları.
+    pub options: Value,
+    /// Sordukça verilecek ayarlar.
+    pub settings: Value,
+    /// Tamamlama desteğini bildirmese de sorulur; bunlar tamamlamayı açan karakterlerdir.
+    pub triggers: String,
+}
+
+/// Bir dosya için bulunan sunucu.
+#[derive(Debug, Clone)]
+pub struct Found {
+    /// Protokoldeki dil adı.
+    pub lang: String,
+    /// Çalıştırılacak komut.
+    pub cmd: Vec<String>,
+    /// Bulunduğu yer.
+    pub place: Place,
+    /// Tablodaki kaydı; ayardan gelen bilinmeyen sunucuda yoktur.
+    pub server: Option<&'static Server>,
 }
 
 /// Tablo dosyası.
@@ -40,8 +77,13 @@ struct Table {
 }
 
 /// npm ile kurulan sunucuların kilit dosyaları.
-const LOCKS: &[(&str, &str)] =
-    &[("bash-language-server", include_str!("servers/bash-language-server.json"))];
+const LOCKS: &[(&str, &str)] = &[
+    ("bash-language-server", include_str!("servers/bash-language-server.json")),
+    ("pyright", include_str!("servers/pyright.json")),
+    ("typescript", include_str!("servers/typescript.json")),
+    ("vscode-langservers-extracted", include_str!("servers/vscode-langservers-extracted.json")),
+    ("yaml-language-server", include_str!("servers/yaml-language-server.json")),
+];
 
 /// Sunucunun bulunduğu yer.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,9 +107,9 @@ pub fn all() -> &'static [Server] {
     })
 }
 
-/// Uzantının sunucusu.
-pub fn for_ext(ext: &str) -> Option<&'static Server> {
-    all().iter().find(|s| s.languages.contains_key(ext))
+/// Uzantının sunucuları, öncelik sırasıyla.
+pub fn for_ext(ext: &str) -> impl Iterator<Item = &'static Server> {
+    all().iter().filter(move |s| s.languages.contains_key(ext))
 }
 
 /// Adı verilen sunucu.
@@ -81,16 +123,16 @@ fn in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
     exts.iter().map(|e| dir.join(format!("{name}{e}"))).find(|p| p.is_file())
 }
 
-/// Dosyanın sunucusu: protokoldeki dil adı, komutu ve nerede bulunduğu. Sıra: kullanıcının ayarı,
-/// projenin kendi kopyası, sistem, yont'un önbelleği.
+/// Dosyanın sunucusu. Sıra: kullanıcının ayarı, projenin kendi kopyası, sistem, yont'un önbelleği.
 pub fn find(
     ext: &str,
     file: &Path,
     root: &Path,
     user: &BTreeMap<String, Vec<String>>,
-) -> Option<(String, Vec<String>, Place)> {
-    let known = for_ext(ext);
-    let lang = known.and_then(|s| s.languages.get(ext)).map_or(ext, String::as_str).to_string();
+) -> Option<Found> {
+    let lang = |s: Option<&'static Server>| {
+        s.and_then(|s| s.languages.get(ext)).map_or(ext, String::as_str).to_string()
+    };
     if let Some(c) = user.get(ext) {
         // Boş liste sunucuyu kapatır.
         let first = c.first()?;
@@ -98,20 +140,26 @@ pub fn find(
             true => Path::new(first).is_file(),
             false => Env::system().which(first).is_some(),
         };
-        return there.then(|| (lang, c.clone(), Place::Config));
+        // Aynı program tablodaysa ayarları ona da gönderilir.
+        let name = Path::new(first).file_stem().map(|n| n.to_string_lossy().into_owned());
+        let server = for_ext(ext).find(|s| s.command.first() == name.as_ref());
+        let lang = lang(for_ext(ext).next());
+        return there.then(|| Found { lang, cmd: c.clone(), place: Place::Config, server });
     }
-    let s = known?;
-    let name = s.command.first()?;
-    let own = file.ancestors().skip(1).take_while(|d| d.starts_with(root)).find_map(|d| {
-        ["node_modules/.bin", "vendor/bin"].iter().find_map(|b| in_dir(&d.join(b), name))
-    });
-    let (path, place) = own
-        .map(|p| (p, Place::Project))
-        .or_else(|| Env::system().which(name).map(|p| (p, Place::System)))
-        .or_else(|| s.installed().map(|p| (p, Place::Yont)))?;
-    let mut cmd = vec![path.to_string_lossy().into_owned()];
-    cmd.extend(s.command[1..].iter().cloned());
-    Some((lang, cmd, place))
+    for_ext(ext).find_map(|s| {
+        let name = s.command.first()?;
+        let near = file.ancestors().skip(1).take_while(|d| d.starts_with(root)).find_map(|d| {
+            ["node_modules/.bin", "vendor/bin"].iter().find_map(|b| in_dir(&d.join(b), name))
+        });
+        let (path, place) = near
+            .map(|p| (p, Place::Project))
+            .or_else(|| Env::system().which(name).map(|p| (p, Place::System)))
+            .filter(|_| !s.own)
+            .or_else(|| s.installed().map(|p| (p, Place::Yont)))?;
+        let mut cmd = vec![path.to_string_lossy().into_owned()];
+        cmd.extend(s.command[1..].iter().cloned());
+        Some(Found { lang: lang(Some(s)), cmd, place, server: Some(s) })
+    })
 }
 
 /// Klasörün kapladığı yer, bayt.
@@ -141,12 +189,35 @@ pub fn remove(dir: &Path) -> std::io::Result<()> {
 impl Server {
     /// yont bu sunucuyu kurabilir.
     pub fn can_install(&self) -> bool {
-        !self.version.is_empty() && LOCKS.iter().any(|l| l.0 == self.name)
+        !self.version.is_empty() && LOCKS.iter().any(|l| l.0 == self.package())
+    }
+
+    /// Kurulan paketin adı.
+    fn package(&self) -> &str {
+        if self.package.is_empty() { &self.name } else { &self.package }
+    }
+
+    /// Sunucunun başlangıç ayarları ve sorunca verilecekler. `online` değilse şema indirmesi engellenir.
+    pub fn setup(&self, online: bool) -> Setup {
+        let read = |v: &Option<toml::Value>| {
+            v.as_ref().and_then(|v| serde_json::to_value(v).ok()).unwrap_or_else(|| json!({}))
+        };
+        let (mut options, mut settings) = (read(&self.options), read(&self.settings));
+        if self.schemas && !online {
+            // JSON sunucusu http adreslerini bu durumda editöre sorar; ona boş şema verilir.
+            options["handledSchemaProtocols"] = json!(["file"]);
+            // YAML sunucusunda kapatma ayarı yalnızca listeyi kapsar; dosyada yazan adres için
+            // çalışmayan bir vekil verilir.
+            settings["yaml"] =
+                json!({"schemaStore": {"enable": false}, "kubernetesCRDStore": {"enable": false}});
+            settings["http"] = json!({"proxy": "http://127.0.0.1:9", "proxyStrictSSL": true});
+        }
+        Setup { options, settings, triggers: self.triggers.clone() }
     }
 
     /// Önbellekteki klasörü.
     pub fn dir(&self) -> PathBuf {
-        config::cache_dir().join("tools").join(format!("{}-{}", self.name, self.version))
+        config::cache_dir().join("tools").join(format!("{}-{}", self.package(), self.version))
     }
 
     /// yont'un kurduğu kopyanın programı.
@@ -159,7 +230,7 @@ impl Server {
 
     /// Sunucuyu `dir` klasörüne kurar. Yarım kalırsa geride bir şey bırakmaz.
     pub fn install(&self, dir: &Path, env: &Env) -> Result<(), String> {
-        let lock = LOCKS.iter().find(|l| l.0 == self.name).ok_or("npm")?.1;
+        let lock = LOCKS.iter().find(|l| l.0 == self.package()).ok_or("npm")?.1;
         let npm = env.which("npm").ok_or(s!(
             "npm bulunamadı; önce Node.js kurulmalı",
             "npm was not found; install Node.js first"
@@ -179,8 +250,10 @@ impl Server {
     fn fill(&self, to: &Path, lock: &str, npm: &Path) -> Result<(), String> {
         let io = |e: std::io::Error| crate::document::io_text(&e);
         std::fs::create_dir_all(to).map_err(io)?;
-        let package = serde_json::json!({
-            "name": "yont-tool", "private": true, "dependencies": {&self.name: &self.version}
+        // Kurulacaklar kilit dosyasının kökünde yazar; ikisi tutmazsa npm durur.
+        let root = serde_json::from_str::<Value>(lock).unwrap_or_default()["packages"][""].take();
+        let package = json!({
+            "name": root["name"], "private": true, "dependencies": root["dependencies"]
         });
         std::fs::write(to.join("package.json"), package.to_string()).map_err(io)?;
         std::fs::write(to.join("package-lock.json"), lock).map_err(io)?;

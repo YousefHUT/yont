@@ -3003,3 +3003,78 @@ fn install_bash_server() {
     t.keys("enter enter");
     assert!(crate::servers::downloads().is_empty() && t.a.lsp.is_empty(), "{}", t.toast());
 }
+
+/// Kurulabilen bütün sunucular gerçekten indirilir; hata bildirir ve tamamlar. İnternet ister; elle
+/// çalıştırılır.
+#[test]
+#[ignore]
+fn install_every_server() {
+    let files = [
+        ("a.py", "import os\nos.pa\n"),
+        ("a.ts", "const t: string = 5;\nconst tas = { boy: 1 };\ntas.\n"),
+        ("package.json", "{\"dependencies\": {\"lodash\": \"*\"}}\n"),
+        ("b.js", "const _ = require('lodash');\n"),
+        ("a.html", "<h1>a</h1>\n<style>.a { col }</style>\n<\n"),
+        ("a.css", ".b { color: re }\n.a { col }\n"),
+        ("a.json", "{\"$schema\": \"https://json.schemastore.org/package\", \"x\": 1,}\n"),
+        ("a.yaml", "a: 1\n b: 2\n"),
+        ("docker-compose.yml", "\n"),
+    ];
+    // Şema kalıpları adı noktayla başlayan klasörleri atlar; geçici klasöre düz ad verilir.
+    let dir = tempfile::Builder::new().prefix("yont").tempdir().unwrap();
+    for (f, s) in files {
+        std::fs::write(dir.path().join(f), s).unwrap();
+    }
+    let mut t = T::at(dir, 120, 40);
+    t.a.state.update(|s| {
+        s.trusted.insert(t.a.root.clone(), true);
+    });
+    // Dosya, beklenen hatanın bir parçası, tamamlama yeri ve beklenen öneri.
+    for (f, problem, at, want) in [
+        ("a.py", "not a known attribute", (2, 6), "path"),
+        ("a.ts", "not assignable", (3, 5), "boy"),
+        ("a.html", "colon expected", (3, 2), "div"),
+        ("a.css", "colon expected", (1, 15), "red"),
+        ("a.json", "Trailing comma", (1, 1), ""),
+        ("a.yaml", "mapping", (1, 1), ""),
+    ] {
+        let p = t.path(f);
+        t.a.open(&p, None);
+        if t.a.client().is_none() {
+            t.a.run(Command::Server);
+            t.keys("enter enter");
+            t.within(90, &format!("{f}: kurulum"), |t| t.a.client().is_some_and(|c| c.ready));
+        }
+        t.within(30, &format!("{f}: {problem}"), |t| {
+            t.a.problems.get(&p).is_some_and(|v| v.iter().any(|d| d.message.contains(problem)))
+        });
+        // Engellenen şema dosyada uyarı çıkarmaz.
+        assert!(!t.a.problems[&p].iter().any(|d| d.message.contains("load schema")));
+        if want.is_empty() {
+            continue;
+        }
+        t.a.goto_line(at.0, at.1);
+        t.within(20, &format!("{f}: {want}"), |t| {
+            t.keys("ctrl+space");
+            t.settle();
+            let hit = |c: &Completion| c.items.iter().any(|i| i.label == want);
+            t.a.completion.as_ref().is_some_and(hit)
+        });
+        t.keys("esc");
+    }
+    t.a.open(&t.path("b.js"), None);
+    t.settle();
+    // HTML, CSS ve JSON aynı paketi paylaşır.
+    assert_eq!(crate::servers::downloads().len(), 4);
+    // Şemalar açılınca docker-compose alanları önerilir.
+    t.a.open(&t.path("docker-compose.yml"), None);
+    if std::env::var_os("YONT_TEST_OFFLINE").is_none() {
+        t.a.act(Act::Schemas(true));
+        t.within(40, "şema", |t| {
+            t.keys("ctrl+space");
+            t.settle();
+            let hit = |c: &Completion| c.items.iter().any(|i| i.label == "services");
+            t.a.completion.as_ref().is_some_and(hit)
+        });
+    }
+}

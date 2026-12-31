@@ -561,7 +561,7 @@ impl App {
                 match self.asm_seen().first() {
                     Some(a) => (a.name.clone(), Some(Act::Cmd(Command::AsmArch))),
                     None => {
-                        let known = crate::servers::for_ext(&ext).is_some();
+                        let known = crate::servers::for_ext(&ext).next().is_some();
                         (name.to_string(), known.then_some(Act::Cmd(Command::Server)))
                     }
                 }

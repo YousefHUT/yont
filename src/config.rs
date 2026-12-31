@@ -348,6 +348,8 @@ pub struct State {
     pub runs: BTreeMap<PathBuf, crate::app::run::Saved>,
     /// Hata ayıklamanın proje başına hatırladığı komut.
     pub debugs: BTreeMap<PathBuf, crate::app::run::Saved>,
+    /// JSON ve YAML şemaları internetten alınabilir.
+    pub schemas: bool,
     /// Seri monitörün son kapısı ve hızı.
     pub serial: Option<(String, u32)>,
     /// Assembly dosyaları için seçilmiş işlemciler.

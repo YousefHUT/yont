@@ -5,6 +5,14 @@
 # languages uzantı = protokoldeki dil adı
 # hint      yont kuramıyorsa kullanıcıya gösterilen kurulum komutu
 # version, size, source   yont kurabiliyorsa: sabit sürüm, diskteki yeri (MB), nereden ve hangi lisansla
+# package   birden çok sunucuyu içeren paketin adı; yoksa name ile aynıdır
+# own       yalnızca yont'un kurduğu kopya kullanılır; sistemdeki aynı adlı program başka sürüm olabilir
+# options   sunucuya başlangıçta gönderilen ayarlar
+# settings  sunucu sordukça verilen ayarlar
+# triggers  tamamlamayı açan karakterler; desteğini bildirmeyen ama sorunca tamamlayan sunucular için
+# schemas   JSON/YAML şemalarını internetten alabilir; kullanıcı açmadıkça engellenir
+#
+# Aynı uzantıyı birden çok sunucu taşıyabilir; bulunan ilki kullanılır.
 
 [[server]]
 name = "rust-analyzer"
@@ -21,13 +29,30 @@ languages = { c = "c", h = "c", cpp = "cpp", hpp = "cpp", cc = "cpp", cxx = "cpp
 name = "pyright"
 command = ["pyright-langserver", "--stdio"]
 languages = { py = "python", pyi = "python" }
-hint = "npm install -g pyright"
+version = "1.1.414"
+size = 34
+source = "npm · MIT"
 
 [[server]]
 name = "typescript-language-server"
 command = ["typescript-language-server", "--stdio"]
+options = { disableAutomaticTypingAcquisition = true }
 languages = { ts = "typescript", mts = "typescript", cts = "typescript", tsx = "typescriptreact", js = "javascript", mjs = "javascript", cjs = "javascript", jsx = "javascriptreact" }
-hint = "npm install -g typescript-language-server typescript"
+
+# TypeScript 7'nin yerleşik sunucusu: eskisinin onda biri kadar bellek kullanır.
+[[server]]
+name = "typescript"
+command = ["tsc", "--lsp", "--stdio"]
+languages = { ts = "typescript", mts = "typescript", cts = "typescript", tsx = "typescriptreact", js = "javascript", mjs = "javascript", cjs = "javascript", jsx = "javascriptreact" }
+own = true
+version = "7.1.2"
+size = 34
+source = "npm · Apache-2.0"
+
+# Kapatılmazsa kütüphanelerin tür paketlerini kendiliğinden npm'den indirir.
+[server.settings]
+typescript = { disableAutomaticTypeAcquisition = true }
+javascript = { disableAutomaticTypeAcquisition = true }
 
 [[server]]
 name = "gopls"
@@ -59,3 +84,65 @@ languages = { sh = "shellscript", bash = "shellscript" }
 version = "5.8.1"
 size = 18
 source = "npm · MIT"
+
+[[server]]
+name = "vscode-html-language-server"
+command = ["vscode-html-language-server", "--stdio"]
+triggers = '.:<"=/'
+languages = { html = "html", htm = "html" }
+package = "vscode-langservers-extracted"
+version = "4.10.0"
+size = 94
+source = "npm · MIT"
+
+[server.options]
+provideFormatter = true
+embeddedLanguages = { css = true, javascript = true }
+
+[server.settings]
+html = { validate = { scripts = true, styles = true } }
+css = { validate = true }
+
+[[server]]
+name = "vscode-css-language-server"
+command = ["vscode-css-language-server", "--stdio"]
+triggers = '/-:'
+languages = { css = "css", scss = "scss", less = "less" }
+package = "vscode-langservers-extracted"
+version = "4.10.0"
+size = 94
+source = "npm · MIT"
+
+[server.options]
+provideFormatter = true
+
+[server.settings]
+css = { validate = true }
+scss = { validate = true }
+less = { validate = true }
+
+[[server]]
+name = "vscode-json-language-server"
+command = ["vscode-json-language-server", "--stdio"]
+triggers = '":'
+languages = { json = "json", jsonc = "jsonc" }
+package = "vscode-langservers-extracted"
+version = "4.10.0"
+size = 94
+source = "npm · MIT"
+schemas = true
+
+[server.options]
+provideFormatter = true
+
+[server.settings]
+json = { validate = { enable = true } }
+
+[[server]]
+name = "yaml-language-server"
+command = ["yaml-language-server", "--stdio"]
+languages = { yaml = "yaml", yml = "yaml" }
+version = "2.0.0"
+size = 21
+source = "npm · MIT"
+schemas = true

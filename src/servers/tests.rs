@@ -6,23 +6,27 @@ fn table_and_locks() {
     let mut seen = std::collections::HashSet::new();
     for s in all() {
         assert!(!s.command.is_empty() && !s.languages.is_empty(), "{}", s.name);
-        assert!(s.languages.keys().all(|e| seen.insert(e.clone())), "{}: uzantı iki kez", s.name);
+        // Aynı uzantı yalnızca kurulabilen bir yedekle tekrarlanır.
+        let again = s.languages.keys().any(|e| !seen.insert(e.clone()));
+        assert!(!again || s.own && s.can_install(), "{}: uzantı iki kez", s.name);
         assert_eq!(s.can_install(), !s.version.is_empty(), "{}", s.name);
         if !s.can_install() {
             continue;
         }
         assert!(s.size > 0 && !s.source.is_empty());
-        let lock = LOCKS.iter().find(|l| l.0 == s.name).unwrap().1;
+        let lock = LOCKS.iter().find(|l| l.0 == s.package()).unwrap().1;
         let v: serde_json::Value = serde_json::from_str(lock).unwrap();
         let all = v["packages"].as_object().unwrap();
-        assert_eq!(all[&format!("node_modules/{}", s.name)]["version"], s.version.as_str());
+        assert_eq!(all[&format!("node_modules/{}", s.package())]["version"], s.version.as_str());
         for (k, p) in all.iter().filter(|p| !p.0.is_empty()) {
             assert!(p["integrity"].as_str().is_some_and(|i| i.starts_with("sha512-")), "{k}");
             assert!(
                 p["resolved"].as_str().unwrap().starts_with("https://registry.npmjs.org/"),
                 "{k}"
             );
-            assert!(p["hasInstallScript"].is_null(), "{k}: kurulum betiği var");
+            // Betiği olan paket yalnızca kendi sisteminde kurulur ya da betiksiz de çalışır.
+            let known = p["optional"] == true || k.ends_with("/core-js");
+            assert!(p["hasInstallScript"].is_null() || known, "{k}: kurulum betiği var");
         }
     }
 }
@@ -43,23 +47,24 @@ fn finds_in_order() {
     let get = |u: &BTreeMap<String, Vec<String>>| find("sh", &file, &root, u);
     let system = Env::system().which("bash-language-server").is_some();
     assert_eq!(get(&user).is_some(), system);
-    let own = make(for_ext("sh").unwrap().dir().join("node_modules/.bin/bash-language-server"));
-    let (lang, cmd, place) = get(&user).unwrap();
+    let own =
+        make(for_ext("sh").next().unwrap().dir().join("node_modules/.bin/bash-language-server"));
+    let Found { lang, cmd, place, .. } = get(&user).unwrap();
     assert_eq!((lang.as_str(), cmd[1].as_str()), ("shellscript", "start"));
     if !system {
         assert_eq!((cmd[0].as_str(), place), (own.to_str().unwrap(), Place::Yont));
     }
     let near = make(root.join("node_modules/.bin/bash-language-server"));
-    let (_, cmd, place) = get(&user).unwrap();
+    let Found { cmd, place, .. } = get(&user).unwrap();
     assert_eq!((cmd[0].as_str(), place), (near.to_str().unwrap(), Place::Project));
     user.insert("sh".into(), vec!["sh".into()]);
-    assert_eq!(get(&user).unwrap().2, Place::Config);
+    assert_eq!(get(&user).unwrap().place, Place::Config);
     user.insert("sh".into(), Vec::new());
-    assert_eq!(get(&user), None);
+    assert!(get(&user).is_none());
     // Tabloda olmayan uzantı yalnızca ayarla çalışır.
     user.insert("xyz".into(), vec!["sh".into()]);
-    assert_eq!(find("xyz", &file, &root, &user).unwrap().0, "xyz");
-    assert_eq!(find("abc", &file, &root, &user), None);
+    assert_eq!(find("xyz", &file, &root, &user).unwrap().lang, "xyz");
+    assert!(find("abc", &file, &root, &user).is_none());
 }
 
 /// Yarım kalan kurulum iz bırakmaz, nedeni anlaşılır yazılır, araç klasörü dışına silme yapılmaz.
@@ -109,4 +114,21 @@ fn failed_install_leaves_nothing() {
     assert_eq!((downloads(), disk_size(&own)), (vec![own.clone()], 5));
     remove(&own).unwrap();
     assert!(downloads().is_empty());
+}
+
+/// Şemalar kapalıyken iki sunucu da ağdan uzak tutulur; TypeScript tür paketi indirmez.
+#[test]
+fn stays_offline() {
+    let get = |n: &str, online: bool| by_name(n).unwrap().setup(online);
+    let o = get("vscode-json-language-server", false).options;
+    assert_eq!(o["handledSchemaProtocols"][0], "file");
+    assert_eq!(o["provideFormatter"], true);
+    let s = get("yaml-language-server", false).settings;
+    assert!(s["yaml"]["schemaStore"]["enable"] == false && s["http"]["proxy"].is_string());
+    let x = get("yaml-language-server", true);
+    assert!(x.options["handledSchemaProtocols"].is_null() && x.settings["http"].is_null());
+    let o = get("typescript-language-server", true).options;
+    assert_eq!(o["disableAutomaticTypingAcquisition"], true);
+    let s = get("typescript", true).settings;
+    assert_eq!(s["typescript"]["disableAutomaticTypeAcquisition"], true);
 }

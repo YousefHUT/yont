@@ -97,14 +97,14 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Binary files:** programs and other non-text files open as bytes that you can search and overwrite. **Strings** lists the text inside; **Info** shows architecture, libraries, sections and symbols of ELF, PE and Mach-O files. **View → Open as hex** does the same for text files.
 - **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images.
 - **Markdown:** formatting while you type, clickable task boxes, `[[links]]`, table alignment.
-- **Language servers:** completion and errors through rust-analyzer, clangd, pyright, typescript-language-server, gopls, lua-language-server, csharp-ls, asm-lsp and bash-language-server. A copy inside the project is used first, then the one on your system. Click the language name in the status bar to install, restart or remove one: Yont can install the Bash server itself and shows the command for the others. A server closes when none of its files has been open for three minutes.
+- **Language servers:** completion and errors for Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, assembly, Bash, HTML, CSS, JSON and YAML. Click the language name in the status bar to install, restart or remove a server. Yont installs the servers for Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON and YAML itself and shows how to install the others. A copy inside the project or on your system is used first. A server closes when none of its files has been open for three minutes.
 - **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
 - **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
 - **Look:** 16 themes, your own themes as small TOML files (**File → Themes and languages**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
 
 ## Security and privacy
 
-- Yont has no telemetry and connects to the network only when you agree to download a debugger or a completion server. Downloads have fixed versions and are checked against their hashes. Git and the programs in the terminal make their own connections.
+- Yont has no telemetry and connects to the network only when you agree to download a debugger or a completion server, or turn on online schemas for JSON and YAML. Downloads have fixed versions and are checked against their hashes. Git and the programs in the terminal make their own connections.
 - Language servers can run build scripts from a project, so Yont asks once per folder.
 - `.env` and key files are never added to the copied context.
 - Recovery copies of unsaved text stay on this computer, readable only by you.
