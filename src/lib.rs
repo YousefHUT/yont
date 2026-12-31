@@ -13,6 +13,7 @@ pub mod markdown;
 pub mod preview;
 pub mod project;
 pub mod sessions;
+pub mod setup;
 pub mod syntax;
 pub mod terminal;
 pub mod text;

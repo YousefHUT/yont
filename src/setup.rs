@@ -1,0 +1,197 @@
+//! Masaüstüyle bütünleşme: başlat kısayolu, simge, KDE sağ tık menüsü ve kabuk tamamlamaları.
+//!
+//! Paket yöneticisiyle kurulumda bunlar paketten gelir. Tek dosya ya da cargo ile kurulumda yont ilk açılışta
+//! eksik olanları kullanıcının klasörüne yazar; `--setup` yeniler, `--setup-remove` kaldırır.
+
+use crate::config::{self, State};
+use std::path::{Path, PathBuf};
+
+const DESKTOP: &str = include_str!("../assets/yont.desktop");
+const MENU: &str = include_str!("../assets/yont-servicemenu.desktop");
+const MARK: &str = "X-Yont-Setup=true";
+/// Yeni bir parça eklenince artar; ilk açılış denetimi bir kez daha çalışır.
+const VERSION: u32 = 1;
+
+struct Part {
+    /// Veri klasörüne göre yol.
+    path: &'static str,
+    text: String,
+    /// KDE, kullanıcı klasöründeki sağ tık menüsünü yalnızca çalıştırılabilirse gösterir.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    exec: bool,
+}
+
+/// `.desktop` dosyasında program yolu; boşluk ve özel karakter tırnak ister.
+fn quoted(exe: &Path) -> String {
+    let s = exe.to_string_lossy();
+    if s.chars().all(|c| c.is_alphanumeric() || "/._-+".contains(c)) {
+        return s.into_owned();
+    }
+    let s: String = s
+        .chars()
+        .flat_map(|c| {
+            let esc = if "\"`$\\".contains(c) { "\\\\" } else { "" };
+            esc.chars().chain([c])
+        })
+        .collect();
+    format!("\"{}\"", s.replace('%', "%%"))
+}
+
+fn parts(exe: &Path) -> Vec<Part> {
+    let own = |s: &str| {
+        s.replace("Exec=yont ", &format!("Exec={} ", quoted(exe))).replacen(
+            "[Desktop Entry]\n",
+            &format!("[Desktop Entry]\n{MARK}\n"),
+            1,
+        )
+    };
+    let p = |path, text: &str| Part { path, text: text.into(), exec: false };
+    vec![
+        p("applications/yont.desktop", &own(DESKTOP)),
+        p("icons/hicolor/scalable/apps/yont.svg", include_str!("../assets/yont.svg")),
+        Part { exec: true, ..p("kio/servicemenus/yont.desktop", &own(MENU)) },
+        p("fish/vendor_completions.d/yont.fish", include_str!("../assets/completions/yont.fish")),
+        p("bash-completion/completions/yont", include_str!("../assets/completions/yont.bash")),
+        p("zsh/site-functions/_yont", include_str!("../assets/completions/_yont")),
+    ]
+}
+
+fn data_dir() -> PathBuf {
+    std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| config::home().join(".local/share"))
+}
+
+/// Paketle gelmiş parça ikinci kez yazılmaz.
+fn system(path: &str) -> bool {
+    ["/usr/share", "/usr/local/share"].iter().any(|d| Path::new(d).join(path).exists())
+}
+
+/// Parçaları yazar, yazılanları döndürür. `replace` yoksa yalnızca eksikler yazılır; varsa kullanıcının
+/// kendi eklediği dosya `.yedek` adıyla saklanır.
+fn write(data: &Path, exe: &Path, replace: bool) -> std::io::Result<Vec<PathBuf>> {
+    let mut out = Vec::new();
+    for p in parts(exe) {
+        let to = data.join(p.path);
+        let old = std::fs::read_to_string(&to);
+        if old.as_ref().is_ok_and(|o| *o == p.text) || (to.exists() && !replace) {
+            continue;
+        }
+        if old.is_ok_and(|o| !ours(&p, &o)) {
+            let mut name = to.clone().into_os_string();
+            name.push(".yedek");
+            std::fs::rename(&to, name)?;
+        }
+        config::write_atomic(&to, p.text.as_bytes())?;
+        #[cfg(unix)]
+        if p.exec {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755))?;
+        }
+        out.push(to);
+    }
+    Ok(out)
+}
+
+fn ours(p: &Part, text: &str) -> bool {
+    text == p.text || text.contains(MARK)
+}
+
+fn erase(data: &Path, exe: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut out = Vec::new();
+    for p in parts(exe) {
+        let to = data.join(p.path);
+        if std::fs::read_to_string(&to).is_ok_and(|t| ours(&p, &t)) {
+            std::fs::remove_file(&to)?;
+            out.push(to);
+        }
+    }
+    Ok(out)
+}
+
+fn refresh(data: &Path) {
+    let _ = std::process::Command::new("update-desktop-database")
+        .arg(data.join("applications"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+pub fn supported() -> bool {
+    cfg!(all(unix, not(any(target_os = "macos", target_os = "android"))))
+}
+
+/// Program paketle kurulmuşsa bütün parçalar sistemdedir.
+pub fn packaged() -> bool {
+    system("applications/yont.desktop") && system("kio/servicemenus/yont.desktop")
+}
+
+pub fn install() -> std::io::Result<Vec<PathBuf>> {
+    let (data, exe) = (data_dir(), std::env::current_exe()?);
+    let v = write(&data, &exe, true)?;
+    refresh(&data);
+    State::load().update(|s| s.setup = VERSION);
+    Ok(v)
+}
+
+pub fn remove() -> std::io::Result<Vec<PathBuf>> {
+    let (data, exe) = (data_dir(), std::env::current_exe()?);
+    let v = erase(&data, &exe)?;
+    refresh(&data);
+    // Kaldıran kullanıcıya ilk açılışta yeniden eklenmez.
+    State::load().update(|s| s.setup = VERSION);
+    Ok(v)
+}
+
+/// Kurulu yont ilk kez açılınca eksik parçaları ekler; bir şey eklediyse `true`.
+pub fn first_run() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let home = config::home();
+    // Derleme klasöründen ya da taşınabilir kullanılan yont masaüstüne dokunmaz.
+    let installed = [home.join(".cargo/bin"), home.join(".local/bin"), "/usr/local/bin".into()];
+    if !supported()
+        || std::env::var_os("YONT_HOME").is_some()
+        || !exe.parent().is_some_and(|d| installed.iter().any(|i| i == d))
+        || State::load().setup >= VERSION
+        || packaged()
+    {
+        return false;
+    }
+    let data = data_dir();
+    let done = write(&data, &exe, false);
+    State::load().update(|s| s.setup = VERSION);
+    refresh(&data);
+    done.is_ok_and(|v| !v.is_empty())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kurar_korur_kaldirir() {
+        let d = tempfile::tempdir().unwrap();
+        let (data, exe) = (d.path(), Path::new("/ev/iki söz/yont"));
+        let app = data.join("applications/yont.desktop");
+        std::fs::create_dir_all(app.parent().unwrap()).unwrap();
+        std::fs::write(&app, "[Desktop Entry]\nExec=elle\n").unwrap();
+        // İlk açılış kullanıcının kendi dosyasına dokunmaz, eksikleri tamamlar.
+        assert_eq!(write(data, exe, false).unwrap().len(), 5);
+        assert!(std::fs::read_to_string(&app).unwrap().contains("elle"));
+        let menu = data.join("kio/servicemenus/yont.desktop");
+        let text = std::fs::read_to_string(&menu).unwrap();
+        assert!(text.contains("Exec=\"/ev/iki söz/yont\" %F"), "{text}");
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&menu).unwrap().permissions().mode() & 0o777, 0o755);
+        // `--setup` yeniler, elle yazılanı yedekler; ikinci kez yapacak iş kalmaz.
+        assert_eq!(write(data, exe, true).unwrap(), std::slice::from_ref(&app));
+        let old = data.join("applications/yont.desktop.yedek");
+        assert!(std::fs::read_to_string(&old).unwrap().contains("elle"));
+        assert!(write(data, exe, true).unwrap().is_empty());
+        // Program taşınınca kendi dosyaları yedeksiz yenilenir.
+        assert_eq!(write(data, Path::new("/usr/local/bin/yont"), true).unwrap().len(), 2);
+        assert_eq!(erase(data, exe).unwrap().len(), 6);
+        assert!(!app.exists() && old.exists());
+    }
+}

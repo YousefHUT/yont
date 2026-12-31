@@ -29,6 +29,8 @@ makepkg -si
 
 Para actualizar, ejecuta `git pull` y `makepkg -si` en esa carpeta; para quitarlo, `sudo pacman -R yont-bin`.
 
+**Escritorio (Linux):** el paquete de pacman añade el lanzador, el menú contextual de KDE y el autocompletado con Tab. En otras instalaciones se añaden al abrir Yont por primera vez desde `~/.local/bin` o `~/.cargo/bin`; `yont --setup` los renueva y `yont --setup-remove` los quita. En zsh, añade `~/.local/share/zsh/site-functions` a `fpath`.
+
 **Desde el código fuente:** con Rust 1.92 o posterior, `cargo install --git https://github.com/YousefHUT/yont`.
 
 **Windows y macOS:** los paquetes no están firmados y el sistema puede avisar. Compara la suma de tu descarga con [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). En estos sistemas y en Android las versiones solo se comprueban con compilaciones y pruebas automáticas.

@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+MimeType=inode/directory;application/octet-stream;
+Actions=openInYont;
+X-KDE-Priority=TopLevel
+
+[Desktop Action openInYont]
+Name=Open with yont
+Name[de]=Mit yont öffnen
+Name[es]=Abrir con yont
+Name[fr]=Ouvrir avec yont
+Name[ja]=yont で開く
+Name[pt_BR]=Abrir com yont
+Name[ru]=Открыть в yont
+Name[tr]=yont ile Aç
+Name[zh_CN]=用 yont 打开
+Icon=yont
+Exec=yont %F

@@ -16,7 +16,7 @@ use yont::app::{shell::Shell, strip_unc};
 use yont::cli::{self, Cli};
 use yont::config::{Config, State};
 use yont::sessions::Sessions;
-use yont::{Msg, f, s, theme};
+use yont::{Msg, f, s, setup, theme};
 
 fn help() -> String {
     let (folder, file) =
@@ -52,6 +52,13 @@ fn help() -> String {
             ),
         ),
         ("--sessions".into(), s!("Kayıtlı oturumları yazdırır", "List saved sessions")),
+        (
+            "--setup, --setup-remove".into(),
+            s!(
+                "Başlat kısayolunu, sağ tık menüsünü ve Tab tamamlamasını ekler / kaldırır",
+                "Add / remove the launcher, right-click menu and Tab completion"
+            ),
+        ),
         ("-h, --help".into(), s!("Bu yardımı gösterir", "Show this help")),
         ("-V, --version".into(), s!("Sürümü gösterir", "Show the version")),
     ];
@@ -98,10 +105,40 @@ fn split_pos(s: &str) -> (PathBuf, Option<(usize, usize)>) {
     }
 }
 
+/// Başlat kısayolunu, sağ tık menüsünü ve tamamlamaları ekler ya da kaldırır.
+fn desktop(add: bool) -> std::process::ExitCode {
+    if !setup::supported() {
+        eprintln!("yont: {}", s!("bu sistemde desteklenmiyor", "not supported on this system"));
+        return 2.into();
+    }
+    if add && setup::packaged() {
+        println!("{}", s!("Paketle birlikte zaten kurulu", "Already installed with the package"));
+        return 0.into();
+    }
+    match if add { setup::install() } else { setup::remove() } {
+        Ok(v) => {
+            let head = match (add, v.is_empty()) {
+                (true, false) => s!("Eklendi:", "Added:"),
+                (true, true) => s!("Hepsi zaten güncel", "Everything is up to date"),
+                (false, false) => s!("Kaldırıldı:", "Removed:"),
+                (false, true) => s!("Kaldırılacak bir şey yok", "Nothing to remove"),
+            };
+            println!("{head}");
+            v.iter().for_each(|p| println!("  {}", p.display()));
+            0.into()
+        }
+        Err(e) => {
+            eprintln!("yont: {}", yont::document::io_text(&e));
+            1.into()
+        }
+    }
+}
+
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     yont::lang::set(&State::load().lang.unwrap_or_else(|| Config::load().0.dil));
-    let c = match cli::parse(&args) {
+    let known = |n: &str| Sessions::load().find(n).is_some();
+    let c = match cli::parse(&args, known) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("yont: {e}\n\n{}", help());
@@ -115,6 +152,15 @@ fn main() -> std::process::ExitCode {
     if c.version {
         println!("yont {}", env!("CARGO_PKG_VERSION"));
         return 0.into();
+    }
+    if c.session_names {
+        for (n, dirs, _) in Sessions::load().list() {
+            println!("{n}\t{dirs}");
+        }
+        return 0.into();
+    }
+    if c.setup || c.setup_remove {
+        return desktop(c.setup);
     }
     let list = |s: &Sessions| {
         s.list().iter().map(|(n, d, _)| format!("  {n}\n      {d}\n")).collect::<String>()
@@ -131,7 +177,11 @@ fn main() -> std::process::ExitCode {
         );
         return 0.into();
     }
-    if let Some(n) = c.session.as_ref().filter(|_| c.paths.is_empty()) {
+    // Yeni oturum yalnızca var olan yollarla oluşur; yanlış yazılmış ad sessizce yeni oturum açmaz.
+    let missing = |p: &String| !split_pos(p).0.exists();
+    if let Some(n) =
+        c.session.as_ref().filter(|_| c.paths.is_empty() || c.paths.iter().any(missing))
+    {
         let all = Sessions::load();
         if all.find(n).is_none() {
             eprintln!(
@@ -259,6 +309,15 @@ fn run(c: Cli) -> std::io::Result<()> {
         for (p, at) in files {
             shell.app().open(&p, at);
         }
+    }
+    if setup::first_run() {
+        shell.app().say(
+            yont::app::Level::Good,
+            s!(
+                "Başlat menüsüne ve sağ tık menüsüne eklendi. Kaldırmak için: yont --setup-remove",
+                "Added to the app launcher and the right-click menu. To undo: yont --setup-remove"
+            ),
+        );
     }
     std::thread::spawn(move || {
         while let Ok(e) = crossterm::event::read() {

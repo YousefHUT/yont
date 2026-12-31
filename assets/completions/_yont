@@ -1,0 +1,17 @@
+#compdef yont
+
+_yont_sessions() {
+    local -a names
+    names=(${${(f)"$(yont --session-names 2>/dev/null)"}%%$'\t'*})
+    compadd -a names
+}
+
+_arguments -s \
+    '(-s --session -c --continue)'{-s,--session}'[open or create a named session]:session:_yont_sessions' \
+    '(-c --continue -s --session)'{-c,--continue}'[reopen the last window]' \
+    '--sessions[list saved sessions]' \
+    '--setup[add the launcher, right-click menu and completions]' \
+    '--setup-remove[remove what --setup added]' \
+    '(-h --help)'{-h,--help}'[show help]' \
+    '(-V --version)'{-V,--version}'[show the version]' \
+    '*:file:_files'

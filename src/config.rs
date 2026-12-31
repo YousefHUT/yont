@@ -261,6 +261,8 @@ pub struct State {
     /// Dikey pencerede editörün altındaki panelin boyu.
     pub panel_height: Option<u16>,
     pub full_menu: Option<bool>,
+    /// Masaüstü kurulumunun yapıldığı sürüm; 0 ise hiç yapılmadı.
+    pub setup: u32,
     pub theme: Option<String>,
     pub lang: Option<String>,
     pub minimap: Option<bool>,

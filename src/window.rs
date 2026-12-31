@@ -30,7 +30,7 @@ fn prefix(term: &str) -> Vec<String> {
     let name = v.first().and_then(|p| p.rsplit('/').next()).unwrap_or("").to_string();
     let end: &[&str] = match name.as_str() {
         "ghostty" => {
-            v.retain(|a| !a.starts_with("--gtk-single-instance"));
+            v.retain(|a| !a.starts_with("--gtk-single-instance") && !a.starts_with('+'));
             &["--gtk-single-instance=false", "-e"]
         }
         "gnome-terminal" => &["--wait", "--"],
@@ -105,6 +105,7 @@ mod tests {
             p("/usr/bin/ghostty --gtk-single-instance=true"),
             "/usr/bin/ghostty --gtk-single-instance=false -e"
         );
+        assert_eq!(p("ghostty +new-window"), "ghostty --gtk-single-instance=false -e");
         assert_eq!(p("konsole"), "konsole -e");
         assert_eq!(p("kitty"), "kitty");
         assert_eq!(p("gnome-terminal"), "gnome-terminal --wait --");

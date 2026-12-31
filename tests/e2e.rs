@@ -280,8 +280,11 @@ fn oturum_secenekleri() {
     std::fs::write(home.path().join("state/durum.json"), "{\"lang\":\"tr\"}").unwrap();
     assert_eq!(run(&home, &["-s", "yok"]).0, 2);
     assert_eq!(run(&home, &["-c", "-s", "x"]).0, 2);
+    // Yanlış yazılmış ad, kalanını dosya sanıp yeni oturum açmaz.
+    let (code, out) = run(&home, &["-s", "taş", "bos"]);
+    assert!(code == 2 && out.contains("taş adında oturum yok"), "{out}");
     // Yeni oturum klasörlerle oluşur, dosya açılır, normal çıkılır.
-    let mut y = start_in(home, t.path(), &["-s", "taş", "bir", "iki"], 120, 30);
+    let mut y = start_in(home, t.path(), &["-s", "taş ev", "bir", "iki"], 120, 30);
     y.wait("ilk.txt");
     y.click("ilk.txt");
     y.wait("bir metni");
@@ -294,15 +297,16 @@ fn oturum_secenekleri() {
     };
     let home = quit(&mut y);
     let (code, out) = run(&home, &["--sessions"]);
-    assert!(code == 0 && out.contains("taş") && out.contains("iki"), "{out}");
+    assert!(code == 0 && out.contains("taş ev") && out.contains("iki"), "{out}");
+    assert!(run(&home, &["--session-names"]).1.starts_with("taş ev\t"));
     // Klasörsüz yont hiçbir çalışma alanı açmaz, oturumu listeler.
     let mut y = start_in(home, t.path(), &[], 120, 30);
-    y.wait("◈ taş  bir, iki");
+    y.wait("◈ taş ev  bir, iki");
     assert!(y.text().contains("Açık klasör yok") && !y.text().contains("ilk.txt"));
-    y.click("◈ taş");
+    y.click("◈ taş ev");
     y.wait("bir metni");
     let home = quit(&mut y);
-    for args in [&["-c"][..], &["-s", "TAŞ"]] {
+    for args in [&["-c"][..], &["-s", "TAŞ EV"], &["-s", "taş", "ev"]] {
         let copy = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(copy.path().join("state")).unwrap();
         for f in ["durum.json", "oturumlar.json"] {

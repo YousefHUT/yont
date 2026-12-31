@@ -29,6 +29,8 @@ makepkg -si
 
 To update, run `git pull` and `makepkg -si` in that folder. To remove it, run `sudo pacman -R yont-bin`.
 
+**Desktop (Linux):** the pacman package adds the app launcher, the KDE right-click menu and Tab completion. Other installs add them when you first run Yont from `~/.local/bin` or `~/.cargo/bin`; `yont --setup` refreshes them and `yont --setup-remove` removes them. For zsh, add `~/.local/share/zsh/site-functions` to `fpath`.
+
 **From source:** with Rust 1.92 or newer, run `cargo install --git https://github.com/YousefHUT/yont`.
 
 **Windows and macOS:** the packages are not signed, so the system may warn you. Compare the checksum of your download with [SHA256SUMS.txt](https://github.com/YousefHUT/yont/releases/latest/download/SHA256SUMS.txt). On these two systems and on Android, releases are checked only by automated builds and tests.
