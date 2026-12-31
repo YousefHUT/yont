@@ -99,16 +99,8 @@ impl Mailbox {
         std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700)).ok()?;
         let d = dir.clone();
         std::thread::spawn(move || {
-            use notify::Watcher;
             let (wake, woken) = channel();
-            let Ok(mut w) = notify::recommended_watcher(move |_| {
-                let _ = wake.send(());
-            }) else {
-                return;
-            };
-            if w.watch(&d, notify::RecursiveMode::NonRecursive).is_err() {
-                return;
-            }
+            let Some(_watcher) = watch(&d, wake) else { return };
             while woken.recv().is_ok() {
                 for r in take(&d) {
                     let open = move |a: &mut app::App| a.receive(r.files);
@@ -143,6 +135,20 @@ impl Drop for Mailbox {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+/// Kutuyu izler. Klasörü okumak da bir olaydır; o sayılsaydı kutuya her bakış yeni bir bakışı
+/// başlatır, boşta duran pencere bir çekirdeği doldururdu.
+fn watch(dir: &Path, wake: Sender<()>) -> Option<notify::RecommendedWatcher> {
+    use notify::{EventKind, Watcher};
+    let mut w = notify::recommended_watcher(move |e: notify::Result<notify::Event>| {
+        if !e.is_ok_and(|e| matches!(e.kind, EventKind::Access(_))) {
+            let _ = wake.send(());
+        }
+    })
+    .ok()?;
+    w.watch(dir, notify::RecursiveMode::NonRecursive).ok()?;
+    Some(w)
 }
 
 /// Kutudaki istekleri alır. Önce adı değişir; gönderen bunu "alındı" diye okur.
@@ -241,6 +247,24 @@ pub fn raise(titles: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Kutuya bakmak pencereyi yeniden uyandırmaz; gelen istek uyandırır.
+    #[test]
+    fn reading_does_not_wake() {
+        let t = tempfile::tempdir().unwrap();
+        std::fs::write(t.path().join(OPEN), "").unwrap();
+        let (wake, woken) = channel();
+        let _w = watch(t.path(), wake).unwrap();
+        // macOS, izleme başlayınca eski olayları da gönderebilir.
+        while woken.recv_timeout(Duration::from_millis(500)).is_ok() {}
+        for _ in 0..5 {
+            assert!(take(t.path()).is_empty());
+        }
+        assert!(woken.recv_timeout(Duration::from_millis(500)).is_err());
+        std::fs::write(t.path().join("1.json"), "{\"files\": []}").unwrap();
+        assert!(woken.recv_timeout(Duration::from_secs(10)).is_ok());
+        assert_eq!(take(t.path()).len(), 1);
+    }
 
     /// Kapanması beklenen dosyalar başka pencereye gönderilmez.
     #[test]
