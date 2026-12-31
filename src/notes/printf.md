@@ -1,6 +1,7 @@
 ---
 title: printf
 source: ISO C · Python docs
+link: https://en.cppreference.com/w/c/io/fprintf
 ---
 # printf
 Sıra: `%[bayrak][genişlik][.kesinlik][boy]tür`‖Order: `%[flags][width][.precision][length]type`

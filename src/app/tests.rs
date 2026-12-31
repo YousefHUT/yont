@@ -2874,3 +2874,41 @@ fn quick_notes() {
     t.draw();
     assert!(t.screen().contains("xmm0–7"), "{}", t.screen());
 }
+
+/// Go programı kurulu derleyiciyle: durma, dilimin öğeleri, metin, adım, girdi ve çıkış kodu.
+#[cfg(target_os = "linux")]
+#[test]
+fn debug_go_program() {
+    let env = crate::run::Env::system();
+    if env.which("go").is_none() || env.which("gdb").is_none() {
+        return;
+    }
+    let src = "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\ntype Tas struct {\n\tAd  string\n\tBoy int\n}\n\nfunc topla(v []int, t Tas) int {\n\ts := t.Boy\n\tfor _, x := range v {\n\t\ts += x\n\t}\n\treturn s\n}\n\nfunc main() {\n\tvar ad string\n\tfmt.Scanln(&ad)\n\tn := topla([]int{10, 20, 30}, Tas{ad, 3})\n\tfmt.Println(\"sonuc\", n, ad)\n\tos.Exit(n - 60)\n}\n";
+    let files =
+        [("tek/a.go", src), ("proje/go.mod", "module deneme\n\ngo 1.18\n"), ("proje/main.go", src)];
+    let mut t = T::new(&files, 140, 44);
+    for f in ["tek/a.go", "proje/main.go"] {
+        let p = t.path(f);
+        t.a.open(&p, None);
+        t.a.breakpoints.clear();
+        t.a.toggle_breakpoint(&p, 17);
+        t.keys("ctrl+f5");
+        t.within(60, "oturum", |t| t.a.debugging());
+        t.settle();
+        t.a.focus = Focus::Terminal;
+        t.text("mermer").keys("enter");
+        stopped_at(&mut t, 18);
+        shows(&mut t, "s = 63");
+        assert!(!t.screen().contains("$ret"), "{}", t.screen());
+        t.click_on("▸ v");
+        shows(&mut t, "[1] = 20");
+        t.click_on("▸ t");
+        shows(&mut t, "\"mermer\"");
+        t.keys("f5");
+        t.within(20, "bitiş", |t| !t.a.debugging());
+        t.within(10, "sonuç", |t| {
+            let s = t.a.terms.last().unwrap().screen().contents();
+            s.contains("sonuc 63 mermer") && s.contains("Hata kodu 3")
+        });
+    }
+}

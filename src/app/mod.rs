@@ -173,6 +173,8 @@ pub enum Act {
     NoteUse(bool),
     /// Notu düzenlemeye açar.
     NoteEdit,
+    /// Notun resmî belgesini açar.
+    NoteDocs,
     /// Seri kapıyı seçer, sonra hızı sorar.
     SerialPort(String),
     /// Seri monitörü bu kapı ve hızla açar.

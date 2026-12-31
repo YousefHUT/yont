@@ -3,6 +3,7 @@ title: NumPy
 for: [py, pyi]
 library: [numpy]
 source: numpy.org/doc
+link: https://numpy.org/doc/stable/reference/
 ---
 # Kurma ve biçim‖Creating and shape
 | kod‖code | ne‖what |

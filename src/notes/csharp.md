@@ -3,6 +3,7 @@ title: C#
 for: [cs, csx]
 versions: c#
 source: learn.microsoft.com/dotnet/csharp
+link: https://learn.microsoft.com/dotnet/csharp/
 ---
 # Koleksiyonlar ve LINQ‖Collections and LINQ
 | kod‖code | ne yapar‖what it does |

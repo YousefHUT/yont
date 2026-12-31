@@ -3,6 +3,7 @@ title: C
 for: [c, h]
 versions: c
 source: ISO C · cppreference.com
+link: https://en.cppreference.com/w/c
 ---
 # Türler ve sınırlar‖Types and limits
 | tür‖type | bayt‖bytes | printf | aralık‖range |

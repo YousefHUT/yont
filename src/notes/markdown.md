@@ -2,6 +2,7 @@
 title: Markdown
 for: [md, markdown]
 source: CommonMark · GitHub Flavored Markdown
+link: https://github.github.com/gfm/
 ---
 # Yazım‖Syntax
 | yazılan‖you write | olan‖you get |

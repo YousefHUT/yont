@@ -184,6 +184,20 @@ pub fn plan(
             );
             own(Kind::Native { build, find: Find::Path(out), args: Vec::new() })
         }
+        "go" if rest.len() == 2 && rest[0] == "run" => {
+            let name = if cfg!(windows) { "run-go.exe" } else { "run-go" };
+            let out = config::cache_dir().join(name);
+            // İki derleyici de değişkenlerin okunması için iyileştirmeyi ayrı bayrakla kapatır.
+            let flags = if gccgo(&exe) { "-gccgoflags=-g -O0" } else { "-gcflags=all=-N -l" };
+            let build = format!(
+                "{} build {} -o {} {}",
+                quote(&exe.to_string_lossy()),
+                quote(flags),
+                quote(&out.to_string_lossy()),
+                quote(&rest[1])
+            );
+            own(Kind::Native { build, find: Find::Path(out), args: Vec::new() })
+        }
         // Makefile ne derlediğini söylemez; çıkan program klasörde aranır.
         "make" if rest.is_empty() && file.is_some_and(compiled) => own(Kind::Native {
             build: quote(&exe.to_string_lossy()),
@@ -233,6 +247,19 @@ pub fn plan(
 fn output(cmd: &mut Command) -> Option<String> {
     let o = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// `go` komutu GCC'nin derleyicisini mi kullanıyor. Yanıt programın yoluna göre saklanır.
+fn gccgo(exe: &Path) -> bool {
+    /// Bilinen `go` programları.
+    static SEEN: std::sync::Mutex<Vec<(PathBuf, bool)>> = std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap();
+    if let Some(x) = seen.iter().find(|x| x.0 == exe) {
+        return x.1;
+    }
+    let yes = output(Command::new(exe).arg("version")).is_some_and(|t| t.contains("gccgo"));
+    seen.push((exe.into(), yes));
+    yes
 }
 
 /// Derlenen dillerin kaynak dosyası.
@@ -443,6 +470,13 @@ pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result
                 set(format!("add-auto-load-safe-path {}", etc.display()));
                 cmd.push(format!("--directory={}", etc.display()).into());
                 vars.push(("PYTHONPATH".to_string(), etc.into_os_string()));
+            }
+        }
+        if matches!(&p.kind, Kind::Native { build, .. } if build.contains("-gccgoflags")) {
+            let script = config::cache_dir().join("gdb-go.py");
+            let _ = std::fs::create_dir_all(config::cache_dir());
+            if std::fs::write(&script, include_str!("gdb_go.py")).is_ok() {
+                cmd.extend(["-iex".into(), format!("source {}", script.display()).into()]);
             }
         }
         let adapter = Adapter { cmd, dir: p.dir.clone(), env: vars, port: None };
@@ -742,6 +776,7 @@ pub fn supports(ext: &str) -> bool {
             | "hh"
             | "hxx"
             | "ino"
+            | "go"
             | "asm"
             | "nasm"
             | "fasm"

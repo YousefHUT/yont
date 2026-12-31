@@ -3,6 +3,7 @@ title: Arduino
 for: [ino, pde, cpp, h]
 library: [arduino]
 source: docs.arduino.cc
+link: https://docs.arduino.cc/language-reference/
 ---
 # Bacaklar ve zaman‖Pins and time
 | kod‖code | ne yapar‖what it does |

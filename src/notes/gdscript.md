@@ -3,6 +3,7 @@ title: GDScript
 for: [gd]
 versions: godot
 source: docs.godotengine.org
+link: https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_basics.html
 ---
 # Dil‖Language
 | kod‖code | ne‖what |

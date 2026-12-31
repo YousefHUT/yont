@@ -2,6 +2,7 @@
 title: Git
 for: [gitignore, gitattributes, gitconfig]
 source: git-scm.com/docs
+link: https://git-scm.com/docs
 ---
 # Her gün‖Every day
 | komut‖command | ne yapar‖what it does |

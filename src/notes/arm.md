@@ -2,6 +2,7 @@
 title: ARM 32
 for: [arm, cortex-m]
 source: Arm ARM (ARMv7) · AAPCS32
+link: https://developer.arm.com/documentation/ddi0406/latest/
 ---
 # Yazmaçlar‖Registers
 | ad‖name | öteki adı‖other name | görevi‖role | çağrıda korunur‖kept over a call |

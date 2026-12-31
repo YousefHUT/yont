@@ -118,6 +118,8 @@ pub struct Note {
     libraries: Vec<String>,
     /// Dayandığı belge.
     pub source: String,
+    /// Resmî belgenin adresi.
+    pub link: String,
     /// Sürüm etiketlerinin hangi dile ait olduğu; projenin sürümü buna göre okunur.
     pub versions: String,
     /// Sayfaları.
@@ -223,6 +225,8 @@ pub fn parse(id: &str, text: &str, english: bool) -> Note {
                 "library" => n.libraries = list(v),
                 "source" => n.source = pick(v, english),
                 "versions" => n.versions = v.into(),
+                // Yalnızca web adresi: projeden gelen not başka bir şey açtıramaz.
+                "link" if v.starts_with("https://") => n.link = v.into(),
                 _ => {}
             }
         }

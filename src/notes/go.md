@@ -3,6 +3,7 @@ title: Go
 for: [go]
 versions: go
 source: go.dev/ref/spec · go.dev/doc/devel/release
+link: https://go.dev/doc/
 ---
 # Dilim, eşlem, metin‖Slices, maps, text
 | kod‖code | ne yapar‖what it does |

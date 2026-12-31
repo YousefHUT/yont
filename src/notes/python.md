@@ -3,6 +3,7 @@ title: Python
 for: [py, pyi, pyw]
 versions: python
 source: docs.python.org
+link: https://docs.python.org/3/
 ---
 # Metin ve biçim‖Text and format
 | kod‖code | sonuç‖result |

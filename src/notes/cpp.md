@@ -3,6 +3,7 @@ title: C++
 for: [cpp, cc, cxx, hpp, hh, hxx]
 versions: c++
 source: ISO C++ · cppreference.com
+link: https://en.cppreference.com/w/cpp
 ---
 # Kaplar‖Containers
 | kap‖container | ne zaman‖when |

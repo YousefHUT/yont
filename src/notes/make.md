@@ -2,6 +2,7 @@
 title: Makefile
 for: [makefile, mk]
 source: GNU Make Manual
+link: https://www.gnu.org/software/make/manual/make.html
 ---
 # Kurallar‖Rules
 `hedef: gerekenler`‖`target: needs`

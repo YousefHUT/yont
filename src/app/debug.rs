@@ -190,7 +190,12 @@ fn read_vars(body: &Value) -> Vec<Var> {
         ..Default::default()
     };
     // Çok büyük listelerin yalnızca başı gösterilir.
-    body["variables"].as_array().into_iter().flatten().take(1000).map(one).collect()
+    let all = body["variables"].as_array().into_iter().flatten();
+    // gcc-go'nun adsız dönüş değerleri (`$ret0`) kaynakta yazmaz.
+    all.filter(|v| !v["name"].as_str().is_some_and(|n| n.starts_with("$ret")))
+        .take(1000)
+        .map(one)
+        .collect()
 }
 
 impl App {

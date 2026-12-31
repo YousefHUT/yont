@@ -3,6 +3,7 @@ title: JavaScript
 for: [js, mjs, cjs, jsx, ts, mts, cts, tsx]
 versions: ecmascript
 source: MDN · ECMA-262 · typescriptlang.org
+link: https://developer.mozilla.org/en-US/docs/Web/JavaScript
 ---
 # Diziler‖Arrays
 | kod‖code | ne yapar‖what it does |

@@ -159,6 +159,7 @@ Error	Fehler	Error	Erreur	Erro	Ошибка	错误	エラー
 Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jour	Tudo está atualizado	Всё уже обновлено	全部已是最新	すべて最新です
 Exit code {code} · {time}	Exit-Code {code} · {time}	Código de salida {code} · {time}	Code de sortie {code} · {time}	Código de saída {code} · {time}	Код выхода {code} · {time}	退出代码 {code} · {time}	終了コード {code} · {time}
 F2 edit	F2 bearbeiten	F2 editar	F2 modifier	F2 editar	F2 изменить	F2 编辑	F2 編集
+F3 docs	F3 Doku	F3 documentación	F3 doc	F3 documentação	F3 документация	F3 文档	F3 ドキュメント
 File not found: {}	Datei nicht gefunden: {}	Archivo no encontrado: {}	Fichier introuvable : {}	Arquivo não encontrado: {}	Файл не найден: {}	找不到文件:{}	ファイルが見つかりません: {}
 FILE[:LINE[:COLUMN]]	DATEI[:ZEILE[:SPALTE]]	ARCHIVO[:LÍNEA[:COLUMNA]]	FICHIER[:LIGNE[:COLONNE]]	ARQUIVO[:LINHA[:COLUNA]]	ФАЙЛ[:СТРОКА[:СТОЛБЕЦ]]	文件[:行[:列]]	ファイル[:行[:列]]
 Files to scan: {}	Zu durchsuchende Dateien: {}	Archivos por analizar: {}	Fichiers à analyser : {}	Arquivos para analisar: {}	Файлов для анализа: {}	待扫描文件:{}	調べるファイル: {}

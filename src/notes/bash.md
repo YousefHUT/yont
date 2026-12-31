@@ -3,6 +3,7 @@ title: Bash
 for: [sh, bash]
 versions: bash
 source: GNU Bash Reference Manual
+link: https://www.gnu.org/software/bash/manual/bash.html
 ---
 # Değişken ve tırnak‖Variables and quotes
 | kod‖code | ne‖what |

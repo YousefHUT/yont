@@ -3,6 +3,7 @@ title: C kitaplığı‖C library
 for: [c, h]
 library: [stdio, stdlib, string, math, ctype, time, errno]
 source: ISO C · man7.org
+link: https://en.cppreference.com/w/c/header
 ---
 # Metin ve bellek‖Text and memory
 | kod‖code | ne yapar‖what it does |

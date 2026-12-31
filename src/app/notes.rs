@@ -19,6 +19,8 @@ pub struct View {
     pages: Vec<(String, Page)>,
     /// Sayfaların ait olduğu notlar; düzenlerken kullanılır.
     owners: Vec<(String, Option<std::path::PathBuf>, String)>,
+    /// Sayfaların dayandığı belgelerin adresleri.
+    links: Vec<String>,
     /// Görünen sayfa.
     pub page: usize,
     /// Seçili satır; süzerken bulunanların içindeki sıra.
@@ -34,16 +36,18 @@ pub struct View {
 impl View {
     /// Notların sayfalarını sıraya dizer ve imleçteki sözcüğün satırını seçer.
     fn new(list: Vec<Note>, word: Option<&str>) -> Self {
-        let (mut pages, mut owners) = (Vec::new(), Vec::new());
+        let (mut pages, mut owners, mut links) = (Vec::new(), Vec::new(), Vec::new());
         for n in list {
             for p in n.pages {
                 pages.push((n.title.clone(), p));
                 owners.push((n.id.clone(), n.path.clone(), n.versions.clone()));
+                links.push(n.link.clone());
             }
         }
         let mut v = Self {
             pages,
             owners,
+            links,
             page: 0,
             sel: 0,
             query: String::new(),
@@ -198,6 +202,14 @@ impl App {
         self.open(&p, None);
     }
 
+    /// Notun dayandığı resmî belgeyi tarayıcıda açar.
+    pub fn note_docs(&mut self) {
+        let Some(Overlay::Note(v)) = &self.overlay else { return };
+        let Some(l) = v.links.get(v.page).filter(|l| !l.is_empty()).cloned() else { return };
+        self.overlay = None;
+        self.open_url(&l);
+    }
+
     /// Seçili satırın kodunu panoya kopyalar ya da imlece yazar.
     pub fn note_use(&mut self, insert: bool) {
         let Some(Overlay::Note(v)) = &self.overlay else { return };
@@ -227,6 +239,7 @@ impl App {
             KeyCode::Enter => self.note_use(!plain),
             KeyCode::Tab => self.note_use(true),
             KeyCode::F(2) => self.note_edit(),
+            KeyCode::F(3) => self.note_docs(),
             KeyCode::Up => v.step(false),
             KeyCode::Down => v.step(true),
             KeyCode::Left | KeyCode::PageUp => v.turn(-1),
@@ -342,8 +355,12 @@ impl App {
             (s!("Enter kopyala", "Enter copy"), Act::NoteUse(false)),
             (s!("Tab ekle", "Tab insert"), Act::NoteUse(true)),
             (s!("F2 düzenle", "F2 edit"), Act::NoteEdit),
+            (s!("F3 belge", "F3 docs"), Act::NoteDocs),
             (s!("yaz: süz", "type to filter"), Act::None),
         ] {
+            if a == Act::NoteDocs && v.links.get(v.page).is_none_or(String::is_empty) {
+                continue;
+            }
             let text = format!(" {s} ");
             if x + text.width() as u16 + 1 > r.right() {
                 break;

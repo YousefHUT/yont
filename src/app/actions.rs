@@ -2094,7 +2094,7 @@ impl App {
     }
 
     /// Adresi tarayıcıda açar; yalnızca bilinen türlere izin verir.
-    fn open_url(&mut self, u: &str) {
+    pub fn open_url(&mut self, u: &str) {
         if !u.starts_with("http://") && !u.starts_with("https://") && !u.starts_with("mailto:") {
             return self.say(
                 Level::Info,
@@ -2747,6 +2747,7 @@ impl App {
             }
             Act::NoteUse(insert) => self.note_use(insert),
             Act::NoteEdit => self.note_edit(),
+            Act::NoteDocs => self.note_docs(),
             Act::SerialPort(p) => self.serial_speed(p),
             Act::SerialOpen(p, n) => self.serial_open(p, n),
             Act::AsmArch(id) => self.asm_set(id),

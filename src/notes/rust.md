@@ -3,6 +3,7 @@ title: Rust
 for: [rs]
 versions: rust
 source: doc.rust-lang.org
+link: https://doc.rust-lang.org/std/
 ---
 # Sahiplik ve türler‖Ownership and types
 | yazım‖syntax | anlamı‖meaning |

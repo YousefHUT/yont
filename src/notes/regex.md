@@ -1,6 +1,7 @@
 ---
 title: Düzenli ifade‖Regular expressions
 source: PCRE2 · docs.rs/regex · MDN
+link: https://docs.rs/regex/latest/regex/#syntax
 ---
 # Yazım‖Syntax
 | kod‖code | eşleşir‖matches |

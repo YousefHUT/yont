@@ -4,6 +4,7 @@ for: [gd]
 library: [node, node2d, node3d, characterbody2d, characterbody3d, control, area2d, area3d, rigidbody2d, rigidbody3d, sprite2d]
 versions: godot
 source: docs.godotengine.org
+link: https://docs.godotengine.org/en/stable/classes/
 ---
 # Yaşam döngüsü ve düğümler‖Life cycle and nodes
 | kod‖code | ne zaman, ne‖when, what |

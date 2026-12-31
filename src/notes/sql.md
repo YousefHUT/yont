@@ -2,6 +2,7 @@
 title: SQL
 for: [sql]
 source: PostgreSQL 18 · SQLite · MySQL 8.4
+link: https://www.postgresql.org/docs/current/sql.html
 ---
 # Sorgu‖Query
 Yazılış sırası; işlenişi FROM WHERE GROUP HAVING SELECT ORDER‖The order you write; it runs FROM WHERE GROUP HAVING SELECT ORDER
