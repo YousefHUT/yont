@@ -328,6 +328,9 @@ impl Default for Clip {
     }
 }
 
+/// Sonra ana iş parçacığında çalışacak iş.
+type Later = Box<dyn FnOnce(&mut App) + Send>;
+
 pub struct App {
     pub root: PathBuf,
     /// Klasör açık değil: yalnızca başlangıç ekranı.
@@ -422,7 +425,11 @@ pub struct App {
     pub tx: Tx,
     high: Highlighter,
     project: Sender<ProjectCmd>,
-    grapher: Sender<graph::Cmd>,
+    /// Graf ilk kullanıldığında kurulmaya başlar; büyük klasörlerde bellek ve işlemci ister.
+    grapher: Option<Sender<graph::Cmd>>,
+    /// Graf hazır olunca yapılacaklar.
+    graph_then: Vec<Later>,
+    scanned: bool,
 }
 
 /// Ev klasörü ve kök dizin gibi yerlerde alt klasörler taranmaz.
@@ -446,11 +453,9 @@ impl App {
             high: Highlighter::spawn(tx.clone(), theme.syntax),
             // Klasörsüz ekranda taranacak bir şey yoktur; kanalın alıcısı hemen düşer.
             project: project::spawn((!empty).then(|| root.clone()), tx.clone()),
-            grapher: if empty {
-                std::sync::mpsc::channel().0
-            } else {
-                graph::spawn(root.clone(), tx.clone())
-            },
+            grapher: None,
+            graph_then: Vec::new(),
+            scanned: false,
             tree: if empty { Tree::empty() } else { Tree::new(&root) },
             folded: false,
             empty,
@@ -615,6 +620,28 @@ impl App {
         };
         let panes = self.panes.iter().map(|p| (p.tabs.len(), p.tabs.get(p.active).map(name)));
         (self.pane, panes.collect())
+    }
+
+    /// Grafı gerekiyorsa kurdurur.
+    pub fn want_graph(&mut self) {
+        if self.empty || self.grapher.is_some() {
+            return;
+        }
+        let g = graph::spawn(self.root.clone(), self.tx.clone());
+        if self.scanned {
+            let _ = g.send(graph::Cmd::Files(self.files.clone()));
+        }
+        self.grapher = Some(g);
+    }
+
+    /// Graf hazırsa `true`; değilse kurdurur ve hazır olunca `then` çalışır.
+    pub fn need_graph(&mut self, then: impl FnOnce(&mut App) + Send + 'static) -> bool {
+        if !self.graph_ready {
+            self.want_graph();
+            self.graph_then.push(Box::new(then));
+            self.say(Level::Info, s!("Graf kuruluyor…", "Building the graph…"));
+        }
+        self.graph_ready
     }
 
     pub fn vertical(&self) -> bool {
@@ -1026,11 +1053,14 @@ impl App {
                 }
             }
             Msg::Files(f) => {
+                self.scanned = true;
                 self.files = f.clone();
                 self.tree.refresh();
                 let new = std::mem::take(&mut self.maybe_new);
                 self.note_changes(new, true);
-                let _ = self.grapher.send(graph::Cmd::Files(f));
+                if let Some(g) = &self.grapher {
+                    let _ = g.send(graph::Cmd::Files(f));
+                }
             }
             Msg::FsChanged(p) => self.fs_changed(p),
             Msg::Search { generation, hits, done } => {
@@ -1059,6 +1089,9 @@ impl App {
             Msg::Graph(g) => {
                 self.graph = g;
                 self.graph_ready = true;
+                for f in std::mem::take(&mut self.graph_then) {
+                    f(self);
+                }
             }
             Msg::Lsp { id, msg } => self.lsp_msg(id, msg),
         }
@@ -1100,8 +1133,10 @@ impl App {
         for c in self.lsp.values_mut().filter(|_| !ours.is_empty()) {
             c.files_changed(&ours);
         }
-        if !rels.is_empty() {
-            let _ = self.grapher.send(graph::Cmd::Changed(rels));
+        if !rels.is_empty()
+            && let Some(g) = &self.grapher
+        {
+            let _ = g.send(graph::Cmd::Changed(rels));
         }
         if git {
             self.refresh_git();

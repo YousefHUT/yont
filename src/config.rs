@@ -289,15 +289,27 @@ impl State {
 }
 
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    write_mode(path, bytes, false)
+    write_mode(path, |w| w.write_all(bytes), false)
 }
 
 /// Yalnızca kullanıcının okuyabileceği dosya: kaydedilmemiş metin gizli bilgi taşıyabilir.
 pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    write_mode(path, bytes, true)
+    write_mode(path, |w| w.write_all(bytes), true)
 }
 
-fn write_mode(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
+/// Büyük içeriği belleğe toplamadan parça parça yazar.
+pub fn write_atomic_with(
+    path: &Path,
+    f: impl FnOnce(&mut dyn Write) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    write_mode(path, f, false)
+}
+
+fn write_mode(
+    path: &Path,
+    fill: impl FnOnce(&mut dyn Write) -> std::io::Result<()>,
+    private: bool,
+) -> std::io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir)?;
     let tmp = dir.join(format!(
@@ -314,9 +326,9 @@ fn write_mode(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
         }
         #[cfg(not(unix))]
         let _ = private;
-        let mut f = o.open(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
+        let mut f = std::io::BufWriter::new(o.open(&tmp)?);
+        fill(&mut f)?;
+        f.into_inner()?.sync_all()?;
         std::fs::rename(&tmp, path)
     })();
     if r.is_err() {

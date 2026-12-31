@@ -253,7 +253,7 @@ fn alt_menu() {
         // Altta yalnızca Menü vardır; panel adları panelin üstündedir.
         let last = last_line(&t);
         assert!(last.starts_with(" Menü  ") && !last.contains("Proje"), "{w}x{h}\n{}", t.screen());
-        assert!(last.contains("Terminal") && last.ends_with("Komutlar"), "{w}x{h}\n{last}");
+        assert!(last.contains("Terminal") && last.ends_with(">_"), "{w}x{h}\n{last}");
         assert!(!t.screen().contains(['«', '»', '≡']));
         assert!(t.screen().contains("Graf") && t.screen().contains("Değişim"), "{}", t.screen());
         row(&mut t, "a.rs");
@@ -356,9 +356,9 @@ fn durum_satiri_dugmeleri() {
     let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 30);
     t.a.open(&t.path("a.rs"), None);
     t.draw();
-    // Terminal, Komutlar'ın hemen solundadır.
-    assert!(last_line(&t).ends_with(" Terminal   Komutlar"), "{}", last_line(&t));
-    t.click_on("Komutlar");
+    // Terminal, komut düğmesinin hemen solundadır.
+    assert!(last_line(&t).ends_with(" Terminal   >_"), "{}", last_line(&t));
+    t.click_on(">_");
     assert!(matches!(t.a.overlay, Some(Overlay::Pick(_))));
     t.keys("esc");
     let hit = |a: &Act| t.a.hits.iter().any(|h| h.1 == Hit::Act(a.clone()) && h.0.y == 29);
@@ -658,6 +658,7 @@ fn graf_ve_baglam() {
         140,
         40,
     );
+    t.a.want_graph();
     t.until("graf", |t| !t.a.graph.edges.is_empty());
     t.a.open(&t.path("src/main.rs"), None);
     t.keys("alt+b");
@@ -1090,4 +1091,25 @@ fn tek_dosya() {
     let a = s.sh.app();
     assert!(!a.empty && a.current_path() == Some(r.join("a.rs")) && a.side());
     assert_eq!(s.sh.apps.len(), 1);
+}
+
+#[test]
+fn graf_istenince_kurulur() {
+    let files = [("a.rs", "fn a() { hesapla_iki(); }\n"), ("b.rs", "pub fn hesapla_iki() {}\n")];
+    let mut t = T::new(&files, 120, 30);
+    t.a.open(&t.path("a.rs"), Some((0, 12)));
+    t.settle();
+    // Kullanılmayan graf bellekte yer tutmaz.
+    assert!(!t.a.graph_ready && t.a.graph.facts.is_empty());
+    // İlk kullanım kurdurur ve iş hazır olunca kendiliğinden tamamlanır.
+    t.keys("f12");
+    t.until("tanım", |t| t.a.current_path() == Some(t.path("b.rs")));
+    assert_eq!(t.a.graph.edges.len(), 1);
+    let mut t = T::new(&files, 120, 30);
+    t.a.open(&t.path("a.rs"), None);
+    t.keys("alt+b");
+    t.until("bağlam", |t| t.toast().contains("Bağlam kopyalandı"));
+    let mut t = T::new(&files, 120, 30);
+    t.keys("alt+4");
+    t.until("panel", |t| t.screen().contains("En bağlantılı"));
 }

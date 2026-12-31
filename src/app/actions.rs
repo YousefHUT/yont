@@ -1705,14 +1705,9 @@ impl App {
     }
 
     fn context(&mut self, file: &str, send: bool) {
-        if !self.graph_ready {
-            return self.say(
-                Level::Info,
-                s!(
-                    "Graf hâlâ kuruluyor, birazdan dene",
-                    "The graph is still building, try again shortly"
-                ),
-            );
+        let again = file.to_string();
+        if !self.need_graph(move |a| a.context(&again, send)) {
+            return;
         }
         let s = self.graph.context(file, self.cfg.baglam_siniri);
         let n = graph::tokens(&s);
@@ -1783,6 +1778,9 @@ impl App {
     /// Sunucu yoksa graftaki tanımlardan bulur.
     fn guess_definition(&mut self) {
         let Some(w) = self.word() else { return };
+        if !self.need_graph(App::guess_definition) {
+            return;
+        }
         let v: Vec<(String, usize, String)> = self
             .graph
             .facts
@@ -1790,8 +1788,8 @@ impl App {
             .flat_map(|(f, x)| {
                 x.symbols
                     .iter()
-                    .filter(|s| s.name == w)
-                    .map(move |s| (f.clone(), s.line, s.sig.clone()))
+                    .filter(|s| *s.name == *w)
+                    .map(move |s| (f.clone(), s.line as usize, s.sig.to_string()))
             })
             .collect();
         match v.as_slice() {

@@ -13,9 +13,9 @@ use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Symbol {
-    pub name: String,
-    pub line: usize,
-    pub sig: String,
+    pub name: Box<str>,
+    pub line: u32,
+    pub sig: Box<str>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -26,6 +26,15 @@ pub struct Facts {
     package: Option<String>,
     /// Dosyada geçen adların kimlikleri (sıralı).
     idents: Vec<u64>,
+}
+
+impl Facts {
+    /// Büyürken ayrılan fazlalığı bırakır; on binlerce dosyada yüzlerce MB tutar.
+    fn tighten(&mut self) {
+        self.symbols.shrink_to_fit();
+        self.imports.shrink_to_fit();
+        self.idents.shrink_to_fit();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -140,8 +149,13 @@ pub fn extract(path: &str, text: &str) -> Facts {
         }
         f.symbols = markdown::headings(text)
             .into_iter()
-            .map(|(n, name, line)| Symbol { sig: format!("{} {name}", "#".repeat(n)), name, line })
+            .map(|(n, name, line)| Symbol {
+                sig: format!("{} {name}", "#".repeat(n)).into(),
+                name: name.into(),
+                line: line as u32,
+            })
             .collect();
+        f.tighten();
         return f;
     }
     let r = rules(l);
@@ -219,7 +233,7 @@ pub fn extract(path: &str, text: &str) -> Facts {
             push_symbol(&mut f, &c, i, t);
         }
     }
-    let own: HashSet<&str> = f.symbols.iter().map(|s| s.name.as_str()).collect();
+    let own: HashSet<&str> = f.symbols.iter().map(|s| &*s.name).collect();
     let mut ids: Vec<u64> = words(text)
         .filter(|w| w.len() >= 4 && !own.contains(w))
         .map(|w| config::hash(w.as_bytes()))
@@ -227,6 +241,7 @@ pub fn extract(path: &str, text: &str) -> Facts {
     ids.sort_unstable();
     ids.dedup();
     f.idents = ids;
+    f.tighten();
     f
 }
 
@@ -236,7 +251,7 @@ fn push_symbol(f: &mut Facts, c: &regex::Captures, line: usize, text: &str) {
         if !KEYWORDS.contains(&name) && !text.starts_with("return ") && !text.starts_with("else ") {
             let sig: String =
                 text.trim_end().trim_end_matches('{').trim_end().chars().take(160).collect();
-            f.symbols.push(Symbol { name: name.into(), line, sig });
+            f.symbols.push(Symbol { name: name.into(), line: line as u32, sig: sig.into() });
         }
     }
 }
@@ -304,7 +319,7 @@ fn expand_use(s: &str, prefix: &str, out: &mut Vec<String>) {
 }
 
 impl<'a> Index<'a> {
-    fn new(facts: &'a BTreeMap<String, Facts>) -> Self {
+    fn new(facts: &'a BTreeMap<String, Arc<Facts>>) -> Self {
         let mut ix = Self {
             files: HashSet::new(),
             by_name: HashMap::new(),
@@ -591,12 +606,12 @@ pub enum Rel {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Edge {
-    pub from: String,
-    pub to: String,
+    pub from: Arc<str>,
+    pub to: Arc<str>,
     pub rel: Rel,
     /// Bağın kurulduğu satır (kaynak dosyada).
     pub line: usize,
-    pub detail: String,
+    pub detail: Box<str>,
     pub guess: bool,
 }
 
@@ -613,21 +628,31 @@ pub struct Neighbor {
 
 #[derive(Default)]
 pub struct Graph {
-    pub facts: BTreeMap<String, Facts>,
+    pub facts: BTreeMap<String, Arc<Facts>>,
     pub edges: Vec<Edge>,
-    from: HashMap<String, Vec<usize>>,
-    to: HashMap<String, Vec<usize>>,
+    from: HashMap<Arc<str>, Vec<u32>>,
+    to: HashMap<Arc<str>, Vec<u32>>,
     /// Okunan graphify çıktısı: `Some(true)` güncel, `Some(false)` eski.
     pub graphify: Option<bool>,
 }
 
 impl Graph {
     pub fn build(
-        facts: BTreeMap<String, Facts>,
+        facts: BTreeMap<String, Arc<Facts>>,
         together: &[(String, String, u32)],
         extra: &[Edge],
     ) -> Self {
         let mut edges: Vec<Edge> = Vec::new();
+        // Aynı dosya adı bütün bağlarda tek kopyadır.
+        let mut names: HashMap<String, Arc<str>> = HashMap::new();
+        let mut name = |s: &str| match names.get(s) {
+            Some(n) => n.clone(),
+            None => {
+                let n: Arc<str> = s.into();
+                names.insert(s.into(), n.clone());
+                n
+            }
+        };
         {
             let ix = Index::new(&facts);
             for (p, f) in &facts {
@@ -638,18 +663,18 @@ impl Graph {
                         if to != *p && seen.insert(to.clone()) {
                             let rel = if l == Lang::Md { Rel::Links } else { Rel::Imports };
                             edges.push(Edge {
-                                from: p.clone(),
-                                to,
+                                from: name(p),
+                                to: name(&to),
                                 rel,
                                 line: *line,
-                                detail: String::new(),
+                                detail: "".into(),
                                 guess: false,
                             });
                         }
                     }
                 }
             }
-            let imported: HashSet<(String, String)> =
+            let imported: HashSet<(Arc<str>, Arc<str>)> =
                 edges.iter().map(|e| (e.from.clone(), e.to.clone())).collect();
             // Ad eşleşmesi yalnızca projede tek tanımı olan adlar için kurulur. `push`, `mode` gibi
             // sıradan adlar rastlantı olabilir; onlar için ayrıca içe aktarma bağı aranır.
@@ -677,13 +702,13 @@ impl Graph {
                     if let Some(Some((to, s))) = defs.get(id)
                         && *to != p
                         && family(lang(to)) == family(lang(p))
-                        && (distinct(&s.name) || imported.contains(&(p.clone(), to.to_string())))
+                        && (distinct(&s.name) || imported.contains(&(name(p), name(to))))
                     {
                         edges.push(Edge {
-                            from: p.clone(),
-                            to: to.to_string(),
+                            from: name(p),
+                            to: name(to),
                             rel: Rel::Uses,
-                            line: s.line,
+                            line: s.line as usize,
                             detail: s.name.clone(),
                             guess: true,
                         });
@@ -694,11 +719,11 @@ impl Graph {
         for (a, b, n) in together {
             if facts.contains_key(a) && facts.contains_key(b) {
                 edges.push(Edge {
-                    from: a.clone(),
-                    to: b.clone(),
+                    from: name(a),
+                    to: name(b),
                     rel: Rel::Together,
                     line: 0,
-                    detail: format!("{n} commit"),
+                    detail: format!("{n} commit").into(),
                     guess: true,
                 });
             }
@@ -706,14 +731,15 @@ impl Graph {
         edges.extend(
             extra
                 .iter()
-                .filter(|e| facts.contains_key(&e.from) && facts.contains_key(&e.to))
+                .filter(|e| facts.contains_key(&*e.from) && facts.contains_key(&*e.to))
                 .cloned(),
         );
+        edges.shrink_to_fit();
         let (mut from, mut to) =
-            (HashMap::<String, Vec<usize>>::new(), HashMap::<String, Vec<usize>>::new());
+            (HashMap::<Arc<str>, Vec<u32>>::new(), HashMap::<Arc<str>, Vec<u32>>::new());
         for (i, e) in edges.iter().enumerate() {
-            from.entry(e.from.clone()).or_default().push(i);
-            to.entry(e.to.clone()).or_default().push(i);
+            from.entry(e.from.clone()).or_default().push(i as u32);
+            to.entry(e.to.clone()).or_default().push(i as u32);
         }
         Self { facts, edges, from, to, graphify: None }
     }
@@ -735,7 +761,7 @@ impl Graph {
                     let names: Vec<String> = es
                         .iter()
                         .filter(|e| e.rel == Rel::Uses)
-                        .map(|e| e.detail.clone())
+                        .map(|e| e.detail.to_string())
                         .collect();
                     let mut why: Vec<String> = Vec::new();
                     for e in &es {
@@ -777,24 +803,15 @@ impl Graph {
             });
             v
         };
-        let e = |i: &usize| &self.edges[*i];
+        let e = |i: &u32| &self.edges[*i as usize];
         let incoming = group(
-            ins.iter()
-                .map(e)
-                .filter(|e| e.rel != Rel::Together)
-                .map(|e| (e, e.from.as_str()))
-                .collect(),
+            ins.iter().map(e).filter(|e| e.rel != Rel::Together).map(|e| (e, &*e.from)).collect(),
         );
         let outgoing = group(
             outs.iter()
                 .map(e)
-                .map(|e| (e, e.to.as_str()))
-                .chain(
-                    ins.iter()
-                        .map(e)
-                        .filter(|e| e.rel == Rel::Together)
-                        .map(|e| (e, e.from.as_str())),
-                )
+                .map(|e| (e, &*e.to))
+                .chain(ins.iter().map(e).filter(|e| e.rel == Rel::Together).map(|e| (e, &*e.from)))
                 .collect(),
         );
         (incoming, outgoing)
@@ -833,7 +850,7 @@ impl Graph {
         let sigs = |f: &Facts, only: Option<&[String]>, max: usize| -> String {
             f.symbols
                 .iter()
-                .filter(|s| only.is_none_or(|o| o.contains(&s.name)))
+                .filter(|s| only.is_none_or(|o| o.iter().any(|n| **n == *s.name)))
                 .take(max)
                 .map(|s| {
                     f!(
@@ -961,11 +978,11 @@ pub fn load_graphify(path: &Path) -> Option<(Vec<Edge>, Option<String>)> {
             let tag =
                 if guess { format!(" [{}]", l.confidence.to_lowercase()) } else { String::new() };
             Some(Edge {
-                from: fa,
-                to: fb,
+                from: fa.into(),
+                to: fb.into(),
                 rel: Rel::Graphify,
                 line: line.saturating_sub(1),
-                detail: format!("{} → {}{tag}", a.label, b.label),
+                detail: format!("{} → {}{tag}", a.label, b.label).into(),
                 guess,
             })
         })
@@ -986,13 +1003,29 @@ const CACHE_VERSION: u32 = 2;
 #[derive(Default, Serialize, Deserialize)]
 struct Cache {
     version: u32,
-    files: BTreeMap<String, (u64, Facts)>,
+    files: BTreeMap<String, (u64, Arc<Facts>)>,
 }
 
 fn stamp(p: &Path) -> Option<u64> {
     let m = std::fs::metadata(p).ok()?;
     let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos() as u64;
     (m.len() <= 2 << 20).then_some(t ^ m.len().rotate_left(40))
+}
+
+/// Bir aydır açılmamış projelerin önbelleğini siler; kullanılanın tarihini yeniler.
+fn clean_cache(used: &Path) {
+    let now = std::time::SystemTime::now();
+    if let Ok(f) = std::fs::File::options().append(true).open(used) {
+        let _ = f.set_modified(now);
+    }
+    let old = std::time::Duration::from_secs(30 * 86400);
+    for e in used.parent().and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten() {
+        let age =
+            e.metadata().and_then(|m| m.modified()).ok().and_then(|t| now.duration_since(t).ok());
+        if e.path().extension().is_some_and(|x| x == "json") && age.is_some_and(|a| a > old) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
@@ -1009,6 +1042,10 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
                 .filter(|c: &Cache| c.version == CACHE_VERSION)
                 .unwrap_or_default();
             cache.version = CACHE_VERSION;
+            for (_, f) in cache.files.values_mut() {
+                Arc::get_mut(f).expect("yeni okundu").tighten();
+            }
+            clean_cache(&file);
             let mut files: Arc<Vec<String>> = Arc::default();
             let mut together: Option<Vec<(String, String, u32)>> = None;
             let mut extra: Option<(Vec<Edge>, Option<String>)> = None;
@@ -1059,10 +1096,11 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
                     continue;
                 }
                 let mut facts = BTreeMap::new();
+                let none = Arc::new(Facts::default());
                 let mut fresh = 0;
                 for f in files.iter().filter(|f| !secret(f)) {
                     if lang(f).is_none() {
-                        facts.insert(f.clone(), Facts::default());
+                        facts.insert(f.clone(), none.clone());
                         continue;
                     }
                     let p = root.join(f);
@@ -1071,7 +1109,7 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
                     let v = hit.unwrap_or_else(|| {
                         fresh += 1;
                         let v = std::fs::read(&p)
-                            .map(|b| extract(f, &String::from_utf8_lossy(&b)))
+                            .map(|b| Arc::new(extract(f, &String::from_utf8_lossy(&b))))
                             .unwrap_or_default();
                         cache.files.insert(f.clone(), (st, v.clone()));
                         v
@@ -1079,10 +1117,10 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
                     facts.insert(f.clone(), v);
                 }
                 cache.files.retain(|k, _| facts.contains_key(k));
-                if fresh > 0
-                    && let Ok(b) = serde_json::to_vec(&cache)
-                {
-                    let _ = config::write_atomic(&file, &b);
+                if fresh > 0 {
+                    let _ = config::write_atomic_with(&file, |w| {
+                        serde_json::to_writer(w, &cache).map_err(Into::into)
+                    });
                 }
                 let mut g = Graph::build(
                     facts,
@@ -1104,6 +1142,12 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
                 if out.send(Msg::Graph(Arc::new(g))).is_err() {
                     return;
                 }
+                // Kurarken kullanılan geçici bellek sisteme geri verilir.
+                #[cfg(all(target_os = "linux", target_env = "gnu"))]
+                // SAFETY: malloc_trim her iş parçacığından çağrılabilir.
+                unsafe {
+                    libc::malloc_trim(0);
+                }
             }
         })
         .expect("iş parçacığı");
@@ -1115,20 +1159,24 @@ mod tests {
     use super::*;
 
     fn graph(files: &[(&str, &str)]) -> Graph {
-        Graph::build(files.iter().map(|(p, t)| (p.to_string(), extract(p, t))).collect(), &[], &[])
+        Graph::build(
+            files.iter().map(|(p, t)| (p.to_string(), Arc::new(extract(p, t)))).collect(),
+            &[],
+            &[],
+        )
     }
     fn imports(g: &Graph, f: &str) -> Vec<String> {
         let mut v: Vec<_> = g
             .edges
             .iter()
-            .filter(|e| e.from == f && matches!(e.rel, Rel::Imports | Rel::Links))
-            .map(|e| e.to.clone())
+            .filter(|e| *e.from == *f && matches!(e.rel, Rel::Imports | Rel::Links))
+            .map(|e| e.to.to_string())
             .collect();
         v.sort();
         v
     }
     fn names(g: &Graph, f: &str) -> Vec<String> {
-        g.facts[f].symbols.iter().map(|s| s.name.clone()).collect()
+        g.facts[f].symbols.iter().map(|s| s.name.to_string()).collect()
     }
 
     #[test]
@@ -1270,7 +1318,7 @@ mod tests {
         let (e, c) = load_graphify(&p).unwrap();
         assert_eq!(c.as_deref(), Some("abc"));
         assert_eq!(
-            (e.len(), e[0].line, e[0].guess, e[0].detail.as_str()),
+            (e.len(), e[0].line, e[0].guess, &*e[0].detail),
             (1, 6, true, "A → B [inferred]")
         );
         std::fs::write(&p, "{bozuk").unwrap();

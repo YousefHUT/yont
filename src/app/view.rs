@@ -114,6 +114,10 @@ impl App {
         if self.focus == Focus::Sidebar && !self.side() {
             self.focus = Focus::Editor;
         }
+        let shown = self.side() && self.panel == Panel::Graph;
+        if shown || self.panes.iter().flat_map(|p| &p.tabs).any(|t| matches!(t, Tab::Graph)) {
+            self.want_graph();
+        }
         let tall = self.vertical();
         let full = self.full_menu();
         // Kısa pencerede terminal editörü örter; editöre dönülünce çizilmez, içindekiler çalışır.
@@ -362,9 +366,9 @@ impl App {
         let base = Style::new().bg(t.deep).fg(t.sub);
         fill(c, r, base);
         let vertical = self.layout.as_ref().is_some_and(|l| l.vertical());
-        // Terminal ve Komutlar düğmeleri her genişlikte sağdadır.
+        // Terminal ve komut paleti (`>_`) düğmeleri her genişlikte sağdadır.
         let mut term = s!(" Terminal ", " Terminal ");
-        let cmds = s!(" Komutlar ", " Commands ");
+        let cmds = " >_ ";
         let size = |t: &str| (t.width() + cmds.width()) as u16 + 2;
         if size(term) + 8 > r.width {
             term = s!(" Trm ", " Term ");
@@ -376,7 +380,11 @@ impl App {
         let open = self.layout.as_ref().is_some_and(|l| l.terminal.is_some());
         let v = vec![
             (term.into(), if open { on } else { btn }, Act::Cmd(Command::Terminal)),
-            (cmds.into(), btn, Act::Cmd(Command::Palette)),
+            (
+                cmds.into(),
+                btn.fg(t.accent).add_modifier(Modifier::BOLD),
+                Act::Cmd(Command::Palette),
+            ),
         ];
         self.buttons(c, all, v);
         let pos = self.current_doc().map_or(0, |d| {
@@ -1137,7 +1145,7 @@ impl App {
             .graph
             .facts
             .get(&f)
-            .map(|x| x.symbols.iter().map(|s| s.name.clone()).collect())
+            .map(|x| x.symbols.iter().map(|s| s.name.to_string()).collect())
             .unwrap_or_default();
         self.graph_sel = self.graph_sel.min((ins.len() + outs.len()).saturating_sub(1));
         let sel = self.graph_sel;
