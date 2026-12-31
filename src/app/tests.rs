@@ -3134,26 +3134,35 @@ fn input_flow(t: &mut T, file: &str, line: usize, values: &[&str], end: &[&str])
 #[ignore]
 fn debug_zig_program() {
     let src = "const std = @import(\"std\");\n\nconst Tas = struct { ad: []const u8, boy: u32 };\n\nfn topla(v: []const u32, t: Tas) u32 {\n    var s: u32 = t.boy;\n    for (v) |x| s += x;\n    return s;\n}\n\npub fn main() u8 {\n    const v = [_]u32{ 10, 20, 30 };\n    const n = topla(&v, .{ .ad = \"mermer\", .boy = 3 });\n    std.debug.print(\"sonuc {d}\\n\", .{n});\n    return @intCast(n - 60);\n}\n";
-    let mut t = T::new(&[("iki söz/a.zig", src)], 140, 44);
-    let p = t.path("iki söz/a.zig");
-    t.a.open(&p, None);
-    t.draw();
-    t.a.toggle_breakpoint(&p, 7);
-    t.keys("ctrl+f5");
-    stopped_at(&mut t, 8);
-    shows(&mut t, "s = 63");
-    t.click_on("▸ v");
-    shows(&mut t, "[1] = 20");
-    t.click_on("▸ t");
-    shows(&mut t, "ad = \"mermer\"");
-    t.keys("f10");
-    t.within(20, "adım", |t| t.a.debug_stopped());
-    t.keys("f5");
-    t.within(20, "bitiş", |t| !t.a.debugging());
-    t.within(10, "sonuç", |t| {
-        let s = t.a.terms.last().unwrap().screen().contents();
-        s.contains("sonuc 63") && s.contains("Hata kodu 3")
-    });
+    let build = "const std = @import(\"std\");\npub fn build(b: *std.Build) void {\n    const exe = b.addExecutable(.{ .name = \"deneme\", .root_module = b.createModule(.{\n        .root_source_file = b.path(\"src/main.zig\"),\n        .target = b.standardTargetOptions(.{}),\n        .optimize = b.standardOptimizeOption(.{}),\n    }) });\n    b.installArtifact(exe);\n    const run = b.addRunArtifact(exe);\n    b.step(\"run\", \"\").dependOn(&run.step);\n}\n";
+    let files = [("iki söz/a.zig", src), ("proje/build.zig", build), ("proje/src/main.zig", src)];
+    let mut t = T::new(&files, 140, 44);
+    for f in ["iki söz/a.zig", "proje/src/main.zig"] {
+        let p = t.path(f);
+        t.a.open(&p, None);
+        t.draw();
+        t.a.breakpoints.clear();
+        t.a.toggle_breakpoint(&p, 7);
+        t.keys("ctrl+f5");
+        // Projede hangi komut olduğu sorulur; ilki `zig build run`.
+        if f.starts_with("proje") {
+            t.keys("enter");
+        }
+        stopped_at(&mut t, 8);
+        shows(&mut t, "s = 63");
+        t.click_on("▸ v");
+        shows(&mut t, "[1] = 20");
+        t.click_on("▸ t");
+        shows(&mut t, "ad = \"mermer\"");
+        t.keys("f10");
+        t.within(20, "adım", |t| t.a.debug_stopped());
+        t.keys("f5");
+        t.within(20, "bitiş", |t| !t.a.debugging());
+        t.within(10, "sonuç", |t| {
+            let s = t.a.terms.last().unwrap().screen().contents();
+            s.contains("sonuc 63") && s.contains("Hata kodu 3")
+        });
+    }
 }
 
 /// Ruby programı `debug` paketiyle: indirme, girdi, değişken, adım, çıktı. İnternet ister.
@@ -3197,4 +3206,37 @@ fn debug_php_program() {
         &["$s = 6", "$ad = \"mermer\""],
         &["sonuc 6 mermer", "Hata kodu 3"],
     );
+    // Geliştirme sunucusu: her istekte Xdebug yeniden bağlanır.
+    if std::net::TcpListener::bind("127.0.0.1:8000").is_err() {
+        return;
+    }
+    let p = t.path("site/index.php");
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, "<?php\n$q = $_GET['q'] ?? '';\n$n = strlen($q);\necho \"boy $n\";\n")
+        .unwrap();
+    t.a.open(&p, None);
+    t.a.breakpoints.clear();
+    t.a.toggle_breakpoint(&p, 3);
+    t.keys("ctrl+f5");
+    // İlk seçenek siteyi açmak.
+    t.keys("enter");
+    t.within(20, "sunucu", |_| std::net::TcpStream::connect("127.0.0.1:8000").is_ok());
+    for q in ["mermer", "tas"] {
+        let ask = std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            let mut s = std::net::TcpStream::connect("127.0.0.1:8000").unwrap();
+            write!(s, "GET /?q={q} HTTP/1.0\r\n\r\n").unwrap();
+            let mut all = String::new();
+            s.read_to_string(&mut all).unwrap();
+            all
+        });
+        stopped_at(&mut t, 4);
+        shows(&mut t, &format!("$n = {}", q.len()));
+        t.keys("f5");
+        t.within(20, "yanıt", |_| ask.is_finished());
+        assert!(ask.join().unwrap().ends_with(&format!("boy {}", q.len())));
+        assert!(t.a.debugging(), "{}", t.screen());
+    }
+    t.keys("shift+f5");
+    t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
 }
