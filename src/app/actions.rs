@@ -2715,6 +2715,8 @@ impl App {
             Act::RunChoice(i) => self.run_choice(i),
             Act::ManageItem(p) => self.manage_item(p),
             Act::PythonSet(p) => self.python_set(p),
+            Act::PythonBroken(p) => self.python_broken(p),
+            Act::PythonRepair(e, b) => self.python_repair(e, b),
             Act::PythonNew => self.python_new(),
             Act::PythonName(p) => self.python_ask_name(p),
             Act::PythonAsk => self.python_ask_path(),

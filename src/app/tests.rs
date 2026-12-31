@@ -1871,8 +1871,12 @@ fn vim_with_mouse_and_settings() {
 fn python_button_leaves_bar_alone() {
     let mut t = T::new(&[("a.py", "x = 1\n")], 140, 30);
     t.a.open(&t.path("a.py"), None);
-    t.a.pythons =
-        vec![crate::python::Python { path: t.path("yok"), version: "3.1".into(), env: None }];
+    t.a.pythons = vec![crate::python::Python {
+        path: t.path("yok"),
+        version: "3.1".into(),
+        env: None,
+        missing: None,
+    }];
     t.settle();
     let act = Hit::Act(Act::Cmd(Command::PythonEnv));
     let button = t.a.hits.iter().find(|h| h.1 == act).unwrap().0;
@@ -2029,4 +2033,28 @@ fn project_bar() {
     t.a.state.sidebar_width = Some(22);
     t.draw();
     assert!(bar(&t).contains("+▫ +▸ ○ −"), "{}", bar(&t));
+}
+
+/// Python'u silinmiş ortam durum satırında uyarıyla durur, listede nedeni yazar ve onarılır.
+#[cfg(unix)]
+#[test]
+fn broken_venv_in_menu() {
+    let mut t = T::new(&[("a.py", "x = 1\n"), (".venv/pyvenv.cfg", "version = 3.0.9\n")], 140, 30);
+    std::fs::create_dir(t.path(".venv/bin")).unwrap();
+    std::os::unix::fs::symlink("/yok/python3.0", t.path(".venv/bin/python")).unwrap();
+    t.a.open(&t.path("a.py"), None);
+    t.until("uyarı", |t| {
+        t.draw();
+        last_line(t).contains("⚠ Python 3.0.9 (.venv)")
+    });
+    // Bozuk ortam çalıştırmada ve terminalde kullanılmaz.
+    assert!(t.a.python_path().is_none() && t.a.python_vars().is_empty());
+    t.a.run(Command::PythonEnv);
+    t.within(30, "liste", |t| t.a.overlay.is_some());
+    t.draw();
+    assert!(t.screen().contains("bozuk: /yok/python3.0 yok"), "{}", t.screen());
+    t.keys("enter");
+    // 3.0 kurulu olamaz: ne gerektiği yazar, yeni ortam yolu açık kalır.
+    let s = t.screen();
+    assert!(s.contains("Python 3.0 kurulmalı") && s.contains("Sanal ortam oluştur"), "{s}");
 }

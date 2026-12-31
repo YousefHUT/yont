@@ -150,6 +150,10 @@ pub enum Act {
     ManageItem(PathBuf),
     /// Python'u seçer; `None` seçimi kaldırır.
     PythonSet(Option<PathBuf>),
+    /// Python'u silinmiş ortam için seçenekleri açar.
+    PythonBroken(PathBuf),
+    /// Ortamı verilen Python'a bağlar: (ortamdaki program, kurulu Python).
+    PythonRepair(PathBuf, PathBuf),
     /// Yeni sanal ortamın sürümünü sorar.
     PythonNew,
     /// Verilen sürümle kurulacak ortamın adını sorar.

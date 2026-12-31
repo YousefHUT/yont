@@ -41,6 +41,7 @@ Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	С�
 binary	binär	binario	binaire	binário	двоичный	二进制	バイナリ
 Branch name	Branch-Name	Nombre de la rama	Nom de la branche	Nome da branch	Имя ветки	分支名称	ブランチ名
 Branch: {n}	Branch: {n}	Rama: {n}	Branche : {n}	Branch: {n}	Ветка: {n}	分支:{n}	ブランチ: {n}
+broken: {base} is missing	defekt: {base} fehlt	roto: falta {base}	cassé : {base} est absent	quebrado: falta {base}	повреждено: нет {base}	已损坏:缺少 {base}	破損: {base} がありません
 Build	Bauen	Compilar	Compiler	Compilar	Собрать	构建	ビルド
 Build and run	Bauen und ausführen	Compilar y ejecutar	Compiler et exécuter	Compilar e executar	Собрать и запустить	构建并运行	ビルドして実行
 Build and upload	Bauen und hochladen	Compilar y subir	Compiler et téléverser	Compilar e enviar	Собрать и загрузить	构建并上传	ビルドして書き込み
@@ -89,6 +90,7 @@ Could not open the terminal ({shell}): {e}	Terminal konnte nicht geöffnet werde
 Could not read the address	Adresse nicht lesbar	No se entendió la dirección	Adresse illisible	Não foi possível ler o endereço	Адрес не распознан	无法识别该地址	アドレスを読み取れません
 Could not read the settings file, using defaults: {}	Einstellungsdatei nicht lesbar, Standardwerte werden verwendet: {}	No se pudo leer el archivo de ajustes, se usan los valores predeterminados: {}	Fichier de réglages illisible, valeurs par défaut utilisées : {}	Não foi possível ler as configurações, usando os padrões: {}	Не удалось прочитать настройки, используются стандартные: {}	无法读取设置文件,使用默认值:{}	設定ファイルを読めないため既定値を使います: {}
 Could not rename: {}	Umbenennen fehlgeschlagen: {}	No se pudo renombrar: {}	Impossible de renommer : {}	Não foi possível renomear: {}	Не удалось переименовать: {}	无法重命名:{}	名前を変更できません: {}
+Could not repair it: {e}	Reparatur fehlgeschlagen: {e}	No se pudo reparar: {e}	Réparation impossible : {e}	Não foi possível reparar: {e}	Не удалось исправить: {e}	无法修复:{e}	修復できませんでした: {e}
 Could not revert: the file changed or its encoding does not fit	Zurücksetzen fehlgeschlagen: Datei geändert oder Kodierung passt nicht	No se pudo revertir: el archivo cambió o su codificación no sirve	Annulation impossible : le fichier a changé ou son encodage ne convient pas	Não foi possível reverter: o arquivo mudou ou a codificação não serve	Не удалось вернуть: файл изменился или кодировка не подходит	无法还原:文件已更改或编码不适用	元に戻せません: ファイルが変更されたか、文字コードが合いません
 Could not revert: {}	Zurücksetzen fehlgeschlagen: {}	No se pudo revertir: {}	Annulation impossible : {}	Não foi possível reverter: {}	Не удалось вернуть: {}	无法还原:{}	元に戻せません: {}
 Could not run: {e}	Konnte nicht ausgeführt werden: {e}	No se pudo ejecutar: {e}	Exécution impossible : {e}	Não foi possível executar: {e}	Не удалось запустить: {e}	无法运行:{e}	実行できませんでした: {e}
@@ -188,6 +190,7 @@ Info	Info	Info	Infos	Info	Сведения	信息	情報
 Inside the program, F1 lists every shortcut.	Im Programm zeigt F1 alle Tastenkürzel.	Dentro del programa, F1 muestra todos los atajos.	Dans le programme, F1 liste tous les raccourcis.	Dentro do programa, F1 lista todos os atalhos.	В программе F1 показывает все сочетания клавиш.	在程序中按 F1 可查看全部快捷键。	プログラム内で F1 を押すと全ショートカットを表示します。
 Install	Installieren	Instalar	Installer	Instalar	Установить	安装	インストール
 Install on the device	Auf dem Gerät installieren	Instalar en el dispositivo	Installer sur l'appareil	Instalar no dispositivo	Установить на устройство	安装到设备	端末にインストール
+Install Python {version} to repair it	Zum Reparieren Python {version} installieren	Instala Python {version} para repararlo	Installez Python {version} pour le réparer	Instale o Python {version} para repará-lo	Для исправления установите Python {version}	需安装 Python {version} 才能修复	修復するには Python {version} をインストールしてください
 Install the packages in requirements.txt into the new environment?	Pakete aus requirements.txt in der neuen Umgebung installieren?	¿Instalar los paquetes de requirements.txt en el nuevo entorno?	Installer les paquets de requirements.txt dans le nouvel environnement ?	Instalar os pacotes de requirements.txt no novo ambiente?	Установить пакеты из requirements.txt в новое окружение?	要将 requirements.txt 中的包安装到新环境吗?	requirements.txt のパッケージを新しい環境にインストールしますか?
 Invalid regular expression	Ungültiger regulärer Ausdruck	Expresión regular no válida	Expression régulière invalide	Expressão regular inválida	Неверное регулярное выражение	正则表达式无效	正規表現が正しくありません
 JSON error, line {}, column {}:\n{e}	JSON-Fehler, Zeile {}, Spalte {}:\n{e}	Error de JSON, línea {}, columna {}:\n{e}	Erreur JSON, ligne {}, colonne {} :\n{e}	Erro de JSON, linha {}, coluna {}:\n{e}	Ошибка JSON, строка {}, столбец {}:\n{e}	JSON 错误,第 {} 行第 {} 列:\n{e}	JSON エラー、{} 行 {} 列:\n{e}
@@ -334,6 +337,7 @@ Rename needs a running language server	Umbenennen benötigt einen laufenden Spra
 Rename	Umbenennen	Renombrar	Renommer	Renomear	Переименовать	重命名	名前を変更
 Rename…	Umbenennen…	Renombrar…	Renommer…	Renomear…	Переименовать…	重命名…	名前を変更…
 Reopen the last window where you left off	Letztes Fenster dort öffnen, wo du aufgehört hast	Reabre la última ventana donde la dejaste	Rouvre la dernière fenêtre là où vous l'avez laissée	Reabre a última janela de onde você parou	Открыть последнее окно с того же места	从上次离开的位置重新打开最后的窗口	最後のウィンドウを前回の状態で開く
+Repair with {} (packages stay)	Mit {} reparieren (Pakete bleiben)	Reparar con {} (los paquetes se conservan)	Réparer avec {} (les paquets restent)	Reparar com {} (os pacotes permanecem)	Исправить с {} (пакеты останутся)	使用 {} 修复(保留已装包)	{} で修復(パッケージは残ります)
 Replace	Ersetzen	Reemplazar	Remplacer	Substituir	Заменить	替换	置換
 Replaced {n} times	{n}-mal ersetzt	{n} reemplazos	{n} remplacements	{n} substituições	Замен: {n}	已替换 {n} 处	{n} 件置換しました
 Restore	Wiederherstellen	Restaurar	Restaurer	Restaurar	Восстановить	恢复	復元
@@ -410,6 +414,7 @@ Terminal	Terminal	Terminal	Terminal	Terminal	Терминал	终端	ターミ�
 Term	Term	Term	Term	Term	Терм	终端	端末
 Text or hex bytes: 7f 45 4c	Text oder Hex-Bytes: 7f 45 4c	Texto o bytes hex: 7f 45 4c	Texte ou octets hexadécimaux : 7f 45 4c	Texto ou bytes hex: 7f 45 4c	Текст или байты: 7f 45 4c	文本或十六进制字节:7f 45 4c	テキストまたは 16 進バイト: 7f 45 4c
 That is a folder, add a file name	Das ist ein Ordner, gib einen Dateinamen an	Es una carpeta, añade un nombre de archivo	C'est un dossier, ajoutez un nom de fichier	Isso é uma pasta, adicione um nome de arquivo	Это папка, добавьте имя файла	这是文件夹,请加上文件名	それはフォルダーです。ファイル名を加えてください
+the environment was made with {old}, the selected one is {new}	die Umgebung wurde mit {old} erstellt, gewählt ist {new}	el entorno se creó con {old}, el elegido es {new}	l'environnement a été créé avec {old}, le choix est {new}	o ambiente foi criado com {old}, o escolhido é {new}	окружение создано с {old}, выбран {new}	环境由 {old} 创建,所选为 {new}	環境は {old} で作成、選択は {new} です
 The file changed meanwhile, diff refreshed	Die Datei wurde inzwischen geändert, Diff aktualisiert	El archivo cambió mientras tanto; diferencias actualizadas	Le fichier a changé entre-temps, diff actualisé	O arquivo mudou nesse meio-tempo, diff atualizado	Файл тем временем изменился, различия обновлены	文件已在此期间更改,差异已刷新	その間にファイルが変更されたため、差分を更新しました
 The file is empty	Die Datei ist leer	El archivo está vacío	Le fichier est vide	O arquivo está vazio	Файл пуст	文件为空	ファイルは空です
 The name must be a single folder name	Der Name muss ein einzelner Ordnername sein	El nombre debe ser un solo nombre de carpeta	Le nom doit être un simple nom de dossier	O nome deve ser um único nome de pasta	Имя должно быть именем одной папки	名称必须是单个文件夹名	名前は 1 つのフォルダー名にしてください
@@ -436,6 +441,7 @@ This command needs an open file	Dieser Befehl braucht eine offene Datei	Este com
 This file is open read-only	Diese Datei ist schreibgeschützt geöffnet	Este archivo está abierto en solo lectura	Ce fichier est ouvert en lecture seule	Este arquivo está aberto somente para leitura	Файл открыт только для чтения	此文件以只读方式打开	このファイルは読み取り専用です
 This is not a Git repository.	Dies ist kein Git-Repository.	Esto no es un repositorio Git.	Ce n'est pas un dépôt Git.	Isto não é um repositório Git.	Это не репозиторий Git.	这不是 Git 仓库。	Git リポジトリではありません。
 This is not a Git repository	Dies ist kein Git-Repository	Esto no es un repositorio Git	Ce n'est pas un dépôt Git	Isto não é um repositório Git	Это не репозиторий Git	这不是 Git 仓库	Git リポジトリではありません
+This is not a virtual environment	Das ist keine virtuelle Umgebung	Esto no es un entorno virtual	Ce n'est pas un environnement virtuel	Isto não é um ambiente virtual	Это не виртуальное окружение	这不是虚拟环境	これは仮想環境ではありません
 This kind of address cannot be opened: {u}	Diese Art von Adresse kann nicht geöffnet werden: {u}	Este tipo de dirección no se puede abrir: {u}	Ce type d'adresse ne peut pas être ouvert : {u}	Este tipo de endereço não pode ser aberto: {u}	Адрес такого вида открыть нельзя: {u}	无法打开此类地址:{u}	この種類のアドレスは開けません: {u}
 This name is already in use	Dieser Name wird bereits verwendet	Este nombre ya está en uso	Ce nom est déjà utilisé	Este nome já está em uso	Это имя уже занято	此名称已被使用	この名前はすでに使われています
 To file end	Bis Dateiende	Hasta el fin del archivo	Jusqu'à la fin du fichier	Até o fim do arquivo	До конца файла	到文件末尾	ファイル末尾まで

@@ -18,12 +18,15 @@ pub struct Python {
     pub version: String,
     /// Sanal ortamsa klasörünün adı.
     pub env: Option<String>,
+    /// Ortam bozuksa: kurulduğu, artık bulunmayan Python.
+    pub missing: Option<PathBuf>,
 }
 
 impl Python {
     /// Durum satırında ve listede görünen ad.
     pub fn label(&self) -> String {
-        let v = format!("Python {}", self.version);
+        let sign = if self.missing.is_some() { "⚠ " } else { "" };
+        let v = format!("{sign}Python {}", self.version);
         match &self.env {
             Some(e) => format!("{} ({e})", v.trim_end()),
             None => v.trim_end().into(),
@@ -59,6 +62,80 @@ fn cfg_version(env: &Path) -> Option<String> {
     Some(n.join("."))
 }
 
+/// Ortamın dayandığı Python silinmişse yolu. Sistem Python'u yükselince eski ortamlar böyle bozulur.
+fn missing_base(exe: &Path) -> Option<PathBuf> {
+    if !exe.is_file() {
+        // `python` çoğu zaman `python3`'e, o da asıl programa bağlıdır.
+        let mut p = exe.to_path_buf();
+        for _ in 0..8 {
+            let Ok(to) = std::fs::read_link(&p) else { break };
+            p = p.parent().unwrap_or(Path::new("")).join(to);
+        }
+        return Some(p);
+    }
+    // Windows'ta ortamdaki program küçük bir başlatıcıdır; asıl Python `home` klasöründedir.
+    let cfg = env_of(exe)?.join("pyvenv.cfg");
+    let t = std::fs::read_to_string(cfg).ok().filter(|_| cfg!(windows))?;
+    let home = t.lines().find_map(|l| l.split_once('=').filter(|l| l.0.trim() == "home"))?.1;
+    let base = Path::new(home.trim()).join("python.exe");
+    (!base.is_file()).then_some(base)
+}
+
+/// Sürümün ilk iki sayısı; ortamdaki paketler bu ikisi aynı olan Python'la çalışır.
+pub fn minor(version: &str) -> Vec<&str> {
+    version.split('.').take(2).collect()
+}
+
+/// Bozulmuş ortamı aynı sürümden kurulu bir Python'a bağlar. Kurulu paketlere dokunmaz.
+pub fn repair(env_exe: &Path, base: &Path) -> Result<PathBuf, String> {
+    let env = env_of(env_exe).ok_or_else(|| {
+        s!("Bu bir sanal ortam değil", "This is not a virtual environment").to_string()
+    })?;
+    let (old, new) = (cfg_version(&env).unwrap_or_default(), inspect(base));
+    let new = new.map(|p| p.version).unwrap_or_default();
+    if new.is_empty() || minor(&old) != minor(&new) {
+        return Err(f!(
+            "ortam {old} ile kurulmuş, seçilen {new}",
+            "the environment was made with {old}, the selected one is {new}"; old, new
+        ));
+    }
+    // `venv --upgrade` kırık bağları yerinde bırakır; önce onlar kaldırılır, iş olmazsa geri konur.
+    let bin = env_exe.parent().unwrap_or(&env);
+    let links: Vec<(PathBuf, PathBuf)> = std::fs::read_dir(bin)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("python")))
+        .filter(|p| !p.exists())
+        .filter_map(|p| Some((p.clone(), std::fs::read_link(&p).ok()?)))
+        .collect();
+    let undo = || {
+        #[cfg(unix)]
+        for (p, to) in links.iter().filter(|l| l.0.symlink_metadata().is_err()) {
+            let _ = std::os::unix::fs::symlink(to, p);
+        }
+    };
+    for (p, _) in &links {
+        if let Err(e) = std::fs::remove_file(p) {
+            undo();
+            return Err(crate::document::io_text(&e));
+        }
+    }
+    let o = Command::new(base)
+        .args(["-m", "venv", "--upgrade", "--without-pip"])
+        .arg(&env)
+        .stdin(Stdio::null())
+        .output();
+    let failed = match o {
+        Ok(o) if o.status.success() && env_exe.is_file() => return Ok(env_exe.into()),
+        Ok(o) => String::from_utf8_lossy(&o.stderr).lines().take(3).collect::<Vec<_>>().join(" "),
+        Err(e) => crate::document::io_text(&e),
+    };
+    undo();
+    Err(failed)
+}
+
 /// Ortamdaki yorumlayıcıyı çalıştırmadan tanır.
 fn known(exe: &Path) -> Option<Python> {
     let env = env_of(exe)?;
@@ -68,7 +145,7 @@ fn known(exe: &Path) -> Option<Python> {
     }
     let name = env.file_name()?.to_string_lossy().into_owned();
     let version = cfg_version(&env).unwrap_or_default();
-    Some(Python { path: exe.into(), version, env: Some(name) })
+    Some(Python { path: exe.into(), version, env: Some(name), missing: None })
 }
 
 /// Yorumlayıcıyı tanır; sanal ortam değilse sürümünü çalıştırarak sorar.
@@ -82,7 +159,7 @@ pub fn inspect(exe: &Path) -> Option<Python> {
     let t = String::from_utf8_lossy(&t);
     let version = t.trim().strip_prefix("Python ")?.lines().next()?.trim().to_string();
     let env = env_of(exe).and_then(|e| Some(e.file_name()?.to_string_lossy().into_owned()));
-    Some(Python { path: exe.into(), version, env })
+    Some(Python { path: exe.into(), version, env, missing: None })
 }
 
 /// Klasörün içindeki sanal ortamlar; `.venv` ve `venv` başta.
@@ -95,8 +172,14 @@ pub fn envs(dir: &Path) -> Vec<Python> {
         // `pyvenv.cfg` yoksa yalnızca bilinen adlar ortam sayılır; sürümleri çalıştırıp sorulmaz.
         .filter(|(n, p)| p.join("pyvenv.cfg").is_file() || matches!(n.as_str(), ".venv" | "venv"))
         .map(|(n, p)| (n, exe(&p)))
-        .filter(|(_, p)| p.is_file())
-        .map(|(n, p)| known(&p).unwrap_or(Python { path: p, version: String::new(), env: Some(n) }))
+        // Bağın hedefi silinmiş olsa da ortam listelenir; kullanıcı nedenini görür ve onarır.
+        .filter(|(_, p)| p.symlink_metadata().is_ok())
+        .map(|(n, p)| {
+            let missing = missing_base(&p);
+            let none =
+                Python { path: p.clone(), version: String::new(), env: Some(n), missing: None };
+            Python { missing, ..known(&p).unwrap_or(none) }
+        })
         .collect();
     v.sort_by_key(|p| match p.env.as_deref() {
         Some(".venv") => (0, String::new()),
@@ -343,6 +426,46 @@ mod tests {
         let dirs: Vec<PathBuf> = std::env::split_paths(&v[1].1).collect();
         assert_eq!(dirs, [p.parent().unwrap(), Path::new("/usr/bin"), Path::new("/bin")]);
         assert!(vars(Path::new("/usr/bin/python3"), Some(old)).is_empty());
+    }
+
+    /// Python'u silinmiş ortam uyarıyla listelenir ve aynı sürümden bir Python'la onarılır.
+    #[cfg(unix)]
+    #[test]
+    fn broken_env_is_shown_and_repaired() {
+        let d = tempfile::tempdir().unwrap();
+        let list = installed(&Env::system(), &crate::config::home());
+        let Some(base) = list.iter().find(|p| p.env.is_none() && p.version.starts_with("3."))
+        else {
+            return;
+        };
+        if create(&base.path, d.path(), ".venv").is_err() {
+            return;
+        }
+        let env = d.path().join(".venv");
+        let pack = env.join("paket.txt");
+        std::fs::write(&pack, "x").unwrap();
+        // Sistem yükseltmesi: asıl program gider, bağlar kalır.
+        for e in std::fs::read_dir(env.join("bin")).unwrap().flatten().map(|e| e.path()) {
+            let link = std::fs::read_link(&e).ok().filter(|l| l.is_absolute());
+            if link.is_some() {
+                std::fs::remove_file(&e).unwrap();
+                std::os::unix::fs::symlink("/yok/python3.x", &e).unwrap();
+            }
+        }
+        let v = envs(d.path());
+        assert_eq!((v.len(), v[0].missing.as_deref()), (1, Some(Path::new("/yok/python3.x"))));
+        assert_eq!(v[0].label(), format!("⚠ Python {} (.venv)", base.version));
+        // Başka sürümle onarım reddedilir ve ortam olduğu gibi kalır.
+        let cfg = env.join("pyvenv.cfg");
+        let text = std::fs::read_to_string(&cfg).unwrap();
+        std::fs::write(&cfg, text.replace(&base.version, "2.7.1")).unwrap();
+        assert!(repair(&v[0].path, &base.path).is_err() && !v[0].path.exists());
+        std::fs::write(&cfg, text).unwrap();
+        assert_eq!(repair(&v[0].path, &base.path), Ok(v[0].path.clone()));
+        let v = envs(d.path());
+        assert!(v[0].missing.is_none() && v[0].path.is_file() && pack.is_file());
+        let code = "import sys; assert sys.prefix != sys.base_prefix";
+        assert!(Command::new(&v[0].path).args(["-c", code]).status().unwrap().success());
     }
 
     /// Kurulu Python bulunur ve onunla gerçek bir ortam oluşturulur.

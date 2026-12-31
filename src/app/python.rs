@@ -49,7 +49,8 @@ impl App {
 
     /// Kullanılacak yorumlayıcı: seçilen, yoksa projedeki sanal ortam.
     pub fn python_path(&self) -> Option<PathBuf> {
-        self.python_chosen().or_else(|| self.python_nearest().map(|p| p.path))
+        self.python_chosen()
+            .or_else(|| self.python_nearest().filter(|p| p.missing.is_none()).map(|p| p.path))
     }
 
     /// Terminallere verilecek ortam değişkenleri.
@@ -69,7 +70,8 @@ impl App {
         if asked || self.overlay.is_some() {
             return false;
         }
-        let Some(p) = self.python_nearest() else { return false };
+        let near = self.python_nearest().filter(|p| p.missing.is_none());
+        let Some(p) = near else { return false };
         if self.state.pythons_declined.contains(&p.path) {
             return false;
         }
@@ -178,6 +180,14 @@ impl App {
             .pythons
             .iter()
             .map(|p| {
+                if let Some(base) = &p.missing {
+                    let base = super::menus::short(base);
+                    return Item::new(
+                        p.label(),
+                        f!("bozuk: {base} yok", "broken: {base} is missing"; base),
+                        Act::PythonBroken(p.path.clone()),
+                    );
+                }
                 let mark = if Some(&p.path) == cur.as_ref() { "✓" } else { " " };
                 Item::new(
                     format!("{mark} {}", p.label()),
@@ -206,6 +216,53 @@ impl App {
             ));
         }
         self.overlay = Some(Overlay::Pick(Picker::list("Python", items)));
+    }
+
+    /// Bozuk ortam için yapılabilecekler: aynı sürümle onarmak ya da yenisini kurmak.
+    pub fn python_broken(&mut self, exe: PathBuf) {
+        let Some(env) = self.pythons.iter().find(|p| p.path == exe) else { return };
+        let same = |p: &&Python| {
+            p.missing.is_none()
+                && p.env.is_none()
+                && python::minor(&p.version) == python::minor(&env.version)
+        };
+        let mut items: Vec<Item> = self
+            .pythons
+            .iter()
+            .filter(same)
+            .map(|p| {
+                Item::new(
+                    f!("{} ile onar (paketler kalır)", "Repair with {} (packages stay)", p.label()),
+                    super::menus::short(&p.path),
+                    Act::PythonRepair(exe.clone(), p.path.clone()),
+                )
+            })
+            .collect();
+        let version = python::minor(&env.version).join(".");
+        let title = if items.is_empty() {
+            f!("Onarmak için Python {version} kurulmalı", "Install Python {version} to repair it"; version)
+        } else {
+            env.label()
+        };
+        items.push(Item::new(
+            s!("+ Sanal ortam oluştur…", "+ Create a virtual environment…"),
+            "",
+            Act::PythonNew,
+        ));
+        self.overlay = Some(Overlay::Pick(Picker::list(&title, items)));
+    }
+
+    /// Ortamı arka planda onarır ve seçer.
+    pub fn python_repair(&mut self, exe: PathBuf, base: PathBuf) {
+        self.job(
+            move || python::repair(&exe, &base),
+            |a, r| match r {
+                Ok(p) => a.python_set(Some(p)),
+                Err(e) => {
+                    a.say(Level::Bad, f!("Ortam onarılamadı: {e}", "Could not repair it: {e}"; e));
+                }
+            },
+        );
     }
 
     /// Yeni ortamın hangi sürümle kurulacağını sorar.

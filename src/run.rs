@@ -313,7 +313,10 @@ impl Find<'_> {
 
     /// Projenin sanal ortamındaki Python, yoksa sistemdeki.
     fn python(&mut self) -> (String, Option<PathBuf>) {
-        let venv = crate::python::envs(&self.dir).into_iter().next().map(|p| p.path);
+        let venv = crate::python::envs(&self.dir)
+            .into_iter()
+            .find(|p| p.missing.is_none())
+            .map(|p| p.path);
         (
             "python".into(),
             self.env
