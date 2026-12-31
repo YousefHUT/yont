@@ -549,7 +549,8 @@ impl App {
             if !enc.is_empty() {
                 right.push((format!(" {} ", enc.trim()), base, None));
             }
-            let py = super::python::is_python(&d.d.ext());
+            let ext = d.d.ext();
+            let py = super::python::is_python(&ext);
             let name = d.syntax.unwrap_or(s!("Düz metin", "Plain text"));
             // Python dosyasında dilin yerine sürüm ve sanal ortam yazar.
             let (name, act) = if py {
@@ -559,7 +560,10 @@ impl App {
                 // Assembly'de işlemci yazar; tıklayınca değişir.
                 match self.asm_seen().first() {
                     Some(a) => (a.name.clone(), Some(Act::Cmd(Command::AsmArch))),
-                    None => (name.to_string(), None),
+                    None => {
+                        let known = crate::servers::for_ext(&ext).is_some();
+                        (name.to_string(), known.then_some(Act::Cmd(Command::Server)))
+                    }
                 }
             };
             // Sürümler aranırken sondaki boşluğun yerine `…` gelir; düğmenin boyu değişmez.

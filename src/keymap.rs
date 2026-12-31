@@ -135,6 +135,8 @@ commands! {
     StepOut, "", "Hata ayıklama: Dışına çık", "Debug: Step out", ["shift+f11"];
     DebugStop, "", "Hata ayıklama: Durdur (Shift+F5)", "Debug: Stop (Shift+F5)", [];
     MachineCode, "", "Hata ayıklama: Makine kodunu göster", "Debug: Show machine code", [];
+    Server, "", "Kod: Tamamlama sunucusu…", "Code: Completion server…", [];
+    Tools, "", "yont: İndirilen araçlar…", "yont: Downloaded tools…", [];
     SerialMonitor, "", "Kart: Seri monitör…", "Board: Serial monitor…", [];
     AsmArch, "", "Assembly: İşlemciyi seç…", "Assembly: Choose the processor…", [];
     PythonEnv, "", "Python: Sürüm ve sanal ortam…", "Python: Version and environment…", [];

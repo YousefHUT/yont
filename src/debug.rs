@@ -360,6 +360,11 @@ pub fn install_debugpy(exe: &Path, env: &Env) -> Result<(), String> {
     let (to, minor) = (debugpy_dir(&version), python::minor(&version).join("."));
     // Yarım inen kopya kullanılmasın diye başka adla kurulur, bitince yerine taşınır.
     let tmp = to.with_extension(format!("part{}", std::process::id()));
+    // Sürüm ve bütün tekerleklerin SHA-256 özetleri sabittir; tutmayanı pip de uv de kurmaz.
+    let list = to.with_extension(format!("txt{}", std::process::id()));
+    let io = |e: std::io::Error| crate::document::io_text(&e);
+    std::fs::create_dir_all(to.parent().unwrap_or(&to)).map_err(io)?;
+    std::fs::write(&list, include_str!("debugpy.txt")).map_err(io)?;
     let mut tries: Vec<Command> = Vec::new();
     if let Some(uv) = env.which("uv") {
         let mut c = Command::new(uv);
@@ -367,7 +372,8 @@ pub fn install_debugpy(exe: &Path, env: &Env) -> Result<(), String> {
             .arg(exe)
             .arg("--target")
             .arg(&tmp)
-            .arg("debugpy>=1.8,<2");
+            .args(["--only-binary", ":all:", "--require-hashes", "-r"])
+            .arg(&list);
         tries.push(c);
     }
     // Ortamda pip olmayabilir; o zaman sistemdeki pip aynı sürüm için indirir.
@@ -375,7 +381,7 @@ pub fn install_debugpy(exe: &Path, env: &Env) -> Result<(), String> {
         let Some(py) = py else { continue };
         let mut c = Command::new(py);
         c.args(["-m", "pip", "install", "--no-input", "--only-binary=:all:", "--python-version"]);
-        c.arg(&minor).arg("--target").arg(&tmp).arg("debugpy>=1.8,<2");
+        c.arg(&minor).arg("--target").arg(&tmp).args(["--require-hashes", "-r"]).arg(&list);
         tries.push(c);
     }
     let mut last = s!("pip ya da uv bulunamadı", "neither pip nor uv was found").to_string();
@@ -384,7 +390,8 @@ pub fn install_debugpy(exe: &Path, env: &Env) -> Result<(), String> {
         match c.stdin(Stdio::null()).output() {
             Ok(o) if o.status.success() && tmp.join("debugpy/adapter").is_dir() => {
                 let _ = std::fs::remove_dir_all(&to);
-                return std::fs::rename(&tmp, &to).map_err(|e| crate::document::io_text(&e));
+                let _ = std::fs::remove_file(&list);
+                return std::fs::rename(&tmp, &to).map_err(io);
             }
             Ok(o) => {
                 let t = String::from_utf8_lossy(&o.stderr);
@@ -395,6 +402,7 @@ pub fn install_debugpy(exe: &Path, env: &Env) -> Result<(), String> {
         }
     }
     let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::remove_file(&list);
     Err(last)
 }
 

@@ -1,0 +1,61 @@
+# Dil sunucuları.
+#
+# name      programın adı; durum çubuğundan açılan listede görünür
+# command   çalıştırılan komut
+# languages uzantı = protokoldeki dil adı
+# hint      yont kuramıyorsa kullanıcıya gösterilen kurulum komutu
+# version, size, source   yont kurabiliyorsa: sabit sürüm, diskteki yeri (MB), nereden ve hangi lisansla
+
+[[server]]
+name = "rust-analyzer"
+command = ["rust-analyzer"]
+languages = { rs = "rust" }
+hint = "rustup component add rust-analyzer"
+
+[[server]]
+name = "clangd"
+command = ["clangd"]
+languages = { c = "c", h = "c", cpp = "cpp", hpp = "cpp", cc = "cpp", cxx = "cpp", hh = "cpp", ino = "cpp" }
+
+[[server]]
+name = "pyright"
+command = ["pyright-langserver", "--stdio"]
+languages = { py = "python", pyi = "python" }
+hint = "npm install -g pyright"
+
+[[server]]
+name = "typescript-language-server"
+command = ["typescript-language-server", "--stdio"]
+languages = { ts = "typescript", mts = "typescript", cts = "typescript", tsx = "typescriptreact", js = "javascript", mjs = "javascript", cjs = "javascript", jsx = "javascriptreact" }
+hint = "npm install -g typescript-language-server typescript"
+
+[[server]]
+name = "gopls"
+command = ["gopls"]
+languages = { go = "go" }
+hint = "go install golang.org/x/tools/gopls@latest"
+
+[[server]]
+name = "lua-language-server"
+command = ["lua-language-server"]
+languages = { lua = "lua" }
+
+[[server]]
+name = "csharp-ls"
+command = ["csharp-ls"]
+languages = { cs = "csharp" }
+hint = "dotnet tool install -g csharp-ls"
+
+[[server]]
+name = "asm-lsp"
+command = ["asm-lsp"]
+languages = { asm = "asm", nasm = "asm", fasm = "asm", s = "asm" }
+hint = "cargo install asm-lsp"
+
+[[server]]
+name = "bash-language-server"
+command = ["bash-language-server", "start"]
+languages = { sh = "shellscript", bash = "shellscript" }
+version = "5.8.1"
+size = 18
+source = "npm · MIT"

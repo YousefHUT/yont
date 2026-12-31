@@ -10,49 +10,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 
-/// (uzantılar, dil kimliği, komut)
-const SERVERS: &[(&[&str], &str, &[&str])] = &[
-    (&["rs"], "rust", &["rust-analyzer"]),
-    (&["c", "h"], "c", &["clangd"]),
-    (&["cpp", "hpp", "cc", "cxx", "hh", "ino"], "cpp", &["clangd"]),
-    (&["py", "pyi"], "python", &["pyright-langserver", "--stdio"]),
-    (&["ts", "mts", "cts"], "typescript", &["typescript-language-server", "--stdio"]),
-    (&["tsx"], "typescriptreact", &["typescript-language-server", "--stdio"]),
-    (&["js", "mjs", "cjs"], "javascript", &["typescript-language-server", "--stdio"]),
-    (&["jsx"], "javascriptreact", &["typescript-language-server", "--stdio"]),
-    (&["go"], "go", &["gopls"]),
-    (&["lua"], "lua", &["lua-language-server"]),
-    (&["cs"], "csharp", &["csharp-ls"]),
-    (&["asm", "nasm", "fasm", "s"], "asm", &["asm-lsp"]),
-];
-
-/// Uzantının dili ve sunucu komutu; kullanıcının ayarı önce gelir.
-pub fn server_for(
-    ext: &str,
-    user: &std::collections::BTreeMap<String, Vec<String>>,
-) -> Option<(String, Vec<String>)> {
-    let known = SERVERS.iter().find(|s| s.0.contains(&ext));
-    let lang = known.map_or(ext, |s| s.1).to_string();
-    let cmd = match user.get(ext) {
-        Some(c) if c.is_empty() => return None, // Boş liste sunucuyu kapatır.
-        Some(c) => c.clone(),
-        None => known?.2.iter().map(|s| s.to_string()).collect(),
-    };
-    installed(&cmd[0]).then_some((lang, cmd))
-}
-
-/// Program kurulu.
-fn installed(bin: &str) -> bool {
-    if bin.contains(['/', '\\']) {
-        return Path::new(bin).is_file();
-    }
-    let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat", ""] } else { &[""] };
-    std::env::var_os("PATH").is_some_and(|p| {
-        std::env::split_paths(&p)
-            .any(|d| exts.iter().any(|e| d.join(format!("{bin}{e}")).is_file()))
-    })
-}
-
 // ---- konumlar ----
 
 /// LSP sütunu UTF-16 birimidir.
@@ -244,6 +201,8 @@ pub struct Client {
     queue: Vec<Value>,
     /// Sunucuda açık belgeler ve sürümleri.
     versions: HashMap<PathBuf, i64>,
+    /// Son belgenin kapandığı an.
+    empty_since: Option<std::time::Instant>,
     /// Python sunucusuna bildirilen yorumlayıcı.
     python: Option<PathBuf>,
     /// Sunucunun hata çıktısının sonu.
@@ -341,6 +300,7 @@ impl Client {
             queue: Vec::new(),
             python: python.map(Path::to_path_buf),
             versions: HashMap::new(),
+            empty_since: None,
             errors,
         };
         let params = json!({
@@ -432,6 +392,7 @@ impl Client {
 
     /// Belgenin açıldığını bildirir.
     pub fn open(&mut self, p: &Path, lang: &str, text: &str) {
+        self.empty_since = None;
         if self.versions.insert(p.into(), 1).is_none() {
             self.notify("textDocument/didOpen", json!({"textDocument": {"uri": uri(p), "languageId": lang, "version": 1, "text": text}}));
         }
@@ -456,7 +417,21 @@ impl Client {
     pub fn close(&mut self, p: &Path) {
         if self.versions.remove(p).is_some() {
             self.notify("textDocument/didClose", json!({"textDocument": {"uri": uri(p)}}));
+            if self.versions.is_empty() {
+                self.empty_since = Some(std::time::Instant::now());
+            }
         }
+    }
+
+    /// Açık belge kalmadıysa son belgenin kapandığı an.
+    pub fn idle(&self) -> Option<std::time::Instant> {
+        self.empty_since
+    }
+
+    /// Testte beklemeden süre dolmuş gibi davranır.
+    #[cfg(test)]
+    pub fn age(&mut self, by: std::time::Duration) {
+        self.empty_since = self.empty_since.and_then(|t| t.checked_sub(by));
     }
 
     /// Dışarıdan değişen dosyaları bildirir; AI yeni dosya yazınca sunucu görsün.

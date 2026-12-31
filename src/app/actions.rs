@@ -467,6 +467,8 @@ impl App {
             C::DebugStop => self.debug_stop(),
             C::MachineCode => self.code_open(),
             C::AsmArch => self.asm_menu(),
+            C::Server => self.server_menu(),
+            C::Tools => self.tools_menu(),
             C::Notes => self.notes_open(),
             C::AllNotes => self.notes_list(),
             C::SerialMonitor => self.serial_menu(),
@@ -2125,7 +2127,8 @@ impl App {
 
     /// Dosyanın sunucusu: (anahtar, dil, komut, proje kökü).
     pub fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
-        let (lang, cmd) = lsp::server_for(&crate::document::ext_of(p), &self.cfg.servers)?;
+        let ext = crate::document::ext_of(p);
+        let (lang, cmd, _) = crate::servers::find(&ext, p, &self.root, &self.cfg.servers)?;
         /// Proje kökünü tanıtan dosyalar.
         const MARK: &[&str] = &[
             "Cargo.toml",
@@ -2134,6 +2137,11 @@ impl App {
             "pyproject.toml",
             "go.mod",
             "compile_commands.json",
+            "composer.json",
+            "Gemfile",
+            "pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
         ];
         // En üstteki proje işareti alınır; çalışma alanı tek sunucuyla açılır.
         let dir = p
@@ -2738,6 +2746,11 @@ impl App {
             Act::DebugChoice(i) => self.debug_choice(i),
             Act::DebugFrame(i) => self.debug_frame(i),
             Act::DebugVar(p) => self.debug_var(p),
+            Act::ServerAsk(n) => self.server_ask(n),
+            Act::ServerInstall(n) => self.server_install(n),
+            Act::ServerRestart => self.server_restart(),
+            Act::ToolAsk(d) => self.tool_ask(d),
+            Act::ToolRemove(d) => self.tool_remove(&d),
             Act::NoteOpen(id) => self.note_open(&id),
             Act::NoteRow(i) => self.note_row(i),
             Act::NoteTurn(n) => {

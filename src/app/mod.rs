@@ -15,6 +15,7 @@ pub mod panels;
 mod python;
 pub mod run;
 mod serial;
+mod servers;
 pub mod shell;
 #[cfg(test)]
 mod tests;
@@ -163,6 +164,16 @@ pub enum Act {
     DebugFrame(usize),
     /// Değişkeni açar ya da kapatır; ağaçtaki yeri.
     DebugVar(Vec<usize>),
+    /// Dil sunucusunu kurmayı sorar.
+    ServerAsk(String),
+    /// Dil sunucusunu kurar.
+    ServerInstall(String),
+    /// Açık dosyanın sunucusunu yeniden başlatır.
+    ServerRestart,
+    /// İndirilmiş aracı kaldırmayı sorar.
+    ToolAsk(PathBuf),
+    /// İndirilmiş aracı kaldırır.
+    ToolRemove(PathBuf),
     /// Adı verilen notu açar.
     NoteOpen(String),
     /// Notun satırını seçer.
@@ -734,6 +745,8 @@ pub struct App {
     pub lsp: BTreeMap<String, lsp::Client>,
     /// Sunucuların art arda çökme sayısı.
     lsp_fails: HashMap<String, u32>,
+    /// Kurulmakta olan sunucular.
+    installing: Vec<String>,
     /// Sunucunun bildirdiği süren iş.
     pub lsp_busy: Option<String>,
     /// Sunucunun başlatılamama nedeni.
@@ -927,6 +940,7 @@ impl App {
             quiet: None,
             lsp: BTreeMap::new(),
             lsp_fails: HashMap::new(),
+            installing: Vec::new(),
             lsp_busy: None,
             lsp_error: None,
             problems: BTreeMap::new(),
@@ -1747,6 +1761,7 @@ impl App {
             .chain(self.recovery_due)
             .chain(self.debug_deadline())
             .chain(self.run_deadline())
+            .chain(self.server_deadline())
             .collect();
         if let Some(d) = self.outline_doc()
             && d.outline_at != d.d.buffer.version()
@@ -1815,6 +1830,7 @@ impl App {
         self.lsp_flush(false);
         self.run_tick();
         self.debug_tick();
+        self.server_tick();
         self.update_outline();
     }
 

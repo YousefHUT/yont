@@ -97,14 +97,14 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Binary dosyalar:** programlar ve metin olmayan dosyalar, arayabildiğin ve üzerine yazabildiğin baytlar olarak açılır. **Metinler** içindeki yazıları listeler; **Bilgi** ELF, PE ve Mach-O dosyalarının mimarisini, kütüphanelerini, bölümlerini ve sembollerini gösterir. **Görünüm → Hex olarak aç** aynısını metin dosyası için yapar.
 - **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
 - **Markdown:** yazarken biçim, tıklanan görev kutuları, `[[bağlantılar]]`, tablo hizalama.
-- **Dil sunucuları:** kuruluysa rust-analyzer, clangd, pyright, typescript-language-server, gopls ve lua-language-server ile tamamlama ve hata gösterme.
+- **Dil sunucuları:** rust-analyzer, clangd, pyright, typescript-language-server, gopls, lua-language-server, csharp-ls, asm-lsp ve bash-language-server ile tamamlama ve hata gösterme. Önce projenin kendi kopyası, sonra sistemdeki kullanılır. Durum satırında dilin adına tıklayınca kurar, yeniden başlatır ya da kaldırırsın: yont Bash sunucusunu kendisi kurar, ötekilerin komutunu gösterir. Üç dakika boyunca dosyası açık olmayan sunucu kapanır.
 - **AI uyumluluğu:** `claude` ve `opencode` gibi komut satırı araçları yerleşik terminalde çalışır. Başka bir programın değiştirdiği satırlar işaretlenir ve parça parça geri alınabilir. Kaydetmediğin metnin üzerine yazılmaz.
 - **Bağlam grafı:** dosyaların birbirine neden bağlı olduğunu gösterir. `Alt+B` açık dosyanın ve komşularının özetini kopyalar. Varsa [graphify](https://github.com/Graphify-Labs/graphify) çıktısı da okunur.
 - **Görünüm:** 16 tema, küçük TOML dosyalarıyla kendi temaların (**Dosya → Temalar ve diller**) ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
 
 ## Güvenlik ve gizlilik
 
-- Yont'ta telemetri yoktur; ağa yalnızca bir hata ayıklayıcıyı indirmeyi onaylarsan bağlanır. Git ve terminaldeki programlar kendi bağlantılarını kurar.
+- Yont'ta telemetri yoktur; ağa yalnızca bir hata ayıklayıcıyı ya da tamamlama sunucusunu indirmeyi onaylarsan bağlanır. İndirilenlerin sürümü sabittir, özetleri denetlenir. Git ve terminaldeki programlar kendi bağlantılarını kurar.
 - Dil sunucuları projedeki derleme betiklerini çalıştırabilir; bu yüzden her klasör için bir kez izin istenir.
 - `.env` ve anahtar dosyaları kopyalanan bağlama hiçbir zaman eklenmez.
 - Kaydedilmemiş metnin kurtarma kopyası bu bilgisayarda kalır ve yalnızca sen okuyabilirsin.

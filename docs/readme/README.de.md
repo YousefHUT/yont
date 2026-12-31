@@ -97,14 +97,14 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Binärdateien:** Programme und andere Nicht-Textdateien öffnen sich als Bytes, die du durchsuchen und überschreiben kannst. **Texte** listet enthaltene Zeichenketten; **Info** zeigt Architektur, Bibliotheken, Abschnitte und Symbole von ELF-, PE- und Mach-O-Dateien. **Ansicht → Als Hex öffnen** geht auch mit Textdateien.
 - **Vorschau:** Markdown, HTML, CSV und JSON; Bilder in PNG, JPEG, GIF, WebP und BMP.
 - **Markdown:** Formatierung beim Tippen, anklickbare Aufgaben, `[[Links]]`, Tabellenausrichtung.
-- **Sprachserver:** Vervollständigung und Fehler über rust-analyzer, clangd, pyright, typescript-language-server, gopls und lua-language-server, sofern installiert.
+- **Sprachserver:** Vervollständigung und Fehler über rust-analyzer, clangd, pyright, typescript-language-server, gopls, lua-language-server, csharp-ls, asm-lsp und bash-language-server. Zuerst wird die Kopie im Projekt verwendet, dann die im System. Ein Klick auf den Sprachnamen in der Statusleiste installiert, startet neu oder entfernt: Den Bash-Server installiert Yont selbst, für die anderen zeigt es den Befehl. Ist drei Minuten keine passende Datei offen, wird der Server beendet.
 - **KI-Kompatibilität:** Kommandozeilenwerkzeuge wie `claude` und `opencode` laufen im eingebauten Terminal. Von anderen Programmen geänderte Zeilen werden markiert und lassen sich abschnittsweise zurücksetzen. Ungespeicherter Text wird nie überschrieben.
 - **Kontextgraph:** zeigt, warum Dateien zusammenhängen. `Alt+B` kopiert eine Zusammenfassung der aktuellen Datei und ihrer Nachbarn. Vorhandene Ausgaben von [graphify](https://github.com/Graphify-Labs/graphify) werden gelesen.
 - **Aussehen:** 16 Designs, eigene Designs als kleine TOML-Dateien (**Datei → Designs und Sprachen**) und 9 Oberflächensprachen (**Ansicht → Sprache**). Hohe Fenster haben zwei Menüarten: Die Schaltfläche **Menü** unten öffnet die Panels unter dem Editor; mit **Ansicht → Vollbildmenü** öffnet sie der Knopf oben links im Vollbild. Beide schließen sich, wenn du einen Tab öffnest oder wechselst.
 
 ## Sicherheit und Datenschutz
 
-- Yont hat keine Telemetrie und verbindet sich nur mit dem Netz, wenn du dem Herunterladen eines Debuggers zustimmst. Git und Programme im Terminal verbinden sich selbst.
+- Yont hat keine Telemetrie und verbindet sich nur mit dem Netz, wenn du dem Herunterladen eines Debuggers oder Sprachservers zustimmst. Downloads haben feste Versionen und werden anhand ihrer Prüfsummen geprüft. Git und Programme im Terminal verbinden sich selbst.
 - Sprachserver können Build-Skripte eines Projekts ausführen; deshalb fragt Yont einmal pro Ordner.
 - `.env`- und Schlüsseldateien gelangen nie in den kopierten Kontext.
 - Wiederherstellungskopien bleiben auf diesem Computer und sind nur für dich lesbar.

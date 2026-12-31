@@ -2913,3 +2913,93 @@ fn debug_go_program() {
         });
     }
 }
+
+/// Tamamlama menüsü: sunucusu olmayan dilde kurma önerisi, elle kurulan araçta komut, boşta kapanma.
+#[cfg(unix)]
+#[test]
+fn completion_server_menu() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut t = T::new(&[("a.sh", "echo a\n"), ("b.lua", "x = 1\n"), ("c.txt", "")], 120, 30);
+    let missing = crate::run::Env::system().which("bash-language-server").is_none();
+    t.a.state.update(|s| {
+        s.trusted.insert(t.a.root.clone(), true);
+    });
+    t.a.open(&t.path("a.sh"), None);
+    t.draw();
+    if missing {
+        // Dosya açılınca kutu çıkmaz; durum çubuğundaki dil adına basınca seçenekler gelir.
+        assert!(t.a.overlay.is_none());
+        t.click_on("Bourne Again Shell");
+        t.draw();
+        let s = t.screen();
+        assert!(s.contains("Tamamlamayı kur: bash-language-server") && s.contains("18 MB"), "{s}");
+        t.keys("enter");
+        t.draw();
+        let s = t.screen();
+        assert!(s.contains("indirilsin mi?") && s.contains("npm · MIT"), "{s}");
+        t.keys("esc");
+        assert!(t.a.overlay.is_none() && t.a.installing.is_empty());
+    }
+    // Projenin kendi kopyası kendiliğinden kullanılır; dosya kapanınca süresi dolunca kapanır.
+    let own = t.path("node_modules/.bin/bash-language-server");
+    std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    std::fs::write(&own, "#!/bin/sh\nexec sleep 60\n").unwrap();
+    std::fs::set_permissions(&own, std::fs::Permissions::from_mode(0o755)).unwrap();
+    t.a.server_restart();
+    assert_eq!(t.a.lsp.len(), 1);
+    t.a.run(Command::Server);
+    t.draw();
+    assert!(t.screen().contains("projenin kendi kopyası"), "{}", t.screen());
+    t.keys("esc");
+    assert!(t.a.server_deadline().is_none());
+    let id = t.a.current().unwrap();
+    t.a.lsp.values_mut().for_each(|c| c.close(&own));
+    let p = t.path("a.sh");
+    t.a.lsp.values_mut().for_each(|c| c.close(&p));
+    let _ = id;
+    t.a.server_tick();
+    assert!(t.a.server_deadline().is_some() && t.a.lsp.len() == 1);
+    t.a.lsp.values_mut().for_each(|c| c.age(Duration::from_secs(181)));
+    t.a.server_tick();
+    assert!(t.a.lsp.is_empty());
+    // Bilinen sunucusu olmayan dosyada açıklama yazar.
+    t.a.open(&t.path("c.txt"), None);
+    t.a.run(Command::Server);
+    assert!(t.a.overlay.is_none() && t.toast().contains("sunucu"), "{}", t.toast());
+}
+
+/// Bash sunucusunun gerçekten indirilmesi, tamamlaması, tanıma gitmesi ve kaldırılması. İnternet
+/// ister; elle çalıştırılır.
+#[test]
+#[ignore]
+fn install_bash_server() {
+    let src = "selamla() { echo \"a $1\"; }\nselamla dunya\nselam\n";
+    let mut t = T::new(&[("a.sh", src)], 120, 30);
+    t.a.state.update(|s| {
+        s.trusted.insert(t.a.root.clone(), true);
+    });
+    t.a.open(&t.path("a.sh"), None);
+    t.a.run(Command::Server);
+    t.keys("enter enter");
+    t.within(60, "kurulum", |t| t.a.client().is_some_and(|c| c.ready));
+    assert!(crate::servers::downloads().len() == 1);
+    // Sunucu dosyayı okuyana kadar tamamlama boş dönebilir.
+    t.a.goto_line(3, 6);
+    t.within(20, "tamamlama", |t| {
+        t.keys("ctrl+space");
+        t.settle();
+        t.a.completion.as_ref().is_some_and(|c| c.items.iter().any(|i| i.label == "selamla"))
+    });
+    t.keys("esc");
+    t.a.goto_line(2, 3);
+    t.keys("f12");
+    t.within(10, "tanım", |t| {
+        let b = &t.a.current_doc().unwrap().d.buffer;
+        b.line_col(b.primary().head).0 == 0
+    });
+    t.a.run(Command::Tools);
+    t.draw();
+    assert!(t.screen().contains("bash-language-server-5.8.1"), "{}", t.screen());
+    t.keys("enter enter");
+    assert!(crate::servers::downloads().is_empty() && t.a.lsp.is_empty(), "{}", t.toast());
+}

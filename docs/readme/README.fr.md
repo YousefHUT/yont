@@ -97,14 +97,14 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Fichiers binaires :** les programmes et autres fichiers non textuels s'ouvrent en octets que vous pouvez rechercher et remplacer. **Textes** liste les chaînes contenues ; **Infos** affiche architecture, bibliothèques, sections et symboles des fichiers ELF, PE et Mach-O. **Affichage → Ouvrir en hexadécimal** fait de même pour un fichier texte.
 - **Aperçus :** Markdown, HTML, CSV et JSON ; images PNG, JPEG, GIF, WebP et BMP.
 - **Markdown :** mise en forme pendant la frappe, cases à cocher cliquables, `[[liens]]`, alignement des tableaux.
-- **Serveurs de langage :** complétion et erreurs avec rust-analyzer, clangd, pyright, typescript-language-server, gopls et lua-language-server s'ils sont installés.
+- **Serveurs de langage :** complétion et erreurs avec rust-analyzer, clangd, pyright, typescript-language-server, gopls, lua-language-server, csharp-ls, asm-lsp et bash-language-server. La copie du projet est utilisée en premier, puis celle du système. Cliquez sur le nom du langage dans la barre d'état pour installer, redémarrer ou supprimer : Yont installe lui-même le serveur Bash et affiche la commande des autres. Un serveur se ferme après trois minutes sans fichier ouvert.
 - **Compatibilité IA :** les outils en ligne de commande comme `claude` et `opencode` fonctionnent dans le terminal intégré. Les lignes modifiées par un autre programme sont signalées et peuvent être annulées bloc par bloc. Votre texte non enregistré n'est jamais écrasé.
 - **Graphe de contexte :** montre pourquoi les fichiers sont liés. `Alt+B` copie un résumé du fichier courant et de ses voisins. La sortie de [graphify](https://github.com/Graphify-Labs/graphify) est lue si elle existe.
 - **Apparence :** 16 thèmes, vos propres thèmes sous forme de petits fichiers TOML (**Fichier → Thèmes et langages**) et 9 langues (**Affichage → Langue**). Une fenêtre verticale propose deux types de menu : le bouton **Menu** en bas ouvre les panneaux sous l'éditeur ; avec **Affichage → Menu plein écran**, le bouton en haut à gauche les ouvre en plein écran. Les deux se ferment quand vous ouvrez ou changez d'onglet.
 
 ## Sécurité et vie privée
 
-- Yont n'a pas de télémétrie et ne se connecte au réseau que si vous acceptez de télécharger un débogueur. Git et les programmes du terminal établissent leurs propres connexions.
+- Yont n'a pas de télémétrie et ne se connecte au réseau que si vous acceptez de télécharger un débogueur ou un serveur de complétion. Les téléchargements ont une version fixe et sont vérifiés par leur empreinte. Git et les programmes du terminal établissent leurs propres connexions.
 - Les serveurs de langage peuvent exécuter les scripts de build d'un projet ; Yont demande donc une fois par dossier.
 - Les fichiers `.env` et de clés ne sont jamais ajoutés au contexte copié.
 - Les copies de récupération restent sur cet ordinateur et ne sont lisibles que par vous.
