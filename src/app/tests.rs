@@ -154,6 +154,11 @@ impl T {
         let (x, y) = self.find(s);
         self.click(x + 1, y);
     }
+    /// Bir hücrelik düğmeye tıklar.
+    fn click_on_exact(&mut self, s: &str) {
+        let (x, y) = self.find(s);
+        self.click(x, y);
+    }
     /// Açık belgenin metni.
     fn body(&mut self) -> String {
         self.a.current_doc().unwrap().d.buffer.text()
@@ -1978,7 +1983,7 @@ fn project_bar() {
     let files = [("src/iç/a.rs", ""), ("src/b.rs", ""), ("c.txt", "")];
     let mut t = T::new(&files, 120, 30);
     let bar = |t: &T| t.screen().lines().nth(2).unwrap().to_string();
-    assert!(bar(&t).contains("+Oturum") && bar(&t).contains("+Dosya +Klasör ◌ ⊟"), "{}", bar(&t));
+    assert!(bar(&t).contains("+Oturum") && bar(&t).contains(" +▫ +▸ ○ − │"), "{}", bar(&t));
     t.click_on("+Oturum");
     assert!(t.screen().contains("Oturumu kaydet") || t.screen().contains("Oturumun adı"));
     t.keys("esc");
@@ -1987,12 +1992,19 @@ fn project_bar() {
     assert!(bar(&t).contains("◈ taş ev") && !last_line(&t).contains("taş ev"));
     // Seçili klasörün içine ekler.
     t.click_on("src");
-    t.click_on("+Dosya");
+    // Bir genişlikteki simgelerin tıklama alanı da tam simge kadardır.
+    let area = |t: &mut T, s: &str| {
+        let (x, y) = t.find(s);
+        t.a.hit(x, y).unwrap().0
+    };
+    assert_eq!((area(&mut t, "○").width, area(&mut t, "−").width), (1, 1));
+    let (x, y) = t.find("+▫");
+    t.click(x, y);
     assert!(t.screen().contains("Yeni dosya · src/"), "{}", t.screen());
     t.text("yeni.rs").keys("enter");
     assert!(t.path("src/yeni.rs").is_file());
     // Fare düğmenin üstündeyken ne yaptığı yazar.
-    let (x, y) = t.find("⊟");
+    let (x, y) = t.find("−");
     t.mouse(MouseEventKind::Moved, x, y, KeyModifiers::NONE);
     assert!(last_line(&t).contains("Tüm klasörleri kapat"), "{}", last_line(&t));
     assert!(t.screen().contains("b.rs"));
@@ -2003,8 +2015,18 @@ fn project_bar() {
     assert_eq!(t.a.space_sel, Some((0, 2)));
     t.keys("enter").text("kls").keys("enter");
     assert!(t.path("src/kls").is_dir() || t.path("kls").is_dir());
-    // Dar panelde kısa yazılır, hiçbir düğme kaybolmaz.
+    // Gizliler düğmesi seçimi hatırlar.
+    std::fs::create_dir(t.path(".gizli")).unwrap();
+    t.a.tree.refresh();
+    t.draw();
+    assert!(!t.screen().contains(".gizli"));
+    t.click_on_exact("○");
+    assert!(t.screen().contains(".gizli") && t.screen().contains("●"), "{}", t.screen());
+    assert!(State::load().show_hidden);
+    t.click_on_exact("●");
+    assert!(!t.screen().contains(".gizli"));
+    // Dar panelde hiçbir düğme kaybolmaz.
     t.a.state.sidebar_width = Some(22);
     t.draw();
-    assert!(bar(&t).contains("+▫ +▣ ◌ ⊟"), "{}", bar(&t));
+    assert!(bar(&t).contains("+▫ +▸ ○ −"), "{}", bar(&t));
 }

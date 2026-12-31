@@ -1643,31 +1643,23 @@ impl App {
         let sel = self.space_sel.filter(|s| self.focus == Focus::Sidebar && s.0 == 0).map(|s| s.1);
         let mut bar = self.tree_bar();
         let session = bar.remove(0);
-        // Oturum adına yer kalmıyorsa düğmeler kısa yazılır.
-        let wide: usize = bar.iter().map(|b| b.0.width() + 1).sum();
-        let short = wide + session.0.width().min(14) + 2 > r.width as usize;
+        // Düğmeler arasında birer boşluk vardır; parlayan alan simgenin kendisidir.
         let mut x = r.right();
-        for (i, (long, icon, _, act)) in bar.into_iter().enumerate().rev() {
-            let s = if short { icon } else { &long };
-            let w = s.width() as u16 + 1;
-            if x < r.x + w + 4 {
+        for (i, (s, _, act)) in bar.into_iter().enumerate().rev() {
+            let w = s.width() as u16;
+            if x < r.x + w + 5 {
                 break;
             }
-            x -= w;
+            x -= w + 1;
             let st = if sel == Some(i + 1) { base.bg(t.accent).fg(t.deep) } else { base };
-            put(c, x, r.y, w - 1, s, st);
+            put(c, x, r.y, w, &s, st);
             self.hits.push((Rect { x, width: w, ..r }, Hit::Act(act)));
         }
         let room = x.saturating_sub(r.x + 2);
-        let name = if session.0.width() <= room as usize || self.session.is_some() {
-            session.0.as_str()
-        } else {
-            session.1
-        };
         let col = if self.session.is_some() { t.teal } else { t.green };
         let st = if sel == Some(0) { base.bg(t.accent).fg(t.deep) } else { base.fg(col) };
-        let w = put(c, r.x + 1, r.y, room, name, st);
-        self.hits.push((Rect { x: r.x, width: w + 1, ..r }, Hit::Act(session.3)));
+        let w = put(c, r.x + 1, r.y, room, &session.0, st);
+        self.hits.push((Rect { x: r.x + 1, width: w, ..r }, Hit::Act(session.2)));
     }
 
     /// Farenin ya da klavyenin üstünde durduğu proje çubuğu düğmesinin açıklaması.
@@ -1677,13 +1669,13 @@ impl App {
         }
         let bar = self.tree_bar();
         if let Some((0, i)) = self.space_sel.filter(|_| self.focus == Focus::Sidebar) {
-            return bar.get(i).map(|b| b.2);
+            return bar.get(i).map(|b| b.1);
         }
         let (x, y) = self.mouse?;
         let Some((r, Hit::Act(a))) = self.hit(x, y) else { return None };
         // Aynı işi yapan başka düğmeler olabilir; çubuk panel başlığının hemen altındadır.
         let top = self.layout.as_ref()?.sidebar?.y + 1;
-        bar.iter().find(|b| r.y == top && b.3 == a).map(|b| b.2)
+        bar.iter().find(|b| r.y == top && b.2 == a).map(|b| b.1)
     }
 
     /// Açık çalışma alanları: önde olan kalın yazılır, diğerlerine tıklayınca geçilir.

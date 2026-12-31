@@ -50,14 +50,26 @@ pub struct Row {
     pub open: bool,
 }
 
+/// Ağaçta saklanan dosya ya da klasör: noktayla başlar ya da bütün içeriği Git'e kapalıdır.
+fn is_hidden(p: &Path) -> bool {
+    let dot = p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
+    // Python ortamları gibi klasörler kendilerini içlerindeki `*` kuralıyla saklar.
+    let closed = || {
+        std::fs::read_to_string(p.join(".gitignore")).is_ok_and(|t| {
+            t.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')) == Some("*")
+        })
+    };
+    dot || closed()
+}
+
 /// Proje panelindeki dosya ağacı.
 pub struct Tree {
     /// Ağacın kökü.
     pub root: PathBuf,
     /// Görünen satırlar, yukarıdan aşağıya.
     pub rows: Vec<Row>,
-    /// Git'in yok saydığı dosyalar da görünür.
-    pub show_ignored: bool,
+    /// Noktayla başlayan ve Git'in yok saydığı dosyalar da görünür.
+    pub show_hidden: bool,
     /// Açılmış klasörler.
     open: HashSet<PathBuf>,
 }
@@ -66,14 +78,14 @@ impl Tree {
     /// Kökü okuyup ağacı kurar.
     pub fn new(root: &Path) -> Self {
         let mut t =
-            Self { root: root.into(), rows: Vec::new(), show_ignored: false, open: HashSet::new() };
+            Self { root: root.into(), rows: Vec::new(), show_hidden: false, open: HashSet::new() };
         t.refresh();
         t
     }
 
     /// Klasör açık değilken kullanılan boş ağaç.
     pub fn empty() -> Self {
-        Self { root: PathBuf::new(), rows: Vec::new(), show_ignored: false, open: HashSet::new() }
+        Self { root: PathBuf::new(), rows: Vec::new(), show_hidden: false, open: HashSet::new() }
     }
 
     /// Ağacı diskten yeniler; açık klasörler açık kalır.
@@ -88,11 +100,12 @@ impl Tree {
 
     /// Klasörün satırlarını `out`'a ekler, açık olanların içine girer.
     fn fill(&self, dir: &Path, depth: usize, out: &mut Vec<Row>) {
-        let mut v: Vec<(bool, String, PathBuf)> = walker(dir, self.show_ignored)
+        let mut v: Vec<(bool, String, PathBuf)> = walker(dir, self.show_hidden)
             .max_depth(Some(1))
             .build()
             .flatten()
             .filter(|e| e.depth() == 1)
+            .filter(|e| self.show_hidden || !is_hidden(e.path()))
             .map(|e| {
                 let p = e.into_path();
                 (!p.is_dir(), p.file_name().unwrap_or_default().to_string_lossy().into_owned(), p)
@@ -499,11 +512,17 @@ mod tests {
         let t = project();
         let mut tree = Tree::new(t.path());
         let names = |t: &Tree| t.rows.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
-        assert_eq!(names(&tree), ["src", ".gitignore", "a.md"]);
-        assert_eq!(tree.reveal(&t.path().join("src/main.rs")), Some(2));
-        tree.show_ignored = true;
+        // Gizli klasörün kendisi de görünmez; içindeki `*` kuralıyla saklanan da gizlidir.
+        for (d, f) in [(".venv", "a.py"), ("ortam", ".gitignore"), (".bos", "x")] {
+            std::fs::create_dir(t.path().join(d)).unwrap();
+            std::fs::write(t.path().join(d).join(f), "# pip\n*\n").unwrap();
+        }
         tree.refresh();
-        assert!(names(&tree).contains(&"target".into()));
+        assert_eq!(names(&tree), ["src", "a.md"]);
+        assert_eq!(tree.reveal(&t.path().join("src/main.rs")), Some(2));
+        tree.show_hidden = true;
+        tree.collapse();
+        assert_eq!(names(&tree), [".bos", ".venv", "ortam", "src", "target", ".gitignore", "a.md"]);
     }
 
     /// Bulanık arama en iyi eşleşmeyi başa koyar.

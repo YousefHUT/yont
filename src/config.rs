@@ -354,6 +354,8 @@ pub struct State {
     pub programs: BTreeMap<String, PathBuf>,
     /// Masaüstü kurulumunun yapıldığı sürüm; 0 ise hiç yapılmadı.
     pub setup: u32,
+    /// Proje ağacında gizli dosyalar görünür.
+    pub show_hidden: bool,
     /// Menüden seçilen Vim durumu; ayar dosyasından önce gelir.
     pub vim: Option<bool>,
     /// Menüden seçilen tema; ayar dosyasından önce gelir.

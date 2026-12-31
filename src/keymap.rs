@@ -115,7 +115,7 @@ commands! {
     VimMode, "", "Görünüm: Vim tuşları", "View: Vim keys", [];
     FocusNext, "odak", "Görünüm: Odağı değiştir", "View: Move focus", ["f6"];
     ToggleWrap, "satir-kaydir", "Görünüm: Satır kaydırma", "View: Line wrap", ["alt+z"];
-    ToggleHidden, "gizli-dosyalar", "Dosyalar: Gizlileri göster / sakla", "Files: Show / hide ignored", [];
+    ToggleHidden, "gizli-dosyalar", "Dosyalar: Gizlileri göster / sakla", "Files: Show / hide hidden files", [];
     CollapseAll, "", "Dosyalar: Tüm klasörleri kapat", "Files: Collapse all folders", [];
     ShowFiles, "dosyalar", "Panel: Proje", "Panel: Project", ["alt+1"];
     ShowOutline, "ozet", "Panel: Özet", "Panel: Outline", ["alt+2"];

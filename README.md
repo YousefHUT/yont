@@ -87,7 +87,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Language servers:** completion and errors through rust-analyzer, clangd, pyright, typescript-language-server, gopls and lua-language-server when they are installed.
 - **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
 - **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
-- **Look:** 14 themes, your own themes as small TOML files (**File → Themes and languages**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
+- **Look:** 16 themes, your own themes as small TOML files (**File → Themes and languages**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
 
 ## Security and privacy
 

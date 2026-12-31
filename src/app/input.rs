@@ -530,7 +530,7 @@ impl App {
         let id = i.checked_sub(1).map(|i| self.spaces[i].0);
         let acts = match id {
             Some(id) => self.space_acts(id),
-            None => self.tree_bar().into_iter().map(|b| b.3).collect(),
+            None => self.tree_bar().into_iter().map(|b| b.2).collect(),
         };
         self.space_sel = match k.code {
             KeyCode::Up => Some((i.saturating_sub(1), 0)),

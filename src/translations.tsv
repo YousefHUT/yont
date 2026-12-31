@@ -10,8 +10,6 @@
 + New branch: {name}	+ Neuer Branch: {name}	+ Rama nueva: {name}	+ Nouvelle branche : {name}	+ Nova branch: {name}	+ Новая ветка: {name}	+ 新建分支:{name}	+ 新しいブランチ: {name}
 + New language or tool…	+ Neue Sprache oder neues Werkzeug…	+ Nuevo lenguaje o herramienta…	+ Nouveau langage ou outil…	+ Nova linguagem ou ferramenta…	+ Новый язык или инструмент…	+ 新建语言或工具…	+ 新しい言語やツール…
 + New theme…	+ Neues Design…	+ Nuevo tema…	+ Nouveau thème…	+ Novo tema…	+ Новая тема…	+ 新建主题…	+ 新しいテーマ…
-+File	+Datei	+Archivo	+Fichier	+Arquivo	+Файл	+文件	+ファイル
-+Folder	+Ordner	+Carpeta	+Dossier	+Pasta	+Папка	+文件夹	+フォルダー
 +Session	+Sitzung	+Sesión	+Session	+Sessão	+Сеанс	+会话	+セッション
 - line {}: `{}`\n	- Zeile {}: `{}`\n	- línea {}: `{}`\n	- ligne {} : `{}`\n	- linha {}: `{}`\n	- строка {}: `{}`\n	- 第 {} 行:`{}`\n	- {} 行目: `{}`\n
 -c and -s cannot be used together	-c und -s lassen sich nicht zusammen verwenden	-c y -s no se pueden usar a la vez	-c et -s ne peuvent pas être utilisés ensemble	-c e -s não podem ser usados juntos	-c и -s нельзя использовать вместе	-c 和 -s 不能同时使用	-c と -s は同時に使えません
@@ -379,9 +377,8 @@ Settings applied	Einstellungen übernommen	Ajustes aplicados	Réglages appliqué
 Settings file: {}	Einstellungsdatei: {}	Archivo de ajustes: {}	Fichier de réglages : {}	Arquivo de configurações: {}	Файл настроек: {}	设置文件:{}	設定ファイル: {}
 Shift+drag	Umschalt+Ziehen	Mayús+arrastrar	Maj+glisser	Shift+arrastar	Shift+перетаскивание	Shift+拖动	Shift+ドラッグ
 Shortcuts and help	Tastenkürzel und Hilfe	Atajos y ayuda	Raccourcis et aide	Atalhos e ajuda	Клавиши и справка	快捷键和帮助	ショートカットとヘルプ
-Show / hide ignored files	Ignorierte Dateien ein- / ausblenden	Mostrar / ocultar archivos ignorados	Afficher / masquer les fichiers ignorés	Mostrar / ocultar arquivos ignorados	Показать / скрыть игнорируемые файлы	显示 / 隐藏被忽略的文件	無視ファイルを表示 / 非表示
-Show / hide ignored	Ignorierte ein- / ausblenden	Mostrar / ocultar ignorados	Afficher / masquer les ignorés	Mostrar / ocultar ignorados	Показать / скрыть игнорируемые	显示 / 隐藏被忽略项	無視ファイルを表示 / 非表示
 Show / hide	Ein- / ausblenden	Mostrar / ocultar	Afficher / masquer	Mostrar / ocultar	Показать / скрыть	显示 / 隐藏	表示 / 非表示
+Show / hide hidden files	Versteckte Dateien ein- / ausblenden	Mostrar / ocultar archivos ocultos	Afficher / masquer les fichiers cachés	Mostrar / ocultar arquivos ocultos	Показать / скрыть скрытые файлы	显示 / 隐藏隐藏文件	隠しファイルを表示 / 非表示
 Show Git diff	Git-Diff anzeigen	Mostrar diff de Git	Afficher le diff Git	Mostrar diff do Git	Показать различия Git	显示 Git 差异	Git の差分を表示
 Show info	Infos anzeigen	Mostrar información	Afficher les infos	Mostrar informações	Показать подсказку	显示信息	情報を表示
 Show the version	Version anzeigen	Muestra la versión	Afficher la version	Mostra a versão	Показать версию	显示版本	バージョンを表示

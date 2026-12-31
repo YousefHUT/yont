@@ -87,7 +87,7 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Servidores de lenguaje:** autocompletado y errores con rust-analyzer, clangd, pyright, typescript-language-server, gopls y lua-language-server si están instalados.
 - **Compatibilidad con IA:** herramientas de línea de comandos como `claude` y `opencode` funcionan en la terminal integrada. Las líneas cambiadas por otro programa se marcan y se pueden revertir por partes. Tu texto sin guardar nunca se sobrescribe.
 - **Grafo de contexto:** muestra por qué se relacionan los archivos. `Alt+B` copia un resumen del archivo actual y sus vecinos. También lee la salida de [graphify](https://github.com/Graphify-Labs/graphify) si existe.
-- **Aspecto:** 14 temas, tus propios temas como pequeños archivos TOML (**Archivo → Temas y lenguajes**) y 9 idiomas (**Ver → Idioma**). Las ventanas verticales tienen dos tipos de menú: el botón **Menú** de abajo abre los paneles debajo del editor; con **Ver → Menú a pantalla completa** los abre el botón de arriba a la izquierda. Ambos se cierran al abrir o cambiar de pestaña.
+- **Aspecto:** 16 temas, tus propios temas como pequeños archivos TOML (**Archivo → Temas y lenguajes**) y 9 idiomas (**Ver → Idioma**). Las ventanas verticales tienen dos tipos de menú: el botón **Menú** de abajo abre los paneles debajo del editor; con **Ver → Menú a pantalla completa** los abre el botón de arriba a la izquierda. Ambos se cierran al abrir o cambiar de pestaña.
 
 ## Seguridad y privacidad
 

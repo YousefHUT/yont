@@ -439,7 +439,9 @@ impl App {
                 }
             }
             C::ToggleHidden => {
-                self.tree.show_ignored = !self.tree.show_ignored;
+                let on = !self.tree.show_hidden;
+                self.tree.show_hidden = on;
+                self.state.update(|s| s.show_hidden = on);
                 self.tree.refresh();
             }
             C::CollapseAll => {

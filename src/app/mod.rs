@@ -786,7 +786,14 @@ impl App {
             grapher: None,
             graph_then: Vec::new(),
             scanned: false,
-            tree: if empty { Tree::empty() } else { Tree::new(&root) },
+            tree: {
+                let mut t = if empty { Tree::empty() } else { Tree::new(&root) };
+                if state.show_hidden {
+                    t.show_hidden = true;
+                    t.refresh();
+                }
+                t
+            },
             folded: false,
             outline_query: String::new(),
             empty,

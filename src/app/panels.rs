@@ -83,47 +83,32 @@ impl App {
         (format!(" {s} "), Style::new().fg(self.theme.sub).bg(self.theme.raised), a)
     }
 
-    /// Proje çubuğunun düğmeleri: yazı, dar yazı, açıklama ve iş. İlki oturumdur.
-    pub fn tree_bar(&self) -> Vec<(String, &'static str, &'static str, Act)> {
+    /// Proje çubuğunun düğmeleri: yazı, açıklama ve iş. İlki oturumdur, kalanlar simgedir.
+    pub fn tree_bar(&self) -> Vec<(String, &'static str, Act)> {
         let dir = self.new_dir();
         let session = match &self.session {
-            Some(n) => (
-                format!("◈ {n}"),
-                "◈",
-                s!("Oturum aç", "Open session"),
-                Act::Cmd(Command::OpenSession),
-            ),
+            Some(n) => {
+                (format!("◈ {n}"), s!("Oturum aç", "Open session"), Act::Cmd(Command::OpenSession))
+            }
             None => (
                 s!("+Oturum", "+Session").into(),
-                "+◈",
                 s!("Oturumu kaydet", "Save session"),
                 Act::Cmd(Command::SaveSession),
             ),
         };
-        let hidden = if self.tree.show_ignored { "◉" } else { "◌" };
+        let hidden = if self.tree.show_hidden { "●" } else { "○" };
         vec![
             session,
-            (
-                s!("+Dosya", "+File").into(),
-                "+▫",
-                s!("Yeni dosya", "New file"),
-                Act::NewFileIn(dir.clone()),
-            ),
-            (
-                s!("+Klasör", "+Folder").into(),
-                "+▣",
-                s!("Yeni klasör", "New folder"),
-                Act::NewDirIn(dir),
-            ),
+            ("+▫".into(), s!("Yeni dosya", "New file"), Act::NewFileIn(dir.clone())),
+            // Ağaçta klasörler de `▸` ile gösterilir.
+            ("+▸".into(), s!("Yeni klasör", "New folder"), Act::NewDirIn(dir)),
             (
                 hidden.into(),
-                hidden,
-                s!("Gizlileri göster / sakla", "Show / hide ignored files"),
+                s!("Gizlileri göster / sakla", "Show / hide hidden files"),
                 Act::Cmd(Command::ToggleHidden),
             ),
             (
-                "⊟".into(),
-                "⊟",
+                "−".into(),
                 s!("Tüm klasörleri kapat", "Collapse all folders"),
                 Act::Cmd(Command::CollapseAll),
             ),
@@ -706,7 +691,7 @@ impl App {
             v.push(Item::new(s!("Yeni dosya…", "New file…"), "", Act::NewFileIn(dir.clone())));
             v.push(Item::new(s!("Yeni klasör…", "New folder…"), "", Act::NewDirIn(dir)));
             v.push(Item::new(
-                s!("Gizlileri göster / sakla", "Show / hide ignored files"),
+                s!("Gizlileri göster / sakla", "Show / hide hidden files"),
                 "",
                 Act::Cmd(Command::ToggleHidden),
             ));

@@ -131,9 +131,42 @@ pub const LIGHT: Theme = make(
     [0x1e66f5, 0x179299, 0x40a02b, 0xdf8e1d, 0xfe640b, 0xd20f39, 0x8839ef],
 );
 
+/// Koyu kızıl tema: Macchiato'nun kod renkleri, daha koyu zemin. Kızıl yalnızca vurgu ve seçimdedir.
+const CRIMSON_DARK: Theme = Theme {
+    accent: c(0xe0626c),
+    select: c(0x4a2c3a),
+    raised: c(0x2c2835),
+    ..make(
+        "crimson-dark",
+        "Crimson Dark",
+        Syn::CatppuccinMacchiato,
+        true,
+        0x1c1b26,
+        0xc8cbdc,
+        [0x8fa9e3, 0x8bc9c9, 0xa3c491, 0xe6c990, 0xeba884, 0xf28b94, 0xc3a0e4],
+    )
+};
+
+/// Açık kızıl tema: Latte'nin kod renkleri, kırık beyaz zemin.
+const CRIMSON_LITE: Theme = Theme {
+    accent: c(0xb3323f),
+    select: c(0xeccdd2),
+    raised: c(0xe6dcdf),
+    ..make(
+        "crimson-lite",
+        "Crimson Lite",
+        Syn::CatppuccinLatte,
+        false,
+        0xf6f1f1,
+        0x4b4556,
+        [0x3f66c4, 0x22808a, 0x43883a, 0xa9740f, 0xc9601f, 0xc4233f, 0x7f49c0],
+    )
+};
+
 /// yont ile gelen temalar.
 pub const ALL: &[Theme] = &[
     DARK,
+    CRIMSON_DARK,
     make(
         "catppuccin-mocha",
         "Catppuccin Mocha",
@@ -207,6 +240,7 @@ pub const ALL: &[Theme] = &[
         [0x268bd2, 0x2aa198, 0x859900, 0xb58900, 0xcb4b16, 0xdc322f, 0x6c71c4],
     ),
     LIGHT,
+    CRIMSON_LITE,
     make(
         "gruvbox-light",
         "Gruvbox Light",
@@ -360,6 +394,14 @@ fn parse(id: &str, text: &str) -> Result<Theme, String> {
         get(&x.mauve, base.mauve)?,
     ];
     let mut t = make(keep(id), keep(name), base.syntax, light < 128, bg, fg, v);
+    // Zemin ve yazı değişmediyse temel temanın elle seçilmiş tonları da gelir.
+    if (t.bg, t.fg) == (base.bg, base.fg) {
+        (t.panel, t.deep, t.raised, t.select) = (base.panel, base.deep, base.raised, base.select);
+        (t.faint, t.dim, t.sub) = (base.faint, base.dim, base.sub);
+    }
+    if x.blue.is_none() {
+        t.accent = base.accent;
+    }
     for (own, to) in [
         (&x.panel, &mut t.panel),
         (&x.deep, &mut t.deep),
@@ -425,7 +467,9 @@ pub fn valid(p: &Path) -> bool {
 
 /// Açık temadan başlayan, açıklamalı yeni tema dosyası.
 pub fn template(name: &str, t: &Theme, turkish: bool) -> String {
-    let base = ALL.iter().find(|b| b.syntax == t.syntax).unwrap_or(&DARK).id;
+    // Önce kendisi: hazır temanın kopyası onun üstüne kurulur.
+    let same = ALL.iter().find(|b| b.id == t.id);
+    let base = same.or(ALL.iter().find(|b| b.syntax == t.syntax)).unwrap_or(&DARK).id;
     let x = |c: Color| format!("\"#{:06x}\"", number(c));
     let q = toml::Value::String(name.into()).to_string();
     let s = |tr: &'static str, en: &'static str| if turkish { tr } else { en };
@@ -537,6 +581,8 @@ mod tests {
         for t in ALL {
             assert_eq!(by_name(t.id).name, t.name);
             assert_eq!(t.dark, lum(t.bg) < 128.0, "{}", t.id);
+            // Vurgu düğmelerde yazı zemini de olur; ikisinde de okunmalı.
+            assert!((lum(t.accent) - lum(t.deep)).abs() > 60.0, "{}", t.id);
             for c in [t.fg, t.sub, t.dim] {
                 assert!((lum(c) - lum(t.raised)).abs() > 25.0, "{}", t.id);
             }
@@ -566,6 +612,9 @@ mod tests {
         assert_eq!((t.name, t.dark, t.panel), ("Deniz", false, c(0x010203)));
         assert!(t.deep != DARK.deep && t.syntax == by_name("dracula").syntax);
         assert_eq!(all().len(), ALL.len() + 1);
+        // Yalnızca adı değişen tema, dayandığı temanın aynısıdır.
+        let same = parse("k", "base = \"crimson-dark\"").unwrap();
+        assert_eq!(Theme { id: CRIMSON_DARK.id, name: CRIMSON_DARK.name, ..same }, CRIMSON_DARK);
         w("deniz.toml", "bg = ");
         assert_eq!(load(d.path()).len(), 4);
         assert_eq!(find("deniz"), Some(t));
