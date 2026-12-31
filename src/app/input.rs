@@ -441,6 +441,22 @@ impl App {
                     }
                     return true;
                 }
+                if let Some((c, open)) = &v.commit {
+                    let n = c.files.len();
+                    let act = match (k.code, *open) {
+                        (KeyCode::Enter, None) => v.lines[v.sel].act.clone(),
+                        (KeyCode::Backspace | KeyCode::Esc, Some(_)) => Some(Act::CommitFile(None)),
+                        (KeyCode::Left, Some(i)) if i > 0 => Some(Act::CommitFile(Some(i - 1))),
+                        (KeyCode::Right, Some(i)) if i + 1 < n => {
+                            Some(Act::CommitFile(Some(i + 1)))
+                        }
+                        _ => None,
+                    };
+                    if let Some(a) = act.filter(|_| k.modifiers.is_empty()) {
+                        self.act(a);
+                        return true;
+                    }
+                }
                 let hunk = (0..=v.sel).rev().find_map(|i| v.lines[i].hunk);
                 let work = matches!(v.source, Source::Work | Source::Staged);
                 match (k.code, hunk) {
@@ -450,6 +466,7 @@ impl App {
                     (KeyCode::Char('g'), Some(i))
                         if v.source != Source::Staged
                             && v.source != Source::Disk
+                            && v.source != Source::Commit
                             && k.modifiers.is_empty() =>
                     {
                         self.act(Act::HunkRevert(i))
@@ -659,7 +676,9 @@ impl App {
                     let l = v.scroll + i;
                     if l < v.lines.len() {
                         v.sel = l;
-                        if n == 2
+                        if let Some(a) = v.lines[l].act.clone() {
+                            self.act(a);
+                        } else if n == 2
                             && let (Some(p), Some(at)) = (v.path.clone(), v.lines[l].at)
                         {
                             self.act(Act::Open(p, Some((at, 0))));

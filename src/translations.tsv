@@ -10,6 +10,7 @@
 - line {}: `{}`\n	- Zeile {}: `{}`\n	- línea {}: `{}`\n	- ligne {} : `{}`\n	- linha {}: `{}`\n	- строка {}: `{}`\n	- 第 {} 行:`{}`\n	- {} 行目: `{}`\n
 -c and -s cannot be used together	-c und -s lassen sich nicht zusammen verwenden	-c y -s no se pueden usar a la vez	-c et -s ne peuvent pas être utilisés ensemble	-c e -s não podem ser usados juntos	-c и -s нельзя использовать вместе	-c 和 -s 不能同时使用	-c と -s は同時に使えません
 -s, --session NAME [FOLDER…]	-s, --session NAME [ORDNER…]	-s, --session NOMBRE [CARPETA…]	-s, --session NOM [DOSSIER…]	-s, --session NOME [PASTA…]	-s, --session ИМЯ [ПАПКА…]	-s, --session 名称 [文件夹…]	-s, --session 名前 [フォルダー…]
+\n Binary file, no line differences.	\n Binärdatei, keine Zeilenunterschiede.	\n Archivo binario, sin diferencias por línea.	\n Fichier binaire, pas de différences par ligne.	\n Arquivo binário, sem diferenças por linha.	\n Двоичный файл, построчных различий нет.	\n 二进制文件,无逐行差异。	\n バイナリファイルのため行の差分はありません。
 A file with this name already exists	Eine Datei mit diesem Namen existiert bereits	Ya existe un archivo con este nombre	Un fichier porte déjà ce nom	Já existe um arquivo com este nome	Файл с таким именем уже есть	已存在同名文件	同じ名前のファイルがあります
 Add / remove the launcher, right-click menu and Tab completion	Starter, Kontextmenü und Tab-Vervollständigung hinzufügen / entfernen	Añade / quita el lanzador, el menú contextual y el autocompletado con Tab	Ajoute / retire le lanceur, le menu contextuel et la complétion par Tab	Adiciona / remove o atalho, o menu de contexto e o autocompletar com Tab	Добавить / убрать ярлык, контекстное меню и дополнение по Tab	添加 / 移除启动器、右键菜单和 Tab 补全	ランチャー、右クリックメニュー、Tab 補完を追加 / 削除
 Add a cursor	Cursor hinzufügen	Añadir un cursor	Ajouter un curseur	Adicionar um cursor	Добавить курсор	添加光标	カーソルを追加
@@ -25,6 +26,7 @@ Already installed with the package	Bereits mit dem Paket installiert	Ya instalad
 Already tidy, or the brackets do not balance; nothing changed	Bereits ordentlich oder Klammern unausgeglichen; nichts geändert	Ya está ordenado o los paréntesis no cuadran; sin cambios	Déjà en ordre, ou parenthèses non équilibrées ; rien n'a changé	Já está organizado ou os parênteses não fecham; nada mudou	Уже в порядке, либо скобки не сходятся; изменений нет	已经整齐,或括号不匹配;未作更改	すでに整っているか、括弧が対応していません。変更なし
 Alt+click	Alt+Klick	Alt+clic	Alt+clic	Alt+clique	Alt+щелчок	Alt+单击	Alt+クリック
 Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	Спросить позже	稍后询问	後で確認
+binary	binär	binario	binaire	binário	двоичный	二进制	バイナリ
 Branch name	Branch-Name	Nombre de la rama	Nom de la branche	Nome da branch	Имя ветки	分支名称	ブランチ名
 Branch: {n}	Branch: {n}	Rama: {n}	Branche : {n}	Branch: {n}	Ветка: {n}	分支:{n}	ブランチ: {n}
 Build the graph	Graph erstellen	Crear el grafo	Construire le graphe	Montar o grafo	Построить граф	构建关系图	グラフを作成
@@ -102,6 +104,7 @@ Enter open · Right click menu	Enter öffnen · Rechtsklick Menü	Enter abrir ·
 Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jour	Tudo está atualizado	Всё уже обновлено	全部已是最新	すべて最新です
 FILE[:LINE[:COLUMN]]	DATEI[:ZEILE[:SPALTE]]	ARCHIVO[:LÍNEA[:COLUMNA]]	FICHIER[:LIGNE[:COLONNE]]	ARQUIVO[:LINHA[:COLUNA]]	ФАЙЛ[:СТРОКА[:СТОЛБЕЦ]]	文件[:行[:列]]	ファイル[:行[:列]]
 Files to scan: {}	Zu durchsuchende Dateien: {}	Archivos por analizar: {}	Fichiers à analyser : {}	Arquivos para analisar: {}	Файлов для анализа: {}	待扫描文件:{}	調べるファイル: {}
+Files: {}	Dateien: {}	Archivos: {}	Fichiers : {}	Arquivos: {}	Файлов: {}	文件:{}	ファイル: {}
 Filter · Delete removes	Filtern · Entf löscht	Filtrar · Supr elimina	Filtrer · Suppr supprime	Filtrar · Delete exclui	Фильтр · Delete удаляет	筛选 · Delete 删除	絞り込み · Delete で削除
 FOLDER	ORDNER	CARPETA	DOSSIER	PASTA	ПАПКА	文件夹	フォルダー
 Fetch	Fetch	Fetch	Fetch	Fetch	Fetch	Fetch	Fetch
@@ -214,6 +217,7 @@ not supported on this system	auf diesem System nicht unterstützt	no compatible 
 Nothing staged. Use the + next to a changed file.	Nichts vorgemerkt. Nutze das + neben einer geänderten Datei.	Nada preparado. Usa el + junto a un archivo modificado.	Rien d'indexé. Utilisez le + à côté d'un fichier modifié.	Nada preparado. Use o + ao lado de um arquivo alterado.	Ничего не подготовлено. Нажмите + рядом с изменённым файлом.	没有暂存内容。请点击已更改文件旁的 +。	ステージ済みのファイルがありません。変更ファイル横の + を使ってください。
 No	Nein	No	Non	Não	Нет	否	いいえ
 Nothing to remove	Nichts zu entfernen	Nada que quitar	Rien à retirer	Nada para remover	Удалять нечего	没有可移除的内容	削除するものはありません
+Older…	Ältere…	Más antiguos…	Plus anciens…	Mais antigos…	Более старые…	更早…	さらに前…
 On disk	Festplatte	La del disco	Sur disque	No disco	На диске	磁盘上的	ディスクの版
 Open a file from the project first	Öffne zuerst eine Datei aus dem Projekt	Primero abre un archivo del proyecto	Ouvrez d'abord un fichier du projet	Primeiro abra um arquivo do projeto	Сначала откройте файл проекта	请先打开项目中的文件	先にプロジェクトのファイルを開いてください
 Open a file from the project	Öffne eine Datei aus dem Projekt	Abre un archivo del proyecto	Ouvrez un fichier du projet	Abra um arquivo do projeto	Откройте файл проекта	请打开项目中的文件	プロジェクトのファイルを開いてください
@@ -470,6 +474,8 @@ Changed files: {}	{} Dateien geändert	{} archivos cambiados	{} fichiers modifi�
 … {} more rows	… {} weitere Zeilen	… {} filas más	… {} lignes de plus	… mais {} linhas	… ещё строк: {}	… 另有 {} 行	… ほか {} 行
 ‹ Back	‹ Zurück	‹ Atrás	‹ Retour	‹ Voltar	‹ Назад	‹ 返回	‹ 戻る
 ‹ back	‹ zurück	‹ atrás	‹ retour	‹ voltar	‹ назад	‹ 返回	‹ 戻る
+‹ Commit	‹ Commit	‹ Commit	‹ Commit	‹ Commit	‹ Коммит	‹ 提交	‹ コミット
 ↑ {} lines back	↑ {} Zeilen zurück	↑ {} líneas atrás	↑ {} lignes plus haut	↑ {} linhas acima	↑ строк назад: {}	↑ 向上 {} 行	↑ {} 行前
 ◆ changed files: {}	◆ {} Dateien geändert	◆ {} archivos cambiados	◆ {} fichiers modifiés	◆ {} arquivos alterados	◆ изменено файлов: {}	◆ {} 个文件已更改	◆ {} 個のファイルが変更
 ✓ Open this folder: {}	✓ Diesen Ordner öffnen: {}	✓ Abrir esta carpeta: {}	✓ Ouvrir ce dossier : {}	✓ Abrir esta pasta: {}	✓ Открыть эту папку: {}	✓ 打开此文件夹:{}	✓ このフォルダーを開く: {}
+⧉ copy	⧉ kopieren	⧉ copiar	⧉ copier	⧉ copiar	⧉ копировать	⧉ 复制	⧉ コピー

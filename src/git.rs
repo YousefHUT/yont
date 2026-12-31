@@ -114,7 +114,8 @@ pub fn top(dir: &Path) -> Result<PathBuf, String> {
     Ok(PathBuf::from(text(run(dir, &["rev-parse", "--show-toplevel"])?).trim_end()))
 }
 
-pub fn status(dir: &Path) -> Result<Status, String> {
+/// `log`: kaç commit listelensin.
+pub fn status(dir: &Path, log: usize) -> Result<Status, String> {
     let top = top(dir)?;
     let out = run(&top, &["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"])?;
     let mut s = Status { top: top.clone(), ..Default::default() };
@@ -143,7 +144,7 @@ pub fn status(dir: &Path) -> Result<Status, String> {
             s.entries.push(Entry { path, index: x, work: y, from });
         }
     }
-    if let Ok(l) = run(&top, &["log", "-n", "30", "--pretty=format:%h%x1f%s%x1f%ct"]) {
+    if let Ok(l) = run(&top, &["log", "-n", &log.to_string(), "--pretty=format:%h%x1f%s%x1f%ct"]) {
         s.log = text(l)
             .lines()
             .filter_map(|l| {
@@ -164,8 +165,96 @@ pub fn index_text(top: &Path, path: &str) -> Option<String> {
     run(top, &["show", &format!(":{path}")]).ok().map(text)
 }
 
-pub fn commit_diff(top: &Path, id: &str) -> Result<String, String> {
-    run(top, &["show", "--stat", "--patch", "--format=%h  %an  %cr%n%n%B", id]).map(text)
+/// Commit'in dokunduğu dosya.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CommitFile {
+    pub letter: char,
+    pub path: String,
+    pub from: Option<String>,
+    /// Eklenen ve silinen satır; ikili dosyada yok.
+    pub count: Option<(usize, usize)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Commit {
+    pub id: String,
+    pub short: String,
+    pub author: String,
+    pub date: String,
+    /// Unix saniyesi.
+    pub time: String,
+    /// İlk ebeveyn; ilk commit'te yok.
+    pub parent: Option<String>,
+    pub message: String,
+    pub files: Vec<CommitFile>,
+}
+
+pub fn commit_info(top: &Path, id: &str) -> Result<Commit, String> {
+    let head = text(run(
+        top,
+        &[
+            "show",
+            "-s",
+            "--date=format-local:%Y-%m-%d %H:%M",
+            "--format=%H%x1f%h%x1f%an%x1f%ad%x1f%at%x1f%P%x1f%B",
+            id,
+        ],
+    )?);
+    let mut p = head.splitn(7, '\x1f').map(|s| s.trim_end().to_string());
+    let mut next = || p.next().unwrap_or_default();
+    let (id, short, author, date, time, parents, message) =
+        (next(), next(), next(), next(), next(), next(), next());
+    let parent = parents.split(' ').next().filter(|p| !p.is_empty()).map(String::from);
+    let diff = |kind: &str| {
+        let mut a = vec!["diff-tree", "-r", "-M", "-z", "--no-commit-id", kind];
+        match &parent {
+            Some(p) => a.extend([p.as_str(), id.as_str()]),
+            None => a.extend(["--root", id.as_str()]),
+        }
+        run(top, &a).map(text)
+    };
+    let mut counts = HashMap::new();
+    let nums = diff("--numstat")?;
+    let mut it = nums.split('\0').filter(|s| !s.is_empty());
+    while let Some(l) = it.next() {
+        let mut c = l.splitn(3, '\t');
+        let (a, d) = (c.next().unwrap_or(""), c.next().unwrap_or(""));
+        let path = match c.next().unwrap_or("") {
+            // Ad değişince iki yol ayrı alanlarda gelir.
+            "" => {
+                it.next();
+                it.next().unwrap_or("")
+            }
+            p => p,
+        };
+        counts.insert(path.to_string(), a.parse().ok().zip(d.parse().ok()));
+    }
+    let names = diff("--name-status")?;
+    let mut it = names.split('\0').filter(|s| !s.is_empty()).map(String::from);
+    let mut files = Vec::new();
+    while let Some(l) = it.next() {
+        let letter = l.chars().next().unwrap_or('M');
+        let from = matches!(letter, 'R' | 'C').then(|| it.next()).flatten();
+        let Some(path) = it.next() else { break };
+        let count = counts.get(&path).copied().flatten();
+        files.push(CommitFile { letter, path, from, count });
+    }
+    Ok(Commit { id, short, author, date, time, parent, message, files })
+}
+
+/// Dosyanın commit'ten önceki ve sonraki metni.
+pub fn commit_texts(top: &Path, c: &Commit, f: &CommitFile) -> (String, String) {
+    let at = |id: &str, p: &str| {
+        run(top, &["show", &format!("{id}:{p}")])
+            .map(text)
+            .unwrap_or_default()
+            .replace("\r\n", "\n")
+    };
+    let old = match &c.parent {
+        Some(p) if f.letter != 'A' => at(p, f.from.as_ref().unwrap_or(&f.path)),
+        _ => String::new(),
+    };
+    (old, if f.letter == 'D' { String::new() } else { at(&c.id, &f.path) })
 }
 
 fn literal(paths: &[&str]) -> Vec<String> {
@@ -388,16 +477,16 @@ mod tests {
         };
         std::fs::create_dir(p.join("src")).unwrap();
         std::fs::write(p.join(f), "a\nb\nc\nd\n").unwrap();
-        let s = status(&p).unwrap();
+        let s = status(&p, 30).unwrap();
         assert_eq!(
             (s.branch.as_str(), s.entries[0].path.as_str(), s.entries[0].letter()),
             ("ana", f, '+')
         );
         // İlk commit öncesi hazırlama ve geri alma.
         stage(&p, &[f]).unwrap();
-        assert!(status(&p).unwrap().entries[0].staged());
+        assert!(status(&p, 30).unwrap().entries[0].staged());
         unstage(&p, &[f]).unwrap();
-        assert!(status(&p).unwrap().entries[0].untracked());
+        assert!(status(&p, 30).unwrap().entries[0].untracked());
         stage(&p, &[f]).unwrap();
         assert!(commit(&p, "ilk: şey\n\ngövde").unwrap().ends_with("ilk: şey"));
         // Parça hazırlama: iki değişiklikten yalnızca ikincisi.
@@ -409,7 +498,7 @@ mod tests {
         set_index(&p, f, &apply_hunk(&old, new, &h[1])).unwrap();
         assert_eq!(index_text(&p, f).unwrap(), "a\nb\nc\nD\n");
         assert_eq!(std::fs::read_to_string(p.join(f)).unwrap(), new);
-        let e = &status(&p).unwrap().entries[0];
+        let e = &status(&p, 30).unwrap().entries[0];
         assert!(e.staged() && e.unstaged());
         discard(&p, f).unwrap();
         assert_eq!(std::fs::read_to_string(p.join(f)).unwrap(), "a\nb\nc\nD\n");
@@ -421,10 +510,10 @@ mod tests {
         assert_eq!(index_text(&p, "w.txt").unwrap(), "1\r\n2\r\n3\r\n");
         unstage(&p, &["w.txt"]).unwrap();
         switch(&p, "özellik/yeni", true).unwrap();
-        assert_eq!(status(&p).unwrap().branch, "özellik/yeni");
+        assert_eq!(status(&p, 30).unwrap().branch, "özellik/yeni");
         assert!(branches(&p).unwrap().contains(&"ana".into()));
         assert!(switch(&p, "yok", false).is_err());
-        assert_eq!(status(&p).unwrap().log.len(), 1);
+        assert_eq!(status(&p, 30).unwrap().log.len(), 1);
     }
 
     #[test]
@@ -435,12 +524,61 @@ mod tests {
         commit(&p, "x").unwrap();
         std::fs::rename(p.join("a"), p.join("b c")).unwrap();
         stage(&p, &["a", "b c"]).unwrap();
-        let s = status(&p).unwrap();
+        let s = status(&p, 30).unwrap();
         assert_eq!(
             (s.entries[0].path.as_str(), s.entries[0].from.as_deref(), s.entries.len()),
             ("b c", Some("a"), 1)
         );
         let t = tempfile::tempdir().unwrap();
-        assert!(status(t.path()).is_err());
+        assert!(status(t.path(), 30).is_err());
+    }
+
+    #[test]
+    fn commit_bilgisi() {
+        let (_t, p) = repo();
+        let w = |f: &str, s: &[u8]| {
+            std::fs::create_dir_all(p.join(f).parent().unwrap()).unwrap();
+            std::fs::write(p.join(f), s).unwrap();
+        };
+        let all = |m: &str| {
+            run(&p, &["add", "-A"]).unwrap();
+            commit(&p, m).unwrap();
+            commit_info(&p, "HEAD").unwrap()
+        };
+        let long = "bir\niki\nüç\ndört\nbeş\n";
+        w("a.txt", long.as_bytes());
+        w("sil.txt", b"x\ny\n");
+        w("boş luk/Işık.rs", b"fn a() {}\n");
+        // İlk commit'in ebeveyni yoktur; dosyalar eklenmiş görünür.
+        let c = all("ilk: şey\n\ngövde satırı\n\nikinci");
+        assert!(c.parent.is_none() && c.id.starts_with(&c.short));
+        assert_eq!(c.message, "ilk: şey\n\ngövde satırı\n\nikinci");
+        assert_eq!((c.files.len(), c.files[0].letter, c.files[0].count), (3, 'A', Some((5, 0))));
+        assert!(c.files.iter().any(|f| f.path == "boş luk/Işık.rs"));
+        // Ad değiştirme, silme, ikili dosya, değişiklik.
+        std::fs::rename(p.join("a.txt"), p.join("b yeni.txt")).unwrap();
+        w("b yeni.txt", (long.to_string() + "altı\n").as_bytes());
+        std::fs::remove_file(p.join("sil.txt")).unwrap();
+        w("r.bin", b"\0\x01\x02");
+        w("boş luk/Işık.rs", b"fn b() {}\n");
+        let c = all("ikinci");
+        let get = |n: &str| c.files.iter().find(|f| f.path == n).unwrap().clone();
+        let f = get("b yeni.txt");
+        assert_eq!((f.letter, f.from.as_deref(), f.count), ('R', Some("a.txt"), Some((1, 0))));
+        assert_eq!(commit_texts(&p, &c, &f), (long.into(), long.to_string() + "altı\n"));
+        assert_eq!((get("sil.txt").letter, get("sil.txt").count), ('D', Some((0, 2))));
+        assert_eq!(commit_texts(&p, &c, &get("sil.txt")), ("x\ny\n".into(), String::new()));
+        assert_eq!((get("r.bin").letter, get("r.bin").count), ('A', None));
+        assert_eq!(get("boş luk/Işık.rs").count, Some((1, 1)));
+        // Birleştirme ilk ebeveyne göre karşılaştırılır.
+        switch(&p, "yan", true).unwrap();
+        w("yan.txt", b"1\n");
+        all("yan iş");
+        switch(&p, "ana", false).unwrap();
+        w("ana.txt", b"1\n");
+        all("ana iş");
+        run(&p, &["merge", "-q", "--no-ff", "-m", "birleştir", "yan"]).unwrap();
+        let c = commit_info(&p, "HEAD").unwrap();
+        assert_eq!((c.files.len(), c.files[0].path.as_str()), (1, "yan.txt"));
     }
 }

@@ -94,6 +94,9 @@ pub enum Act {
     Discard(String),
     GitDiff(String, bool),
     ShowCommit(String),
+    /// Commit sayfasında dosya; `None` listeye döner.
+    CommitFile(Option<usize>),
+    OlderCommits,
     Branch(String, bool),
     RunInTerminal(String),
     Seen(PathBuf),
@@ -421,6 +424,7 @@ pub struct App {
     click: Option<(Instant, u16, u16, u8)>,
     next_id: u64,
     git_asked: bool,
+    log_size: usize,
     git_running: bool,
     recovery_due: Option<Instant>,
     pub tx: Tx,
@@ -544,6 +548,7 @@ impl App {
             click: None,
             next_id: 1,
             git_asked: false,
+            log_size: 30,
             git_running: false,
             recovery_due: None,
             tx,
@@ -1228,9 +1233,9 @@ impl App {
             return;
         }
         self.git_running = true;
-        let root = self.root.clone();
+        let (root, n) = (self.root.clone(), self.log_size);
         self.job(
-            move || git::status(&root),
+            move || git::status(&root, n),
             |a, r| {
                 a.git_running = false;
                 match r {

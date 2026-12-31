@@ -1,12 +1,31 @@
 //! Salt okunur sekmeler: fark görünümü, commit içeriği, yardım.
 
-use crate::git::{self, Hunk};
+use super::Act;
+use crate::git::{self, Commit, Hunk};
 use crate::syntax;
 use crate::theme::Theme;
 use crate::{f, s};
 use ratatui::style::{Color, Modifier, Style};
 use std::path::PathBuf;
 use std::sync::Arc;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+/// Sığmayan yolun başını keser; dosya adı görünür kalır.
+fn tail(s: &str, max: usize) -> String {
+    if s.width() <= max {
+        return s.into();
+    }
+    let mut n = 1;
+    let keep: Vec<char> = s
+        .chars()
+        .rev()
+        .take_while(|c| {
+            n += c.width().unwrap_or(0);
+            n <= max
+        })
+        .collect();
+    std::iter::once('…').chain(keep.into_iter().rev()).collect()
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
@@ -18,6 +37,8 @@ pub enum Source {
     Change,
     /// Kaydedilmemiş metin ile disk.
     Disk,
+    /// Geçmişteki bir commit.
+    Commit,
     Text,
 }
 
@@ -28,6 +49,8 @@ pub struct Line {
     pub hunk: Option<usize>,
     /// Yeni dosyadaki satır; tıklayınca oraya gidilir.
     pub at: Option<usize>,
+    /// Satıra basınca yapılacak iş.
+    pub act: Option<Act>,
 }
 
 pub struct Viewer {
@@ -40,6 +63,12 @@ pub struct Viewer {
     pub lines: Vec<Line>,
     pub scroll: usize,
     pub sel: usize,
+    /// Commit sayfası: bilgiler ve açık dosyanın sırası (yoksa dosya listesi).
+    pub commit: Option<(Arc<Commit>, Option<usize>)>,
+    /// Listeden dosyaya geçerken bırakılan yer.
+    pub back: (usize, usize),
+    /// Dosya listesinin kurulduğu genişlik.
+    width: usize,
 }
 
 fn tint(c: Color, bg: Color, k: u16) -> Color {
@@ -72,12 +101,19 @@ impl Viewer {
             lines: Vec::new(),
             scroll: 0,
             sel: 0,
+            commit: None,
+            back: (0, 0),
+            width: 0,
         };
         v.build(t);
         v
     }
 
     pub fn build(&mut self, t: &Theme) {
+        if self.listing() {
+            let w = std::mem::take(&mut self.width).max(20);
+            return self.build_commit(w, t);
+        }
         let a: Vec<&str> = self.old.lines().collect();
         let b: Vec<&str> = self.new.lines().collect();
         let syn = syntax::syntax_for(self.path.as_deref(), b.first().copied().unwrap_or(""));
@@ -101,8 +137,10 @@ impl Viewer {
                 (format!("{} {} ", n(no), n(no2)), Style::new().fg(t.faint)),
                 (format!("{sign} "), Style::new().fg(c)),
             ];
+            // Sekme açılınca renk aralıkları kayar; o satır düz yazılır.
+            let tab = text.contains('\t');
             let text = text.trim_end_matches('\r').replace('\t', "    ");
-            match hl.filter(|h| !h.is_empty() && !text.contains("    ")) {
+            match hl.filter(|h| !h.is_empty() && !tab) {
                 Some(h) => {
                     let mut it = text.chars();
                     for s in h.iter() {
@@ -114,7 +152,7 @@ impl Viewer {
                 }
                 None => spans.push((text, Style::new().fg(t.fg))),
             }
-            Line { spans, bg, hunk: None, at: no2 }
+            Line { spans, bg, hunk: None, at: no2, act: None }
         };
         let (red, green) = (tint(t.red, t.bg, 18), tint(t.green, t.bg, 18));
         let mut out = Vec::new();
@@ -136,6 +174,7 @@ impl Viewer {
                 bg: Some(t.panel),
                 hunk: Some(i),
                 at: Some(h.new.start),
+                act: None,
             });
             for l in from..h.new.start {
                 let o = h.old.start as isize - (h.new.start - l) as isize;
@@ -178,9 +217,124 @@ impl Viewer {
                 bg: None,
                 hunk: None,
                 at: None,
+                act: None,
             });
         }
         self.lines = out;
+        self.sel = self.sel.min(self.lines.len() - 1);
+    }
+
+    /// Commit sayfasının dosya listesi mi açık.
+    pub fn listing(&self) -> bool {
+        matches!(self.commit, Some((_, None)))
+    }
+
+    pub fn commit(c: Arc<Commit>, t: &Theme) -> Self {
+        let mut v = Self::text(c.short.clone(), "", t);
+        (v.source, v.commit) = (Source::Commit, Some((c, None)));
+        v.build_commit(80, t);
+        v.sel = v.lines.iter().position(|l| matches!(l.act, Some(Act::CommitFile(_)))).unwrap_or(0);
+        v
+    }
+
+    /// Listeyi genişliğe göre dizer; genişlik değişmediyse bir şey yapmaz.
+    pub fn build_commit(&mut self, width: usize, t: &Theme) {
+        let Some((c, None)) = &self.commit else { return };
+        if self.width == width && !self.lines.is_empty() {
+            return;
+        }
+        let line = |spans| Line { spans, bg: None, hunk: None, at: None, act: None };
+        let copy = Some(Act::CopyText(c.id.clone()));
+        let (dim, bold) = (Style::new().fg(t.dim), Modifier::BOLD);
+        let mut out = vec![
+            line(vec![
+                (format!(" {}", c.short), Style::new().fg(t.yellow).add_modifier(bold)),
+                (format!("  {}", c.author), Style::new().fg(t.accent)),
+                (format!("  {}  ({})", c.date, git::ago(&c.time)), dim),
+                (s!("   ⧉ kopyala", "   ⧉ copy").into(), Style::new().fg(t.accent)),
+            ]),
+            line(Vec::new()),
+        ];
+        for (i, l) in c.message.lines().enumerate() {
+            let st = if i == 0 {
+                Style::new().fg(t.fg).add_modifier(bold)
+            } else {
+                Style::new().fg(t.sub)
+            };
+            out.extend(
+                crate::markdown::wrap(l, width.saturating_sub(3).max(10))
+                    .into_iter()
+                    .map(|l| line(vec![(format!(" {l}"), st)])),
+            );
+        }
+        let sum = |f: fn(&(usize, usize)) -> usize| {
+            c.files.iter().filter_map(|x| x.count.as_ref()).map(f).sum::<usize>()
+        };
+        out.push(line(Vec::new()));
+        out.push(line(vec![
+            (
+                f!(" {} dosya", " Files: {}", c.files.len()),
+                Style::new().fg(t.accent).add_modifier(bold),
+            ),
+            (format!("   +{}", sum(|c| c.0)), Style::new().fg(t.green)),
+            (format!("  −{}", sum(|c| c.1)), Style::new().fg(t.red)),
+        ]));
+        let digits = |f: fn(&(usize, usize)) -> usize| {
+            c.files
+                .iter()
+                .filter_map(|x| x.count.as_ref())
+                .map(f)
+                .max()
+                .unwrap_or(0)
+                .to_string()
+                .len()
+        };
+        let (da, dd) = (digits(|c| c.0), digits(|c| c.1));
+        let most = c.files.iter().filter_map(|x| x.count).map(|c| c.0 + c.1).max().unwrap_or(1);
+        // Geniş pencerede değişimin büyüklüğü çubukla da görünür.
+        let bar = if width >= 64 { 10 } else { 0 };
+        let room = width.saturating_sub(4 + da + dd + 7 + bar).max(8);
+        for (i, f) in c.files.iter().enumerate() {
+            let color = match f.letter {
+                'A' => t.green,
+                'D' => t.red,
+                'R' | 'C' => t.blue,
+                _ => t.yellow,
+            };
+            let name = match &f.from {
+                Some(o) => format!("{o} → {}", f.path),
+                None => f.path.clone(),
+            };
+            let name = tail(&name, room);
+            let gap = " ".repeat(room - name.width());
+            let mut spans = vec![
+                (format!(" {} ", f.letter), Style::new().fg(color).add_modifier(bold)),
+                (name, Style::new().fg(t.fg)),
+            ];
+            match f.count {
+                Some((a, d)) => {
+                    spans.push((
+                        format!("{gap} {:>w$}", format!("+{a}"), w = da + 1),
+                        Style::new().fg(t.green),
+                    ));
+                    spans.push((
+                        format!(" {:>w$}", format!("−{d}"), w = dd + 1),
+                        Style::new().fg(t.red),
+                    ));
+                    if bar > 0 {
+                        let n = |x: usize| (x * 8).div_ceil(most).min(8);
+                        let a = n(a).min(8);
+                        spans.push((format!(" {}", "▪".repeat(a)), Style::new().fg(t.green)));
+                        spans.push(("▪".repeat(n(d).min(8 - a)), Style::new().fg(t.red)));
+                    }
+                }
+                None => spans.push((format!("{gap} {}", s!("ikili dosya", "binary")), dim)),
+            }
+            out.push(Line { act: Some(Act::CommitFile(Some(i))), ..line(spans) });
+        }
+        out[0].act = copy;
+        self.lines = out;
+        self.width = width;
         self.sel = self.sel.min(self.lines.len() - 1);
     }
 
@@ -203,6 +357,7 @@ impl Viewer {
                     bg: None,
                     hunk: None,
                     at: None,
+                    act: None,
                 }
             })
             .collect();
@@ -216,6 +371,9 @@ impl Viewer {
             lines,
             scroll: 0,
             sel: 0,
+            commit: None,
+            back: (0, 0),
+            width: 0,
         }
     }
 }

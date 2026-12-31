@@ -340,6 +340,13 @@ impl App {
                 act: Some(Act::ShowCommit(id.clone())),
                 ..Default::default()
             }));
+            if g.log.len() >= self.log_size {
+                v.push(RowItem {
+                    left: vec![(s!(" Daha eski…", " Older…").into(), Style::new().fg(t.accent))],
+                    act: Some(Act::OlderCommits),
+                    ..Default::default()
+                });
+            }
         }
         v
     }

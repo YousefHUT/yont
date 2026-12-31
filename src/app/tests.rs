@@ -1128,3 +1128,45 @@ fn graf_istenince_kurulur() {
     t.keys("enter");
     t.until("sekme", |t| t.a.graph_ready);
 }
+
+#[test]
+fn commit_sayfasi() {
+    let body: String = (1..40).map(|i| format!("satır {i}\n")).collect();
+    let mut t = repo(&[("src/a.rs", &body), ("b.txt", "1\n"), ("sil.txt", "x\n")], 140, 40);
+    std::fs::write(t.path("src/a.rs"), body.replace("satır 20\n", "yirmi\nek\n")).unwrap();
+    std::fs::write(t.path("b.txt"), "2\n").unwrap();
+    std::fs::remove_file(t.path("sil.txt")).unwrap();
+    t.git(&["add", "-A"]);
+    t.git(&["commit", "-qm", "başlık satırı\n\nuzun açıklama"]);
+    t.a.refresh_git();
+    t.keys("alt+3");
+    t.until("commit listesi", |t| t.screen().contains("başlık satırı"));
+    t.click_on("başlık satırı");
+    t.until("sayfa", |t| t.screen().contains("3 dosya"));
+    let scr = t.screen();
+    assert!(scr.contains("uzun açıklama") && scr.contains("+3") && scr.contains("−3"), "{scr}");
+    assert!(scr.contains("M src/a.rs") && scr.contains("D sil.txt"), "{scr}");
+    // Dosya aynı sekmede açılır; sekme sayısı artmaz.
+    let tabs = t.a.panes[0].tabs.len();
+    t.click_on("src/a.rs");
+    t.until("fark", |t| t.screen().contains("yirmi"));
+    assert!(t.screen().contains("‹ Commit") && t.a.panes[0].tabs.len() == tabs);
+    // Commit farkında parça düğmesi yoktur, tuşu da iş yapmaz.
+    assert!(!t.screen().contains("(h)") && !t.screen().contains("(g)"));
+    t.keys("g h right");
+    t.until("sonraki", |t| t.screen().contains("3/3 "));
+    t.keys("left left");
+    t.until("ilk", |t| t.screen().contains("1/3 "));
+    t.keys("backspace");
+    assert!(t.screen().contains("uzun açıklama") && t.a.panes[0].tabs.len() == tabs);
+    // Silinen dosyada açma düğmesi yoktur.
+    t.click_on("sil.txt");
+    t.until("silinen", |t| t.screen().contains("2/3 "));
+    assert!(!t.screen().contains("Dosyayı aç"));
+    // Dar pencerede satırlar taşmaz, dosya adı görünür.
+    t.click_on("‹ Commit");
+    t.term = ratatui::Terminal::new(TestBackend::new(42, 40)).unwrap();
+    t.a.handle(Msg::Input(Event::Resize(42, 40)));
+    t.draw();
+    assert!(t.screen().contains("src/a.rs") && t.screen().contains("+2"), "{}", t.screen());
+}

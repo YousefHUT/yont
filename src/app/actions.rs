@@ -1506,12 +1506,19 @@ impl App {
         self.drawer = false;
         for (k, p) in self.panes.iter_mut().enumerate() {
             for (i, t) in p.tabs.iter_mut().enumerate() {
+                let same = |o: &Viewer| match (&o.commit, &v.commit) {
+                    (Some(a), Some(b)) => a.0.id == b.0.id,
+                    (None, None) => o.title == v.title,
+                    _ => false,
+                };
                 if let Tab::View(o) = t
-                    && o.title == v.title
+                    && same(o)
                 {
                     let (scroll, sel) = (o.scroll, o.sel.min(v.lines.len() - 1));
                     **o = v;
-                    (o.scroll, o.sel) = (scroll, sel);
+                    if o.commit.is_none() {
+                        (o.scroll, o.sel) = (scroll, sel);
+                    }
                     p.active = i;
                     self.pane = k;
                     return;
@@ -1576,13 +1583,76 @@ impl App {
         );
     }
 
+    /// Commit sayfasında dosyanın farkını aynı sekmede açar ya da listeye döner.
+    fn commit_file(&mut self, i: Option<usize>) {
+        let t = self.theme;
+        let p = &mut self.panes[self.pane];
+        let Some(Tab::View(v)) = p.tabs.get_mut(p.active) else { return };
+        let Some((c, open)) = v.commit.clone() else { return };
+        let back = if open.is_none() { (v.scroll, v.sel) } else { v.back };
+        let Some(i) = i else {
+            let mut n = Viewer::commit(c, &t);
+            (n.scroll, n.sel) = back;
+            **v = n;
+            return;
+        };
+        let (Some(f), Some(top)) =
+            (c.files.get(i).cloned(), self.git.as_ref().map(|g| g.top.clone()))
+        else {
+            return;
+        };
+        // Hızlı ileri geri basışlarda son istenen dosya geçerlidir.
+        if open.is_some() {
+            v.commit = Some((c.clone(), Some(i)));
+        }
+        let id = c.id.clone();
+        self.job(
+            move || {
+                let name = f.path.rsplit('/').next().unwrap_or(&f.path);
+                let title = format!("{name} @ {}", c.short);
+                let path = top.join(&f.path);
+                let mut v = if f.count.is_none() {
+                    let s = s!(
+                        "\n İkili dosya, satır farkı yok.",
+                        "\n Binary file, no line differences."
+                    );
+                    let mut v = Viewer::text(title, s, &t);
+                    v.path = Some(path);
+                    v
+                } else {
+                    let (a, b) = git::commit_texts(&top, &c, &f);
+                    Viewer::diff(title, path, Source::Commit, Arc::new(a), Arc::new(b), &t)
+                };
+                (v.commit, v.back) = (Some((c, Some(i))), back);
+                v
+            },
+            move |a, v| {
+                // Sekme bu sırada kapandıysa ya da başka commit'e geçtiyse sonuç atılır.
+                let tab = a.panes.iter_mut().flat_map(|p| &mut p.tabs).find_map(|t| match t {
+                    Tab::View(o)
+                        if o.commit
+                            .as_ref()
+                            .is_some_and(|c| c.0.id == id && c.1.is_none_or(|n| n == i)) =>
+                    {
+                        Some(o)
+                    }
+                    _ => None,
+                });
+                if let Some(o) = tab {
+                    **o = v;
+                }
+            },
+        );
+    }
+
     fn refresh_viewers(&mut self) {
         let v: Vec<(PathBuf, Source)> = self
             .panes
             .iter()
             .flat_map(|p| &p.tabs)
-            .filter_map(|t| {
-                if let Tab::View(v) = t { Some((v.path.clone()?, v.source.clone())) } else { None }
+            .filter_map(|t| match t {
+                Tab::View(v) if v.commit.is_none() => Some((v.path.clone()?, v.source.clone())),
+                _ => None,
             })
             .collect();
         for (p, s) in v {
@@ -2468,15 +2538,17 @@ impl App {
                 let Some(top) = self.git.as_ref().map(|g| g.top.clone()) else { return };
                 let t = self.theme;
                 self.job(
-                    move || {
-                        git::commit_diff(&top, &id)
-                            .map(|s| Viewer::text(format!("commit {id}"), &s, &t))
-                    },
+                    move || git::commit_info(&top, &id).map(|c| Viewer::commit(Arc::new(c), &t)),
                     |a, r| match r {
                         Ok(v) => a.show_viewer(v),
                         Err(e) => a.say(Level::Bad, e),
                     },
                 );
+            }
+            Act::CommitFile(i) => self.commit_file(i),
+            Act::OlderCommits => {
+                self.log_size += 50;
+                self.refresh_git();
             }
             Act::Branch(b, new) => {
                 self.mark_quiet();

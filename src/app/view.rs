@@ -1052,6 +1052,17 @@ impl App {
         let pane = &mut self.panes[k];
         let active = pane.active;
         let Tab::View(v) = &mut pane.tabs[active] else { return };
+        v.build_commit(r.width as usize, &t);
+        let mut r = r;
+        let head = match &v.commit {
+            Some((c, Some(i))) if r.height > 3 => {
+                let bar = Rect { height: 1, ..r };
+                (r.y, r.height) = (r.y + 1, r.height - 1);
+                Some((bar, c.clone(), *i, v.path.clone()))
+            }
+            _ => None,
+        };
+        pane.area = r;
         v.scroll = v.scroll.min(v.lines.len().saturating_sub(1));
         let (scroll, total) = (v.scroll, v.lines.len());
         let mut buttons = Vec::new();
@@ -1103,11 +1114,55 @@ impl App {
             r.height as usize,
             &t,
         );
+        if let Some((bar, info, i, path)) = head {
+            self.commit_bar(c, bar, &info, i, path);
+        }
         self.hits.push((r, Hit::View(k)));
         for (r, b) in buttons {
             self.buttons(c, r, b);
         }
         self.hits.push((Rect { x: r.right() - 1, width: 1, ..r }, Hit::Scrollbar(k)));
+    }
+
+    /// Commit'teki dosyanın üst satırı: geri dönüş, ad, önceki ve sonraki dosya.
+    fn commit_bar(
+        &mut self,
+        c: &mut Cells,
+        r: Rect,
+        info: &crate::git::Commit,
+        i: usize,
+        path: Option<PathBuf>,
+    ) {
+        let t = self.theme;
+        fill(c, r, Style::new().bg(t.panel));
+        let b = Style::new().bg(t.raised).fg(t.fg);
+        let back = s!(" ‹ Commit ", " ‹ Commit ");
+        let bw = put(c, r.x, r.y, r.width, back, b.fg(t.accent));
+        self.hits.push((Rect { width: bw, ..r }, Hit::Act(Act::CommitFile(None))));
+        let r = Rect { x: r.x + bw, width: r.width - bw, ..r };
+        let mut v = Vec::new();
+        if i > 0 {
+            v.push((" ‹ ".into(), b, Act::CommitFile(Some(i - 1))));
+        }
+        if i + 1 < info.files.len() {
+            v.push((" › ".into(), b, Act::CommitFile(Some(i + 1))));
+        }
+        if let Some(p) = path.filter(|p| p.is_file()) {
+            v.push((s!(" Dosyayı aç ", " Open file ").into(), b, Act::Open(p, None)));
+        }
+        let w = self.buttons(c, r, v);
+        let f = &info.files[i];
+        let mut x = r.x + 1;
+        let end = r.x + w;
+        let text = [
+            (format!("{}/{} ", i + 1, info.files.len()), t.dim),
+            (format!("{} ", f.path), t.fg),
+            (f.count.map_or(String::new(), |c| format!("+{} ", c.0)), t.green),
+            (f.count.map_or(String::new(), |c| format!("−{}", c.1)), t.red),
+        ];
+        for (s, fg) in text {
+            x += put(c, x, r.y, end.saturating_sub(x), &s, Style::new().bg(t.panel).fg(fg));
+        }
     }
 
     /// Solda kullananlar, ortada seçili dosya, sağda kullandıkları.
