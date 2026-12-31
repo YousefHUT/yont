@@ -55,6 +55,8 @@ yont -s work            # open the session named "work"
 | `Alt+T` | Terminal |
 | `F4` | Preview |
 | `F5` | Run / stop |
+| `Ctrl+F5` | Start debugging |
+| `F9` | Set / clear a breakpoint |
 | `F6` | Move between areas |
 | `Ctrl+B` | Show / hide the side panel |
 | `F1` | All shortcuts |
@@ -62,6 +64,8 @@ yont -s work            # open the session named "work"
 Shortcuts follow the micro editor and can be changed in the settings file (**File → Open settings file**).
 
 ## Screenshots
+
+![Debugging: variables, call stack and breakpoints](assets/screenshots/en-debug.png)
 
 | Commits and diffs | Markdown preview |
 |---|---|
@@ -78,6 +82,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Git:** status, diff, staging single hunks, commit, branches, pull and push.
 - **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
 - **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool. The arrow next to it (`Shift+F5`) opens the other options.
+- **Debugging:** click a line number or press `F9` to set a breakpoint, then start with `Ctrl+F5`. When the program stops you see its variables and call stack; `F5` continues, `F10` runs the next line, `F11` steps into a call. Works with Python (debugpy), C, C++ and Rust (gdb 14 or lldb-dap) and Godot's GDScript.
 - **Python:** the status bar shows the version and virtual environment of the open file. Click it to choose an installed version, select an environment in the project or create a new one. Run, new terminals and the language server use your choice.
 - **Language packs:** **File → Themes and languages** creates a small TOML file that adds highlighting, comments, indentation, a language server, outline rules and run commands for any language, including your own.
 - **Outline and commits:** `Alt+2` lists the definitions or headings of the open file. Clicking a commit shows its message and changed files; each file opens as a colored diff.

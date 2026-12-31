@@ -41,12 +41,14 @@ Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	С�
 binary	binär	binario	binaire	binário	двоичный	二进制	バイナリ
 Branch name	Branch-Name	Nombre de la rama	Nom de la branche	Nome da branch	Имя ветки	分支名称	ブランチ名
 Branch: {n}	Branch: {n}	Rama: {n}	Branche : {n}	Branch: {n}	Ветка: {n}	分支:{n}	ブランチ: {n}
+Breakpoints	Haltepunkte	Puntos de interrupción	Points d'arrêt	Pontos de interrupção	Точки останова	断点	ブレークポイント
 broken: {base} is missing	defekt: {base} fehlt	roto: falta {base}	cassé : {base} est absent	quebrado: falta {base}	повреждено: нет {base}	已损坏:缺少 {base}	破損: {base} がありません
 Build	Bauen	Compilar	Compiler	Compilar	Собрать	构建	ビルド
 Build and run	Bauen und ausführen	Compilar y ejecutar	Compiler et exécuter	Compilar e executar	Собрать и запустить	构建并运行	ビルドして実行
 Build and upload	Bauen und hochladen	Compilar y subir	Compiler et téléverser	Compilar e enviar	Собрать и загрузить	构建并上传	ビルドして書き込み
 Build the graph	Graph erstellen	Crear el grafo	Construire le graphe	Montar o grafo	Построить граф	构建关系图	グラフを作成
 Building the graph…	Graph wird erstellt…	Creando el grafo…	Construction du graphe…	Montando o grafo…	Построение графа…	正在构建关系图…	グラフを作成中…
+Call stack	Aufrufliste	Pila de llamadas	Pile d'appels	Pilha de chamadas	Стек вызовов	调用堆栈	コールスタック
 Cancel	Abbrechen	Cancelar	Annuler	Cancelar	Отмена	取消	キャンセル
 Changed ({})	Geändert ({})	Modificados ({})	Modifiés ({})	Alterados ({})	Изменено ({})	已更改 ({})	変更 ({})
 Changes discarded	Änderungen verworfen	Cambios descartados	Modifications abandonnées	Alterações descartadas	Изменения отменены	已放弃更改	変更を破棄しました
@@ -55,6 +57,7 @@ Choose a command…	Befehl wählen…	Elegir un comando…	Choisir une commande�
 Clear selection and extra cursors	Auswahl und zusätzliche Cursor entfernen	Quitar selección y cursores extra	Effacer la sélection et les curseurs en plus	Limpar seleção e cursores extras	Снять выделение и лишние курсоры	清除选择和多余光标	選択と追加カーソルを解除
 Clear the choice (find automatically)	Auswahl aufheben (automatisch suchen)	Quitar la selección (buscar automáticamente)	Effacer le choix (recherche automatique)	Limpar a escolha (encontrar automaticamente)	Сбросить выбор (искать автоматически)	清除选择(自动查找)	選択を解除(自動で検出)
 Click	Klick	Clic	Clic	Clique	Щелчок	单击	クリック
+Click a line number or press F9.	Klicke auf eine Zeilennummer oder drücke F9.	Pulsa un número de línea o F9.	Cliquez sur un numéro de ligne ou appuyez sur F9.	Clique no número de uma linha ou pressione F9.	Щёлкните номер строки или нажмите F9.	点击行号或按 F9。	行番号をクリックするか F9 を押してください。
 Close it and quit	Schließen und beenden	Cerrarlo y salir	Le fermer et quitter	Fechar e sair	Закрыть и выйти	关闭并退出	閉じて終了
 Close tab	Tab schließen	Cerrar pestaña	Fermer l'onglet	Fechar aba	Закрыть вкладку	关闭标签页	タブを閉じる
 Close the tab	Tab schließen	Cerrar la pestaña	Fermer l'onglet	Fechar a aba	Закрыть вкладку	关闭标签页	タブを閉じる
@@ -75,6 +78,7 @@ Complete	Vervollständigen	Completar	Compléter	Completar	Дополнить	补
 Context copied: {file}, about {n} tokens	Kontext kopiert: {file}, etwa {n} Tokens	Contexto copiado: {file}, unos {n} tokens	Contexte copié : {file}, environ {n} tokens	Contexto copiado: {file}, cerca de {n} tokens	Контекст скопирован: {file}, около {n} токенов	已复制上下文:{file},约 {n} 个 token	コンテキストをコピー: {file}、約 {n} トークン
 Context graph	Kontextgraph	Grafo de contexto	Graphe de contexte	Grafo de contexto	Граф контекста	上下文关系图	コンテキストグラフ
 Context pasted: {file}, about {n} tokens	Kontext eingefügt: {file}, etwa {n} Tokens	Contexto pegado: {file}, unos {n} tokens	Contexte collé : {file}, environ {n} tokens	Contexto colado: {file}, cerca de {n} tokens	Контекст вставлен: {file}, около {n} токенов	已粘贴上下文:{file},约 {n} 个 token	コンテキストを貼り付け: {file}、約 {n} トークン
+Continue / pause (F5)	Fortsetzen / anhalten (F5)	Continuar / pausar (F5)	Continuer / suspendre (F5)	Continuar / pausar (F5)	Продолжить / приостановить (F5)	继续 / 暂停 (F5)	続行 / 一時停止 (F5)
 Convert: {n}	Umwandeln: {n}	Convertir: {n}	Convertir : {n}	Converter: {n}	Преобразовать: {n}	转换:{n}	変換: {n}
 Copied	Kopiert	Copiado	Copié	Copiado	Скопировано	已复制	コピーしました
 Copy AI context	KI-Kontext kopieren	Copiar contexto para IA	Copier le contexte IA	Copiar contexto para IA	Копировать контекст для ИИ	复制 AI 上下文	AI 用コンテキストをコピー
@@ -98,6 +102,7 @@ Could not save the hex file	Hex-Datei konnte nicht gespeichert werden	No se pudo
 Could not save the session: {}	Sitzung konnte nicht gespeichert werden: {}	No se pudo guardar la sesión: {}	Impossible d'enregistrer la session : {}	Não foi possível salvar a sessão: {}	Не удалось сохранить сеанс: {}	无法保存会话:{}	セッションを保存できませんでした: {}
 Could not save {name}: {}	{name} konnte nicht gespeichert werden: {}	No se pudo guardar {name}: {}	Impossible d'enregistrer {name} : {}	Não foi possível salvar {name}: {}	Не удалось сохранить {name}: {}	无法保存 {name}:{}	{name} を保存できません: {}
 Could not start the default program	Standardprogramm konnte nicht gestartet werden	No se pudo iniciar el programa predeterminado	Impossible de lancer le programme par défaut	Não foi possível iniciar o programa padrão	Не удалось запустить программу по умолчанию	无法启动默认程序	既定のプログラムを起動できません
+Could not start {name}	{name} konnte nicht gestartet werden	No se pudo iniciar {name}	Impossible de démarrer {name}	Não foi possível iniciar {name}	Не удалось запустить {name}	无法启动 {name}	{name} を起動できませんでした
 Could not start {}: {e}	{} konnte nicht gestartet werden: {e}	No se pudo iniciar {}: {e}	Impossible de lancer {} : {e}	Não foi possível iniciar {}: {e}	Не удалось запустить {}: {e}	无法启动 {}:{e}	{} を起動できません: {e}
 Could not write the recovery file: {}	Wiederherstellungsdatei konnte nicht geschrieben werden: {}	No se pudo escribir el archivo de recuperación: {}	Impossible d'écrire le fichier de récupération : {}	Não foi possível gravar o arquivo de recuperação: {}	Не удалось записать файл восстановления: {}	无法写入恢复文件:{}	復元ファイルを書き込めません: {}
 Create repository (git init)	Repository erstellen (git init)	Crear repositorio (git init)	Créer un dépôt (git init)	Criar repositório (git init)	Создать репозиторий (git init)	创建仓库(git init)	リポジトリを作成 (git init)
@@ -108,6 +113,9 @@ Ctrl+click	Strg+Klick	Ctrl+clic	Ctrl+clic	Ctrl+clique	Ctrl+щелчок	Ctrl+单
 Cursor	Cursor	Cursor	Curseur	Cursor	Курсор	光标	カーソル
 Cut line	Zeile ausschneiden	Cortar línea	Couper la ligne	Recortar linha	Вырезать строку	剪切行	行を切り取り
 Cut	Ausschneiden	Cortar	Couper	Recortar	Вырезать	剪切	切り取り
+Debug	Debuggen	Depurar	Déboguer	Depurar	Отладка	调试	デバッグ
+Debug · {l}	Debuggen · {l}	Depurar · {l}	Déboguer · {l}	Depurar · {l}	Отладка · {l}	调试 · {l}	デバッグ · {l}
+Debugging needs gdb 14 or lldb-dap installed	Zum Debuggen muss gdb 14 oder lldb-dap installiert sein	Para depurar hace falta gdb 14 o lldb-dap	Le débogage nécessite gdb 14 ou lldb-dap	Para depurar é preciso ter gdb 14 ou lldb-dap	Для отладки нужен gdb 14 или lldb-dap	调试需要安装 gdb 14 或 lldb-dap	デバッグには gdb 14 か lldb-dap が必要です
 Definitions of {w}	Definitionen von {w}	Definiciones de {w}	Définitions de {w}	Definições de {w}	Определения {w}	{w} 的定义	{w} の定義
 Delete left	Links löschen	Borrar a la izquierda	Supprimer à gauche	Apagar à esquerda	Удалить слева	向左删除	左を削除
 Delete right	Rechts löschen	Borrar a la derecha	Supprimer à droite	Apagar à direita	Удалить справа	向右删除	右を削除
@@ -121,6 +129,8 @@ Discard changes	Änderungen verwerfen	Descartar cambios	Abandonner les modificat
 Discard unstaged changes in {p}?\nThis cannot be undone.	Nicht vorgemerkte Änderungen in {p} verwerfen?\nDas kann nicht rückgängig gemacht werden.	¿Descartar los cambios sin preparar de {p}?\nNo se puede deshacer.	Abandonner les modifications non indexées de {p} ?\nCette action est irréversible.	Descartar alterações não preparadas em {p}?\nIsso não pode ser desfeito.	Отменить неподготовленные изменения в {p}?\nЭто нельзя вернуть.	放弃 {p} 中未暂存的更改?\n此操作无法撤销。	{p} のステージしていない変更を破棄しますか?\n元に戻せません。
 Do you trust this folder?\n{}\n\n{} adds completion and error checking, but it\ncan run build scripts from the project.	Vertraust du diesem Ordner?\n{}\n\n{} bietet Vervollständigung und Fehlerprüfung, kann aber\nBuild-Skripte des Projekts ausführen.	¿Confías en esta carpeta?\n{}\n\n{} añade autocompletado y detección de errores, pero\npuede ejecutar scripts de compilación del proyecto.	Faites-vous confiance à ce dossier ?\n{}\n\n{} ajoute la complétion et la détection d'erreurs, mais\npeut exécuter les scripts de build du projet.	Você confia nesta pasta?\n{}\n\n{} adiciona autocompletar e verificação de erros, mas\npode executar scripts de build do projeto.	Доверяете этой папке?\n{}\n\n{} даёт автодополнение и проверку ошибок, но\nможет запускать сценарии сборки проекта.	是否信任此文件夹?\n{}\n\n{} 可提供补全和错误检查,但\n可能会运行项目中的构建脚本。	このフォルダーを信頼しますか?\n{}\n\n{} は補完とエラー確認を追加しますが、\nプロジェクトのビルドスクリプトを実行することがあります。
 Down	Unten	Abajo	Bas	Baixo	Вниз	下	下
+Download	Herunterladen	Descargar	Télécharger	Baixar	Скачать	下载	ダウンロード
+Downloading debugpy…	debugpy wird heruntergeladen…	Descargando debugpy…	Téléchargement de debugpy…	Baixando debugpy…	Загрузка debugpy…	正在下载 debugpy…	debugpy をダウンロードしています…
 Duplicate line	Zeile duplizieren	Duplicar línea	Dupliquer la ligne	Duplicar linha	Дублировать строку	复制当前行	行を複製
 Edits	Änd.	Cambios	Modifs	Edições	Правки	更改	変更
 Edit	Bearbeiten	Editar	Édition	Editar	Правка	编辑	編集
@@ -130,6 +140,7 @@ Enter diff · Space seen	Enter Diff · Leertaste gesehen	Enter diff · Espacio v
 Enter open · Tab panel · Shift+F10 menu	Enter öffnen · Tab Panel · Shift+F10 Menü	Enter abrir · Tab panel · Shift+F10 menú	Entrée ouvrir · Tab panneau · Maj+F10 menu	Enter abrir · Tab painel · Shift+F10 menu	Enter открыть · Tab панель · Shift+F10 меню	Enter 打开 · Tab 面板 · Shift+F10 菜单	Enter 開く · Tab パネル · Shift+F10 メニュー
 Enter runs it again	Enter startet erneut	Enter lo ejecuta de nuevo	Entrée relance	Enter executa de novo	Enter запустит снова	按 Enter 重新运行	Enter で再実行
 Entry point	Einstiegspunkt	Punto de entrada	Point d'entrée	Ponto de entrada	Точка входа	入口点	エントリポイント
+Error	Fehler	Error	Erreur	Erro	Ошибка	错误	エラー
 Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jour	Tudo está atualizado	Всё уже обновлено	全部已是最新	すべて最新です
 Exit code {code} · {time}	Exit-Code {code} · {time}	Código de salida {code} · {time}	Code de sortie {code} · {time}	Código de saída {code} · {time}	Код выхода {code} · {time}	退出代码 {code} · {time}	終了コード {code} · {time}
 File not found: {}	Datei nicht gefunden: {}	Archivo no encontrado: {}	Fichier introuvable : {}	Arquivo não encontrado: {}	Файл не найден: {}	找不到文件:{}	ファイルが見つかりません: {}
@@ -234,6 +245,7 @@ Multi-cursor	Mehrfachcursor	Multicursor	Multicurseur	Multicursor	Мультик�
 Name of the environment	Name der Umgebung	Nombre del entorno	Nom de l'environnement	Nome do ambiente	Имя окружения	环境名称	環境の名前
 Name of the language or tool	Name der Sprache oder des Werkzeugs	Nombre del lenguaje o herramienta	Nom du langage ou de l'outil	Nome da linguagem ou ferramenta	Название языка или инструмента	语言或工具的名称	言語またはツールの名前
 Name of the new theme	Name des neuen Designs	Nombre del nuevo tema	Nom du nouveau thème	Nome do novo tema	Имя новой темы	新主题的名称	新しいテーマの名前
+neither pip nor uv was found	weder pip noch uv gefunden	no se encontró pip ni uv	ni pip ni uv n'ont été trouvés	nem pip nem uv foram encontrados	не найдены ни pip, ни uv	未找到 pip 或 uv	pip も uv も見つかりません
 New file	Neue Datei	Archivo nuevo	Nouveau fichier	Novo arquivo	Новый файл	新建文件	新規ファイル
 New file…	Neue Datei…	Archivo nuevo…	Nouveau fichier…	Novo arquivo…	Новый файл…	新建文件…	新規ファイル…
 New folder	Neuer Ordner	Carpeta nueva	Nouveau dossier	Nova pasta	Новая папка	新建文件夹	新規フォルダー
@@ -269,6 +281,7 @@ No uses found	Keine Verwendungen gefunden	No se encontraron usos	Aucune utilisat
 Not found	Nicht gefunden	No encontrado	Introuvable	Não encontrado	Не найдено	未找到	見つかりません
 not installed	nicht installiert	no instalado	non installé	não instalado	не установлено	未安装	未インストール
 not supported on this system	auf diesem System nicht unterstützt	no compatible con este sistema	non pris en charge sur ce système	não compatível com este sistema	не поддерживается в этой системе	此系统不支持	このシステムでは使えません
+Nothing here can be debugged	Hier lässt sich nichts debuggen	Aquí no hay nada que depurar	Rien à déboguer ici	Não há nada para depurar aqui	Здесь нечего отлаживать	此处没有可调试的程序	ここにはデバッグできるものがありません
 Nothing staged. Use the + next to a changed file.	Nichts vorgemerkt. Nutze das + neben einer geänderten Datei.	Nada preparado. Usa el + junto a un archivo modificado.	Rien d'indexé. Utilisez le + à côté d'un fichier modifié.	Nada preparado. Use o + ao lado de um arquivo alterado.	Ничего не подготовлено. Нажмите + рядом с изменённым файлом.	没有暂存内容。请点击已更改文件旁的 +。	ステージ済みのファイルがありません。変更ファイル横の + を使ってください。
 No	Nein	No	Non	Não	Нет	否	いいえ
 Nothing to remove	Nichts zu entfernen	Nada que quitar	Rien à retirer	Nada para remover	Удалять нечего	没有可移除的内容	削除するものはありません
@@ -309,6 +322,7 @@ Paste AI context into terminal	KI-Kontext ins Terminal einfügen	Pegar contexto 
 Paste into terminal	Ins Terminal einfügen	Pegar en la terminal	Coller dans le terminal	Colar no terminal	Вставить в терминал	粘贴到终端	ターミナルに貼り付け
 Paste	Einfügen	Pegar	Coller	Colar	Вставить	粘贴	貼り付け
 Path to {}	Pfad zu {}	Ruta de {}	Chemin de {}	Caminho de {}	Путь к {}	{} 的路径	{} のパス
+Paused	Angehalten	En pausa	En pause	Pausado	Остановлено	已暂停	停止中
 Pick a branch or type a new name	Branch wählen oder neuen Namen eingeben	Elige una rama o escribe un nombre nuevo	Choisissez une branche ou tapez un nouveau nom	Escolha uma branch ou digite um novo nome	Выберите ветку или введите новое имя	选择分支或输入新名称	ブランチを選ぶか新しい名前を入力
 Plain text	Klartext	Texto sin formato	Texte brut	Texto simples	Простой текст	纯文本	プレーンテキスト
 Preview works for Markdown, HTML, CSV, JSON and images	Die Vorschau unterstützt Markdown, HTML, CSV, JSON und Bilder	La vista previa admite Markdown, HTML, CSV, JSON e imágenes	L'aperçu prend en charge Markdown, HTML, CSV, JSON et les images	A visualização funciona com Markdown, HTML, CSV, JSON e imagens	Просмотр работает для Markdown, HTML, CSV, JSON и изображений	预览支持 Markdown、HTML、CSV、JSON 和图片	プレビューは Markdown、HTML、CSV、JSON、画像に対応しています
@@ -350,6 +364,7 @@ Run the game	Spiel starten	Ejecutar el juego	Lancer le jeu	Executar o jogo	За�
 Run this command: {t}	Diesen Befehl ausführen: {t}	Ejecutar este comando: {t}	Exécuter cette commande : {t}	Executar este comando: {t}	Выполнить команду: {t}	运行此命令:{t}	このコマンドを実行: {t}
 Run without saving	Ohne Speichern ausführen	Ejecutar sin guardar	Exécuter sans enregistrer	Executar sem salvar	Запустить без сохранения	不保存直接运行	保存せずに実行
 Run: {}	Ausführen: {}	Ejecutar: {}	Exécuter : {}	Executar: {}	Запуск: {}	运行:{}	実行: {}
+Running	Läuft	En ejecución	En cours	Em execução	Выполняется	正在运行	実行中
 Save all	Alles speichern	Guardar todo	Tout enregistrer	Salvar tudo	Сохранить всё	全部保存	すべて保存
 Save and close	Speichern und schließen	Guardar y cerrar	Enregistrer et fermer	Salvar e fechar	Сохранить и закрыть	保存并关闭	保存して閉じる
 Save and quit	Speichern und beenden	Guardar y salir	Enregistrer et quitter	Salvar e sair	Сохранить и выйти	保存并退出	保存して終了
@@ -396,6 +411,11 @@ Stage (h)	Vormerken (h)	Preparar (h)	Indexer (h)	Preparar (h)	Подготови
 Staged ({})	Vorgemerkt ({})	Preparados ({})	Indexés ({})	Preparados ({})	Подготовлено ({})	已暂存 ({})	ステージ済み ({})
 Start / stop the project	Projekt starten / stoppen	Iniciar / detener el proyecto	Lancer / arrêter le projet	Iniciar / parar o projeto	Запустить / остановить проект	启动 / 停止项目	プロジェクトを実行 / 停止
 Start the game with the mod	Spiel mit der Mod starten	Iniciar el juego con el mod	Lancer le jeu avec le mod	Iniciar o jogo com o mod	Запустить игру с модом	带模组启动游戏	MOD 入りでゲームを起動
+Starting…	Startet…	Iniciando…	Démarrage…	Iniciando…	Запуск…	正在启动…	起動中…
+Step into	Hineinspringen	Entrar	Entrer	Entrar	Войти внутрь	步入	ステップイン
+Step out	Herausspringen	Salir	Sortir	Sair	Выйти наружу	步出	ステップアウト
+Step over (F10)	Nächste Zeile (F10)	Línea siguiente (F10)	Ligne suivante (F10)	Próxima linha (F10)	Следующая строка (F10)	下一行 (F10)	次の行 (F10)
+Stop (Shift+F5)	Stoppen (Shift+F5)	Detener (Shift+F5)	Arrêter (Maj+F5)	Parar (Shift+F5)	Остановить (Shift+F5)	停止 (Shift+F5)	停止 (Shift+F5)
 Strings	Texte	Textos	Textes	Textos	Строки	字符串	文字列
 Structure fixed	Struktur korrigiert	Estructura corregida	Structure corrigée	Estrutura corrigida	Структура исправлена	结构已修复	構造を整えました
 Structure is already tidy	Struktur ist bereits ordentlich	La estructura ya está ordenada	La structure est déjà en ordre	A estrutura já está organizada	Структура уже в порядке	结构已经整齐	構造はすでに整っています
@@ -414,6 +434,7 @@ Terminal	Terminal	Terminal	Terminal	Terminal	Терминал	终端	ターミ�
 Term	Term	Term	Term	Term	Терм	终端	端末
 Text or hex bytes: 7f 45 4c	Text oder Hex-Bytes: 7f 45 4c	Texto o bytes hex: 7f 45 4c	Texte ou octets hexadécimaux : 7f 45 4c	Texto ou bytes hex: 7f 45 4c	Текст или байты: 7f 45 4c	文本或十六进制字节:7f 45 4c	テキストまたは 16 進バイト: 7f 45 4c
 That is a folder, add a file name	Das ist ein Ordner, gib einen Dateinamen an	Es una carpeta, añade un nombre de archivo	C'est un dossier, ajoutez un nom de fichier	Isso é uma pasta, adicione um nome de arquivo	Это папка, добавьте имя файла	这是文件夹,请加上文件名	それはフォルダーです。ファイル名を加えてください
+the built program was not found	das erstellte Programm wurde nicht gefunden	no se encontró el programa compilado	le programme compilé est introuvable	o programa compilado não foi encontrado	собранная программа не найдена	找不到已构建的程序	ビルドしたプログラムが見つかりません
 the environment was made with {old}, the selected one is {new}	die Umgebung wurde mit {old} erstellt, gewählt ist {new}	el entorno se creó con {old}, el elegido es {new}	l'environnement a été créé avec {old}, le choix est {new}	o ambiente foi criado com {old}, o escolhido é {new}	окружение создано с {old}, выбран {new}	环境由 {old} 创建,所选为 {new}	環境は {old} で作成、選択は {new} です
 The file changed meanwhile, diff refreshed	Die Datei wurde inzwischen geändert, Diff aktualisiert	El archivo cambió mientras tanto; diferencias actualizadas	Le fichier a changé entre-temps, diff actualisé	O arquivo mudou nesse meio-tempo, diff atualizado	Файл тем временем изменился, различия обновлены	文件已在此期间更改,差异已刷新	その間にファイルが変更されたため、差分を更新しました
 The file is empty	Die Datei ist leer	El archivo está vacío	Le fichier est vide	O arquivo está vazio	Файл пуст	文件为空	ファイルは空です
@@ -425,6 +446,7 @@ The previous Git action is still running	Die vorherige Git-Aktion läuft noch	La
 The previous session ended with unsaved text:\n{}	Die letzte Sitzung endete mit ungespeichertem Text:\n{}	La sesión anterior terminó con texto sin guardar:\n{}	La session précédente s'est terminée avec du texte non enregistré :\n{}	A sessão anterior terminou com texto não salvo:\n{}	Прошлый сеанс завершился с несохранённым текстом:\n{}	上次会话结束时有未保存的文本:\n{}	前回のセッションに未保存の文章があります:\n{}
 The program in the terminal does not support bracketed paste.\n{n} lines will run one by one.	Das Programm im Terminal unterstützt kein Einfügen als Block.\n{n} Zeilen werden einzeln ausgeführt.	El programa de la terminal no admite pegado en bloque.\nSe ejecutarán {n} líneas una por una.	Le programme du terminal n'accepte pas le collage en bloc.\n{n} lignes seront exécutées une à une.	O programa no terminal não aceita colagem em bloco.\n{n} linhas serão executadas uma a uma.	Программа в терминале не поддерживает блочную вставку.\nСтроки ({n}) выполнятся по одной.	终端中的程序不支持整段粘贴。\n{n} 行将逐行执行。	ターミナルのプログラムは一括貼り付けに対応していません。\n{n} 行が 1 行ずつ実行されます。
 The program started with ▶ is still running. Quitting closes it too.	Das mit ▶ gestartete Programm läuft noch. Beim Beenden wird es geschlossen.	El programa iniciado con ▶ sigue en marcha. Al salir se cerrará.	Le programme lancé avec ▶ tourne encore. Quitter le fermera aussi.	O programa iniciado com ▶ ainda está rodando. Sair também o fecha.	Программа, запущенная через ▶, ещё работает. При выходе она закроется.	用 ▶ 启动的程序仍在运行。退出时也会关闭它。	▶ で起動したプログラムが実行中です。終了すると一緒に閉じます。
+The Python debugger (debugpy, Microsoft) is not installed.\nDownload it from PyPI? It goes into Yont's cache;\nyour project and environment stay as they are.	Der Python-Debugger (debugpy, Microsoft) ist nicht installiert.\nVon PyPI herunterladen? Er kommt in den Cache von Yont;\ndein Projekt und deine Umgebung bleiben unverändert.	El depurador de Python (debugpy, Microsoft) no está instalado.\n¿Descargarlo de PyPI? Se guarda en la caché de Yont;\ntu proyecto y tu entorno no cambian.	Le débogueur Python (debugpy, Microsoft) n'est pas installé.\nLe télécharger depuis PyPI ? Il va dans le cache de Yont ;\nvotre projet et votre environnement restent inchangés.	O depurador de Python (debugpy, Microsoft) não está instalado.\nBaixar do PyPI? Ele fica no cache do Yont;\nseu projeto e seu ambiente não mudam.	Отладчик Python (debugpy, Microsoft) не установлен.\nСкачать с PyPI? Он хранится в кэше Yont;\nваш проект и окружение не изменятся.	未安装 Python 调试器(debugpy,Microsoft)。\n要从 PyPI 下载吗?它会放入 Yont 的缓存,\n不会改动您的项目和环境。	Python デバッガー(debugpy、Microsoft)がインストールされていません。\nPyPI からダウンロードしますか? Yont のキャッシュに保存され、\nプロジェクトと環境は変わりません。
 The second table line must be a separator: |---|---|	Die zweite Tabellenzeile muss ein Trenner sein: |---|---|	La segunda línea de la tabla debe ser un separador: |---|---|	La deuxième ligne du tableau doit être un séparateur : |---|---|	A segunda linha da tabela deve ser um separador: |---|---|	Вторая строка таблицы должна быть разделителем: |---|---|	表格第二行必须是分隔行:|---|---|	表の 2 行目は区切り行にしてください: |---|---|
 the session name is missing	der Name der Sitzung fehlt	falta el nombre de la sesión	le nom de la session manque	falta o nome da sessão	не указано имя сеанса	缺少会话名称	セッション名がありません
 The terminal program does not support bracketed paste. Context is on the clipboard (~{n} tokens).	Das Terminalprogramm unterstützt kein Einfügen als Block. Der Kontext ist in der Zwischenablage (~{n} Tokens).	El programa de la terminal no admite pegado en bloque. El contexto está en el portapapeles (~{n} tokens).	Le programme du terminal n'accepte pas le collage en bloc. Le contexte est dans le presse-papiers (~{n} tokens).	O programa do terminal não aceita colagem em bloco. O contexto está na área de transferência (~{n} tokens).	Программа в терминале не поддерживает блочную вставку. Контекст в буфере обмена (~{n} токенов).	终端程序不支持整段粘贴。上下文已在剪贴板中(约 {n} 个 token)。	ターミナルのプログラムは一括貼り付けに対応していません。コンテキストはクリップボードにあります(約 {n} トークン)。
@@ -437,8 +459,10 @@ There are unsaved files:\n{}	Es gibt ungespeicherte Dateien:\n{}	Hay archivos si
 There is already a session named {name}.	Es gibt bereits eine Sitzung namens {name}.	Ya existe una sesión llamada {name}.	Une session nommée {name} existe déjà.	Já existe uma sessão chamada {name}.	Сеанс с именем {name} уже есть.	已存在名为 {name} 的会话。	{name} という名前のセッションは既にあります。
 There is no saved window	Es gibt kein gespeichertes Fenster	No hay ninguna ventana guardada	Aucune fenêtre enregistrée	Não há janela salva	Нет сохранённого окна	没有已保存的窗口	保存済みのウィンドウはありません
 There is no session named {n}	Es gibt keine Sitzung namens {n}	No hay ninguna sesión llamada {n}	Aucune session nommée {n}	Não há sessão chamada {n}	Нет сеанса с именем {n}	没有名为 {n} 的会话	{n} という名前のセッションはありません
+This command cannot be debugged	Dieser Befehl kann nicht debuggt werden	Este comando no se puede depurar	Cette commande ne peut pas être déboguée	Este comando não pode ser depurado	Эту команду нельзя отладить	此命令无法调试	このコマンドはデバッグできません
 This command needs an open file	Dieser Befehl braucht eine offene Datei	Este comando necesita un archivo abierto	Cette commande nécessite un fichier ouvert	Este comando precisa de um arquivo aberto	Этой команде нужен открытый файл	此命令需要打开一个文件	このコマンドには開いたファイルが必要です
 This file is open read-only	Diese Datei ist schreibgeschützt geöffnet	Este archivo está abierto en solo lectura	Ce fichier est ouvert en lecture seule	Este arquivo está aberto somente para leitura	Файл открыт только для чтения	此文件以只读方式打开	このファイルは読み取り専用です
+This file type cannot be debugged	Dieser Dateityp kann nicht debuggt werden	Este tipo de archivo no se puede depurar	Ce type de fichier ne peut pas être débogué	Este tipo de arquivo não pode ser depurado	Файлы этого типа нельзя отлаживать	此文件类型无法调试	この種類のファイルはデバッグできません
 This is not a Git repository.	Dies ist kein Git-Repository.	Esto no es un repositorio Git.	Ce n'est pas un dépôt Git.	Isto não é um repositório Git.	Это не репозиторий Git.	这不是 Git 仓库。	Git リポジトリではありません。
 This is not a Git repository	Dies ist kein Git-Repository	Esto no es un repositorio Git	Ce n'est pas un dépôt Git	Isto não é um repositório Git	Это не репозиторий Git	这不是 Git 仓库	Git リポジトリではありません
 This is not a virtual environment	Das ist keine virtuelle Umgebung	Esto no es un entorno virtual	Ce n'est pas un environnement virtuel	Isto não é um ambiente virtual	Это не виртуальное окружение	这不是虚拟环境	これは仮想環境ではありません
@@ -449,6 +473,7 @@ To file start	Bis Dateianfang	Hasta el inicio del archivo	Jusqu'au début du fic
 To line end	Bis Zeilenende	Hasta el fin de línea	Jusqu'à la fin de ligne	Até o fim da linha	До конца строки	到行尾	行末まで
 To line start	Bis Zeilenanfang	Hasta el inicio de línea	Jusqu'au début de ligne	Até o início da linha	До начала строки	到行首	行頭まで
 To terminal	Ins Terminal	A la terminal	Au terminal	Ao terminal	В терминал	到终端	ターミナルへ
+Toggle breakpoint	Haltepunkt setzen / entfernen	Poner / quitar punto de interrupción	Ajouter / retirer un point d'arrêt	Adicionar / remover ponto de interrupção	Поставить / убрать точку останова	添加 / 删除断点	ブレークポイントを設定 / 解除
 Toggle comment	Kommentar umschalten	Alternar comentario	Commenter / décommenter	Alternar comentário	Закомментировать / раскомментировать	切换注释	コメントの切り替え
 Toggle task	Aufgabe umschalten	Alternar tarea	Cocher / décocher la tâche	Alternar tarefa	Отметить задачу	切换任务状态	タスクの切り替え
 Tree	Baum	Árbol	Arbre	Árvore	Дерево	项目	ツリー
@@ -473,6 +498,7 @@ Used by this file	Von dieser Datei verwendet	Usados por este archivo	Utilisés p
 Used by	Verwendet von	Usado por	Utilisé par	Usado por	Используется в	被以下文件使用	使用元
 Uses ({})	Verwendet ({})	Usa ({})	Utilise ({})	Usa ({})	Использует ({})	使用 ({})	使用先 ({})
 Uses	Verwendet	Usa	Utilise	Usa	Использует	使用	使用先
+Variables	Variablen	Variables	Variables	Variáveis	Переменные	变量	変数
 Version and environment…	Version und Umgebung…	Versión y entorno…	Version et environnement…	Versão e ambiente…	Версия и окружение…	版本和环境…	バージョンと環境…
 Version for the environment	Version für die Umgebung	Versión para el entorno	Version de l'environnement	Versão para o ambiente	Версия для окружения	环境使用的版本	環境のバージョン
 View	Ansicht	Ver	Affichage	Exibir	Вид	视图	表示
@@ -556,6 +582,7 @@ yont	yont	yont	yont	yont	yont	yont	yont
 {name}: `name` is missing	{name}: `name` fehlt	{name}: falta `name`	{name} : `name` manque	{name}: falta `name`	{name}: не указано `name`	{name}:缺少 `name`	{name}: `name` がありません
 {name}: not saved because its encoding could not be read exactly. Use "Save as" instead.	{name}: nicht gespeichert, da die Kodierung nicht exakt lesbar war. Nutze „Speichern unter“.	{name}: no se guardó porque su codificación no se leyó con exactitud. Usa «Guardar como».	{name} : non enregistré, son encodage n'a pas pu être lu exactement. Utilisez « Enregistrer sous ».	{name}: não foi salvo porque a codificação não pôde ser lida com exatidão. Use "Salvar como".	{name}: не сохранён, кодировка прочитана неточно. Используйте «Сохранить как».	{name}:编码无法准确读取,因此未保存。请使用“另存为”。	{name}: 文字コードを正確に読めなかったため保存していません。「名前を付けて保存」を使ってください。
 {name}: {n} bytes written	{name}: {n} Bytes geschrieben	{name}: {n} bytes escritos	{name} : {n} octets écrits	{name}: {n} bytes gravados	{name}: записано байтов: {n}	{name}:已写入 {n} 个字节	{name}: {n} バイト書き込みました
+{name}: {why}	{name}: {why}	{name}: {why}	{name} : {why}	{name}: {why}	{name}: {why}	{name}:{why}	{name}: {why}
 {n} bytes will change in {name}.	In {name} ändern sich {n} Bytes.	Cambiarán {n} bytes en {name}.	{n} octets vont changer dans {name}.	{n} bytes serão alterados em {name}.	В {name} изменится байтов: {n}.	{name} 中将更改 {n} 个字节。	{name} の {n} バイトを変更します。
 {n} changes in {k} files	{n} Änderungen in {k} Dateien	{n} cambios en {k} archivos	{n} modifications dans {k} fichiers	{n} alterações em {k} arquivos	Изменений: {n}, файлов: {k}	{k} 个文件中有 {n} 处更改	{k} 個のファイルで {n} 件変更
 {n} cursors{s}	{n} Cursor{s}	{n} cursores{s}	{n} curseurs{s}	{n} cursores{s}	курсоров: {n}{s}	{n} 个光标{s}	カーソル {n}{s}
@@ -565,6 +592,7 @@ yont	yont	yont	yont	yont	yont	yont	yont
 {op} finished	{op} abgeschlossen	{op} terminado	{op} terminé	{op} concluído	{op}: готово	{op} 已完成	{op} が完了しました
 {sel} selected{s}	{sel} ausgewählt{s}	{sel} seleccionados{s}	{sel} sélectionnés{s}	{sel} selecionados{s}	выделено: {sel}{s}	已选 {sel}{s}	{sel} 選択{s}
 {s} s	{s} s	{s} s	{s} s	{s} s	{s} с	{s} 秒	{s} 秒
+{word} has no value here	{word} hat hier keinen Wert	{word} no tiene valor aquí	{word} n'a pas de valeur ici	{word} não tem valor aqui	У {word} здесь нет значения	{word} 在此处没有值	{word} はここでは値を持ちません
 {w} spaces	{w} Leerzeichen	{w} espacios	{w} espaces	{w} espaços	Пробелов: {w}	{w} 个空格	スペース {w}
 {} already exists. Pick another name.	{} existiert bereits. Wähle einen anderen Namen.	{} ya existe. Elige otro nombre.	{} existe déjà. Choisissez un autre nom.	{} já existe. Escolha outro nome.	{} уже существует. Выберите другое имя.	{} 已存在。请换一个名称。	{} はすでに存在します。別の名前にしてください。
 {} already exists; use :w! to overwrite	{} existiert bereits; mit :w! überschreiben	{} ya existe; usa :w! para sobrescribir	{} existe déjà ; utilisez :w! pour l'écraser	{} já existe; use :w! para sobrescrever	{} уже существует; :w! перезапишет файл	{} 已存在;使用 :w! 覆盖	{} はすでに存在します。上書きするには :w!

@@ -728,11 +728,12 @@ impl App {
             "exited" => {
                 d.exit = Some(b["exitCode"].as_i64().unwrap_or(0) as u32);
             }
-            // Godot son çıktıyı bitişten sonra yollayabilir; kısa süre beklenir.
-            "terminated" if d.name == "godot" => {
-                d.kill_at = Some(Instant::now() + Duration::from_millis(400));
+            // Son çıktı terminale ayrı yoldan, bitiş haberinden sonra ulaşabilir; kısa süre beklenir.
+            "terminated" => {
+                d.exit.get_or_insert(0);
+                let ms = if d.name == "godot" { 400 } else { 150 };
+                d.kill_at = Some(Instant::now() + Duration::from_millis(ms));
             }
-            "terminated" => self.debug_end(0),
             _ => {}
         }
     }

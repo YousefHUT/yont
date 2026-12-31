@@ -1668,7 +1668,7 @@ fn sidebar_by_keyboard() {
     }
     assert_eq!(seen, PANELS.map(|p| p.2));
     t.keys("shift+tab");
-    assert_eq!(t.a.panel, Panel::Problems);
+    assert_eq!(t.a.panel, Panel::Debug);
     // Düzenleme tuşları dosyaya gitmez.
     t.keys("tab backspace ctrl+k ctrl+d alt+up shift+down");
     assert_eq!(t.body(), "bir\n");
@@ -2189,6 +2189,20 @@ fn debug_c_program() {
     t.keys("f10");
     assert!(!t.a.quit && t.a.overlay.is_none());
     assert_eq!((t.a.panel, t.a.side()), side);
+    // Dar pencerede panel kodu örteceği için kendiliğinden açık kalmaz; kısayolla açılır.
+    t.settle();
+    t.a.handle(Msg::Input(Event::Resize(64, 44)));
+    t.term.backend_mut().resize(64, 44);
+    t.keys("ctrl+f5");
+    stopped_at(&mut t, 9);
+    t.draw();
+    assert!(t.screen().contains("▶ 9"), "{}", t.screen());
+    t.keys("alt+8");
+    shows(&mut t, "▸ p");
+    t.keys("esc shift+f5");
+    t.within(20, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
+    t.a.handle(Msg::Input(Event::Resize(140, 40)));
+    t.term.backend_mut().resize(140, 40);
     // Sonsuz döngü durdurulur.
     t.settle();
     t.a.breakpoints.clear();
@@ -2196,8 +2210,8 @@ fn debug_c_program() {
     d.d.buffer.reload(&src.replace("t += p.y;", "for (;;) t = p.y;"));
     d.d.buffer.mark_unsaved();
     t.keys("ctrl+s ctrl+f5");
-    t.within(30, "çalışma", |t| t.a.debugging());
-    t.settle();
+    t.keys("alt+8");
+    shows(&mut t, "Çalışıyor");
     t.settle();
     t.keys("f5");
     t.within(20, "duraklama", |t| t.a.debug_stopped());
@@ -2284,11 +2298,34 @@ fn debug_rust_program() {
 #[test]
 #[ignore]
 fn debug_godot_project() {
+    // Kullanıcının düzenleyicisi önce başka bir projede, sonra bu projede açık.
+    godot_flow(false);
+    godot_flow(true);
+}
+
+/// Godot oturumunun tamamı; `same` ise açık olan düzenleyici de bu projededir ve o kullanılır.
+fn godot_flow(same: bool) {
     let project = "config_version=5\n[application]\nconfig/name=\"t\"\nrun/main_scene=\"res://m.tscn\"\nconfig/features=PackedStringArray(\"4.7\")\n[rendering]\nrenderer/rendering_method=\"gl_compatibility\"\n";
     let scene = "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://m.gd\" id=\"1\"]\n[node name=\"M\" type=\"Node\"]\nscript = ExtResource(\"1\")\n";
     let src = "extends Node\nvar can = 7\nfunc kare(n):\n\tvar r = n * n\n\treturn r\nfunc _ready():\n\tvar x = 41\n\tvar l = [1, 2]\n\tx += kare(3)\n\tprint(\"sonuc \", x, l)\n\tawait get_tree().create_timer(0.3).timeout\n\tget_tree().quit()\n";
-    let mut t = T::new(&[("project.godot", project), ("m.tscn", scene), ("m.gd", src)], 140, 40);
+    let files = [("project.godot", project), ("m.tscn", scene), ("m.gd", src)];
+    let mut t = T::new(&files, 140, 40);
     let p = t.path("m.gd");
+    let other = tempfile::tempdir().unwrap();
+    std::fs::write(other.path().join("project.godot"), project).unwrap();
+    let godot = crate::run::Env::system().from_menu("godot").pop().unwrap();
+    let port = crate::debug::GODOT_PORT;
+    let busy = || std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
+    assert!(!busy(), "{port} kapısını kullanan bir Godot açık");
+    let mut c = std::process::Command::new(godot);
+    c.args(["--headless", "-e", "--dap-port", &port.to_string(), "--lsp-port", "16005", "--path"]);
+    for k in ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] {
+        c.env(k, other.path().join(k));
+    }
+    let null = std::process::Stdio::null;
+    let at = if same { t.a.root.as_path() } else { other.path() };
+    let mut editor = c.arg(at).stdout(null()).stderr(null()).spawn().unwrap();
+    t.within(20, "öteki düzenleyici", |_| busy());
     t.a.open(&p, None);
     t.draw();
     t.a.toggle_breakpoint(&p, 8);
@@ -2303,5 +2340,8 @@ fn debug_godot_project() {
     t.keys("f5");
     t.within(20, "bitiş", |t| !t.a.debugging());
     let out = t.a.terms.last().unwrap().screen().contents();
-    assert!(out.contains("sonuc 50"), "{out}");
+    let running = editor.try_wait().unwrap().is_none();
+    let _ = editor.kill();
+    let _ = editor.wait();
+    assert!(out.contains("sonuc 50") && running, "{out}");
 }

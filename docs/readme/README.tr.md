@@ -55,6 +55,8 @@ yont -s work            # "work" adlı oturumu aç
 | `Alt+T` | Terminal |
 | `F4` | Önizleme |
 | `F5` | Çalıştır / durdur |
+| `Ctrl+F5` | Hata ayıklamayı başlat |
+| `F9` | Breakpoint koy / kaldır |
 | `F6` | Bölümler arasında geç |
 | `Ctrl+B` | Kenar panelini aç / kapat |
 | `F1` | Bütün kısayollar |
@@ -62,6 +64,8 @@ yont -s work            # "work" adlı oturumu aç
 Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar dosyasını aç**).
 
 ## Ekran görüntüleri
+
+![Hata ayıklama: değişkenler, çağrı yığını ve breakpoint'ler](../../assets/screenshots/tr-debug.png)
 
 | Commit ve farklar | Markdown önizleme |
 |---|---|
@@ -78,6 +82,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Git:** durum, fark, parça hazırlama, commit, dal, pull ve push.
 - **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
 - **Çalıştır:** `F5` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin. Yanındaki ok (`Shift+F5`) diğer seçenekleri açar.
+- **Hata ayıklama:** Satır numarasına tıklayarak ya da `F9` ile breakpoint koy, `Ctrl+F5` ile başlat. Program durunca değişkenleri ve çağrı yığınını görürsün; `F5` sürdürür, `F10` sonraki satıra geçer, `F11` fonksiyonun içine girer. Python (debugpy), C, C++ ve Rust (gdb 14 ya da lldb-dap) ve Godot'un GDScript'iyle çalışır.
 - **Python:** Durum satırı açık dosyanın sürümünü ve sanal ortamını gösterir. Tıklayınca kurulu bir sürümü ya da projedeki bir ortamı seçer, yeni ortam oluşturursun. Çalıştır, yeni terminaller ve dil sunucusu seçimini kullanır.
 - **Dil paketleri:** **Dosya → Temalar ve diller** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
 - **Özet ve commit'ler:** `Alt+2` açık dosyanın tanımlarını veya başlıklarını listeler. Commit'e tıklayınca mesajı ve değişen dosyalar görünür; her dosya renkli fark olarak açılır.

@@ -55,6 +55,8 @@ yont -s work            # ouvre la session « work »
 | `Alt+T` | Terminal |
 | `F4` | Aperçu |
 | `F5` | Exécuter / arrêter |
+| `Ctrl+F5` | Lancer le débogage |
+| `F9` | Ajouter / retirer un point d'arrêt |
 | `F6` | Changer de zone |
 | `Ctrl+B` | Afficher / masquer le panneau latéral |
 | `F1` | Tous les raccourcis |
@@ -62,6 +64,8 @@ yont -s work            # ouvre la session « work »
 Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier de réglages (**Fichier → Ouvrir le fichier de réglages**).
 
 ## Captures d'écran
+
+![Débogage : variables, pile d'appels et points d'arrêt](../../assets/screenshots/en-debug.png)
 
 | Commits et différences | Aperçu Markdown |
 |---|---|
@@ -78,6 +82,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Git :** état, diff, indexation bloc par bloc, commit, branches, pull et push.
 - **Sessions :** **Fichier → Enregistrer la session** conserve sous un nom les espaces de travail, volets et onglets, et les met à jour pendant le travail. **Fichier → Ouvrir une session** (`Alt+L`) passe de l'une à l'autre.
 - **Exécuter :** `F5` ou **▶** trouve le projet du fichier ouvert et liste ce qui peut être lancé : Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou le fichier lui-même. Le choix est mémorisé par projet ; vous pouvez saisir votre commande ou le chemin d'un outil. La flèche voisine (`Maj+F5`) ouvre les autres options.
+- **Débogage :** cliquez sur un numéro de ligne ou appuyez sur `F9` pour poser un point d'arrêt, puis lancez avec `Ctrl+F5`. À l'arrêt, vous voyez les variables et la pile d'appels ; `F5` continue, `F10` exécute la ligne suivante, `F11` entre dans l'appel. Fonctionne avec Python (debugpy), C, C++ et Rust (gdb 14 ou lldb-dap) et GDScript de Godot.
 - **Python :** la barre d'état affiche la version et l'environnement virtuel du fichier ouvert. Un clic permet de choisir une version installée ou un environnement du projet, ou d'en créer un. L'exécution, les nouveaux terminaux et le serveur de langage utilisent ce choix.
 - **Packs de langage :** **Fichier → Thèmes et langages** crée un petit fichier TOML qui apporte coloration, commentaires, indentation, serveur de langage, règles de plan et commandes à n'importe quel langage, y compris le vôtre.
 - **Plan et commits :** `Alt+2` liste les définitions ou titres du fichier ouvert. Un clic sur un commit affiche son message et les fichiers modifiés ; chacun s'ouvre en diff coloré.

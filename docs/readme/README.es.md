@@ -55,6 +55,8 @@ yont -s work            # abre la sesión «work»
 | `Alt+T` | Terminal |
 | `F4` | Vista previa |
 | `F5` | Ejecutar / detener |
+| `Ctrl+F5` | Iniciar la depuración |
+| `F9` | Poner / quitar punto de interrupción |
 | `F6` | Cambiar de zona |
 | `Ctrl+B` | Mostrar / ocultar el panel lateral |
 | `F1` | Todos los atajos |
@@ -62,6 +64,8 @@ yont -s work            # abre la sesión «work»
 Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archivo → Abrir archivo de ajustes**).
 
 ## Capturas de pantalla
+
+![Depuración: variables, pila de llamadas y puntos de interrupción](../../assets/screenshots/en-debug.png)
 
 | Commits y diferencias | Vista previa de Markdown |
 |---|---|
@@ -78,6 +82,7 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Git:** estado, diferencias, preparar fragmentos sueltos, commit, ramas, pull y push.
 - **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas.
 - **Ejecutar:** `F5` o **▶** encuentra el proyecto del archivo abierto y muestra lo que se puede ejecutar: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker o el propio archivo. La elección se recuerda por proyecto; también puedes escribir tu comando o la ruta de la herramienta. La flecha de al lado (`Shift+F5`) abre las demás opciones.
+- **Depuración:** pulsa un número de línea o `F9` para poner un punto de interrupción e inicia con `Ctrl+F5`. Cuando el programa se detiene ves sus variables y la pila de llamadas; `F5` continúa, `F10` ejecuta la línea siguiente y `F11` entra en la llamada. Funciona con Python (debugpy), C, C++ y Rust (gdb 14 o lldb-dap) y GDScript de Godot.
 - **Python:** la barra de estado muestra la versión y el entorno virtual del archivo abierto. Al pulsarla eliges una versión instalada o un entorno del proyecto, o creas uno nuevo. Ejecutar, las terminales nuevas y el servidor de lenguaje usan tu elección.
 - **Paquetes de lenguaje:** **Archivo → Temas y lenguajes** crea un pequeño archivo TOML que añade resaltado, comentarios, sangría, servidor de lenguaje, reglas de esquema y comandos para cualquier lenguaje, incluso el tuyo.
 - **Esquema y commits:** `Alt+2` lista las definiciones o títulos del archivo abierto. Al pulsar un commit ves su mensaje y los archivos cambiados; cada uno se abre como diff en color.

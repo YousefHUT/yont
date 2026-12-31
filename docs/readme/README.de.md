@@ -55,6 +55,8 @@ yont -s work            # Sitzung „work“ öffnen
 | `Alt+T` | Terminal |
 | `F4` | Vorschau |
 | `F5` | Ausführen / stoppen |
+| `Ctrl+F5` | Debuggen starten |
+| `F9` | Haltepunkt setzen / entfernen |
 | `F6` | Zwischen Bereichen wechseln |
 | `Ctrl+B` | Seitenleiste ein- / ausblenden |
 | `F1` | Alle Tastenkürzel |
@@ -62,6 +64,8 @@ yont -s work            # Sitzung „work“ öffnen
 Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einstellungsdatei ändern (**Datei → Einstellungsdatei öffnen**).
 
 ## Screenshots
+
+![Debuggen: Variablen, Aufrufliste und Haltepunkte](../../assets/screenshots/en-debug.png)
 
 | Commits und Diffs | Markdown-Vorschau |
 |---|---|
@@ -78,6 +82,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Git:** Status, Diff, einzelne Abschnitte vormerken, Commit, Branches, Pull und Push.
 - **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen.
 - **Ausführen:** `F5` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich. Der Pfeil daneben (`Shift+F5`) öffnet die übrigen Optionen.
+- **Debuggen:** Klicke auf eine Zeilennummer oder drücke `F9` für einen Haltepunkt und starte mit `Ctrl+F5`. Hält das Programm an, siehst du Variablen und Aufrufliste; `F5` setzt fort, `F10` führt die nächste Zeile aus, `F11` springt in den Aufruf. Funktioniert mit Python (debugpy), C, C++ und Rust (gdb 14 oder lldb-dap) sowie GDScript in Godot.
 - **Python:** Die Statusleiste zeigt Version und virtuelle Umgebung der offenen Datei. Ein Klick wählt eine installierte Version oder eine Umgebung im Projekt oder erstellt eine neue. Ausführen, neue Terminals und der Sprachserver verwenden die Auswahl.
 - **Sprachpakete:** **Datei → Designs und Sprachen** erstellt eine kleine TOML-Datei, die für jede Sprache, auch deine eigene, Hervorhebung, Kommentare, Einrückung, Sprachserver, Gliederungsregeln und Startbefehle ergänzt.
 - **Gliederung und Commits:** `Alt+2` listet Definitionen oder Überschriften der offenen Datei. Ein Klick auf einen Commit zeigt Nachricht und geänderte Dateien; jede öffnet sich als farbiger Diff.
