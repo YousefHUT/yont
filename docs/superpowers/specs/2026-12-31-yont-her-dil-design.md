@@ -1,6 +1,6 @@
 # yont tasarımı: her dilde programlama (assembly, C#, JavaScript/TypeScript, sonra ötekiler)
 
-Tarih: 2026-12-31 · Durum: **onay bekliyor**
+Tarih: 2026-12-31 · Durum: **onaylandı** (2026-12-31, sohbette; PlatformIO bölümü kullanıcının isteğiyle eklendi)
 
 **İstek:** Kullanıcı bu editörle her şeyi programlayabilmek istiyor. Assembly'yi x86 ve RISC-V'de 32 ve 64 bit yazıyor; başka işlemciler de olsun. .NET/C# tam çalışsın; Windows Forms gibi Windows'a özel şeyler kapsam dışı.
 
@@ -12,6 +12,7 @@ Tarih: 2026-12-31 · Durum: **onay bekliyor**
 |---|---|---|
 | A | JavaScript/TypeScript ve C# hata ayıklama; C#'ın eksikleri | 0.7 |
 | B | Assembly: x86 (32/64), 13 başka işlemci türü ve iki kart ailesi | 0.7 |
+| P | PlatformIO: kart ve kapı seçimi, yükle ve izle, seri monitör | 0.7 |
 | C | Öteki dillerin eksik halkaları: dil sunucuları, özet, Go ve Java hata ayıklama | 0.8 |
 
 Yayın her aşamada değil, kullanıcı isteyince toplu yapılır.
@@ -91,6 +92,21 @@ Bilgisayarın kendi işlemcisi neyse o doğrudan çalışır, ötekiler öykün�
 - Gerçek karta yükleme bugünkü PlatformIO yolundan yapılır; kart üstünde adımlama bu aşamada yok.
 - Assembly tamamlama ve komut açıklaması `asm-lsp` kuruluysa gelir; x86, ARM ve RISC-V ile sınırlıdır.
 
+## P. PlatformIO
+
+Bugün var olan: `platformio.ini` olan projede `▾` listesinde "Derle ve karta yükle", "Derle", "Seri monitör".
+
+Eklenecekler:
+
+- **Kart seçimi:** `platformio.ini` içinde birden çok `[env:…]` varsa her biri listede ayrı satırdır; seçim hatırlanır.
+- **Yükle ve izle:** tek adımda yükler, ardından seri monitörü açar. Yükleme başlarken açık monitör kapanır; kapı meşgul kalmaz.
+- **Seri monitör komutu:** proje olmadan da çalışır (Görünüm menüsü ve komut listesi). Takılı kapılar adlarıyla listelenir, hız seçilir, ikisi de hatırlanır. Terminal sekmesinde açılır; yazılan karta gider.
+- **Öteki işler:** test, temizle, kod tamamlama için `compile_commands.json` üretme.
+- `pio` yoksa `~/.platformio/penv` altındaki kopyası da aranır; o da yoksa kurulum komutu yazılır.
+- Kapı izni yoksa (Linux'ta `uucp`/`dialout` grubu) hata bunu açıkça söyler.
+
+Kendi seri monitörümüzü yazmak yerine `pio device monitor` kullanılır: hız, satır sonu ve hata çözme süzgeçleri hazırdır.
+
 ## C. Öteki diller (0.8, ayrıntısı o zaman ayrıca onaylanır)
 
 - Dil sunucusu listesi bugün 8 dil: Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua. Eklenecekler: Java, Kotlin, PHP, Ruby, Swift, Zig, Dart, Bash, HTML/CSS/JSON, GDScript.
@@ -115,6 +131,8 @@ Windows Forms, WPF, görsel form tasarımcısı, kod çalıştıran eklentiler, 
 - Dar ve geniş pencerede ekran denemesi, 9 dilde metin ve README, üç sistemde temiz denetim.
 - Makine kodu görünümü bir C ve bir Rust programında elle denenir.
 
-## Daha denenmemiş olanlar
+## Deneme sonuçları (2026-12-31)
 
-`js-debug` ve `netcoredbg` indirilmedi; `netcoredbg`'nin .NET 11 ile çalıştığı ilk iş olarak denenir. Çalışmazsa C# hata ayıklama durur ve kullanıcıya seçenekler sunulur.
+- **`js-debug` 1.151.0:** TypeScript kaynak satırında durdu, adımladı, yakalanmayan hatada durdu. Asıl oturum ikinci bir bağlantıdadır: bağdaştırıcı `startDebugging` ister, yont aynı kapıya yeniden bağlanır.
+- **`netcoredbg` 3.2.0 ve .NET 11.0.1:** program yont'un terminalinde askıda başlar (`DOTNET_DefaultDiagnosticPortSuspend=1`), hata ayıklayıcı bağlanır, sonra program sürdürülür. Böylece `Console.ReadLine` çalışır.
+- **Arch'ın `dotnet-runtime` paketi:** `libmscordaccore.so` `libunwind`'a bağlanmadan derlenmiş, bu yüzden her hata ayıklayıcı `0x80131c3c` verir. yont eksik simgeyi görünce kütüphaneyi yalnızca hata ayıklayıcıya `LD_PRELOAD` ile verir.
