@@ -1,12 +1,14 @@
 //! Açık çalışma alanlarını tutar. Her alanın kendi sekmeleri, terminalleri, Git ve graf durumu vardır;
 //! arka plandaki alan mesajlarını işlemeyi sürdürür.
 
-use super::{App, SpaceReq};
-use crate::{Msg, Tx};
+use super::{Act, App, Level, SpaceReq};
+use crate::config::Session;
+use crate::sessions::{self, Saved, Sessions};
+use crate::{Msg, Tx, f, s};
 use ratatui::Frame;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub struct Shell {
     pub apps: Vec<(u64, App)>,
@@ -14,11 +16,28 @@ pub struct Shell {
     pub quit: bool,
     tx: Sender<(u64, Msg)>,
     next: u64,
+    /// Pencerenin ait olduğu adlı oturum.
+    pub session: Option<String>,
+    /// Oturumda olup şu an bulunamayan klasörler; kayıttan düşmezler.
+    missing: Vec<(PathBuf, Session)>,
+    /// Son yazılan düzenin özeti ve bekleyen kaydın zamanı.
+    shape: u64,
+    save_due: Option<Instant>,
 }
 
 impl Shell {
     pub fn new(tx: Sender<(u64, Msg)>) -> Self {
-        Self { apps: Vec::new(), active: 0, quit: false, tx, next: 1 }
+        Self {
+            apps: Vec::new(),
+            active: 0,
+            quit: false,
+            tx,
+            next: 1,
+            session: None,
+            missing: Vec::new(),
+            shape: 0,
+            save_due: None,
+        }
     }
 
     pub fn app(&mut self) -> &mut App {
@@ -92,6 +111,7 @@ impl Shell {
         let (theme, rev) = (self.apps[self.active].1.theme.id, self.apps[self.active].1.cfg_rev);
         for (i, a) in &mut self.apps {
             a.spaces.clone_from(&spaces);
+            a.session.clone_from(&self.session);
             a.other_dirty =
                 dirty.iter().filter(|(k, _)| k != i).flat_map(|(_, v)| v.clone()).collect();
             if a.theme.id != theme {
@@ -129,7 +149,22 @@ impl Shell {
             let size = self.app().size;
             match r {
                 SpaceReq::Add(p) => {
-                    self.add(Some(p), size).restore_session();
+                    self.add_restored(p, size);
+                }
+                SpaceReq::OpenSession(n, how) => self.switch_session(&n, how),
+                SpaceReq::SaveSession(n, over) => self.name_session(n, over),
+                SpaceReq::DeleteSession(n) => {
+                    if self.session.as_ref() == Some(&n) {
+                        self.session = None;
+                    }
+                    let r = Sessions::update(|s| {
+                        s.named.remove(&n);
+                        if let Some((name, _)) = &mut s.last {
+                            name.take_if(|x| *x == n);
+                        }
+                    });
+                    self.report(r);
+                    self.app().saved = Sessions::load().list();
                 }
                 SpaceReq::Next => self.switch((self.active + 1) % self.apps.len()),
                 SpaceReq::Switch(id) | SpaceReq::Close(id) => {
@@ -168,6 +203,7 @@ impl Shell {
                 self.switch(i);
                 return true;
             }
+            self.persist();
             for (_, a) in &mut self.apps {
                 a.save_session();
                 if !save {
@@ -177,15 +213,196 @@ impl Shell {
             self.quit = true;
         }
         self.sync();
+        // Düzen değiştiyse kısa süre sonra yazılır; çökmede sekmeler kaybolmaz.
+        if !self.quit && self.save_due.is_none() && self.look() != self.shape {
+            self.save_due = Some(Instant::now() + Duration::from_secs(2));
+        }
         changed
     }
 
+    /// Alanları, bölmeleri ve sekmeleri özetler; imleç hareketi özeti değiştirmez.
+    fn look(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        (self.active, &self.session).hash(&mut h);
+        for (_, a) in self.apps.iter().filter(|x| !x.1.empty) {
+            (&a.root, a.pane, a.panel, a.sidebar).hash(&mut h);
+            for p in &a.panes {
+                (p.active, p.tabs.len()).hash(&mut h);
+                for t in &p.tabs {
+                    std::mem::discriminant(t).hash(&mut h);
+                    match t {
+                        super::Tab::Doc { id, .. } | super::Tab::Preview { id, .. } => {
+                            a.doc(*id).and_then(|d| d.d.path.as_ref()).hash(&mut h)
+                        }
+                        super::Tab::Image(p, _) => p.hash(&mut h),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        h.finish()
+    }
+
+    /// Pencerenin düzenini son pencere olarak, adlıysa oturumuna da yazar.
+    pub fn persist(&mut self) {
+        (self.shape, self.save_due) = (self.look(), None);
+        let mut spaces: Vec<(PathBuf, Session)> = self
+            .apps
+            .iter()
+            .filter(|(_, a)| !a.empty)
+            .map(|(_, a)| (a.root.clone(), a.session()))
+            .collect();
+        // Bütün alanları kapatmak oturumu boşaltmaz.
+        if spaces.is_empty() {
+            return;
+        }
+        spaces.extend(self.missing.iter().cloned());
+        let v = Saved { spaces, active: self.active, used: sessions::now() };
+        let name = self.session.clone();
+        let r = Sessions::update(|s| {
+            if let Some(n) = &name {
+                s.named.insert(n.clone(), v.clone());
+            }
+            s.last = Some((name, v));
+        });
+        self.report(r);
+    }
+
+    fn report(&mut self, r: std::io::Result<()>) {
+        if let Err(e) = r {
+            self.app().say(
+                Level::Bad,
+                f!(
+                    "Oturum kaydedilemedi: {}",
+                    "Could not save the session: {}",
+                    crate::document::io_text(&e)
+                ),
+            );
+        }
+    }
+
+    /// Klasörü son bırakıldığı sekmelerle açar; zaten açıksa yalnızca ona geçer.
+    pub fn add_restored(&mut self, root: PathBuf, size: (u16, u16)) {
+        let new = !self.apps.iter().any(|(_, a)| !a.empty && a.root == root);
+        let a = self.add(Some(root), size);
+        if new {
+            a.restore_session();
+        }
+    }
+
+    /// Kaydedilmiş düzeni açar. Bulunamayan klasörler bildirilir, kayıtta kalır.
+    pub fn open_saved(&mut self, name: Option<String>, v: Saved, size: (u16, u16)) {
+        let front = v.spaces.get(v.active).map(|s| s.0.clone());
+        self.session = name;
+        self.missing.clear();
+        for (root, s) in v.spaces {
+            if root.is_dir() {
+                let new = !self.apps.iter().any(|(_, a)| !a.empty && a.root == root);
+                let a = self.add(Some(root), size);
+                if new {
+                    a.restore(&s);
+                }
+            } else {
+                self.missing.push((root, s));
+            }
+        }
+        if self.apps.is_empty() {
+            self.add(None, size);
+        }
+        if let Some(i) = self.apps.iter().position(|(_, a)| Some(&a.root) == front.as_ref()) {
+            self.switch(i);
+        }
+        if !self.missing.is_empty() {
+            let v: Vec<String> = self.missing.iter().map(|m| super::menus::short(&m.0)).collect();
+            self.app()
+                .say(Level::Bad, f!("Klasör bulunamadı: {}", "Folder not found: {}", v.join(", ")));
+        }
+        self.sync();
+    }
+
+    fn switch_session(&mut self, name: &str, how: Option<bool>) {
+        let all = Sessions::load();
+        let Some(name) = all.find(name).map(String::from) else {
+            let n = name;
+            return self
+                .app()
+                .say(Level::Bad, f!("{n} adında oturum yok", "There is no session named {n}"; n));
+        };
+        if self.session.as_ref() == Some(&name) {
+            return self
+                .app()
+                .say(Level::Info, f!("{name} zaten açık", "{name} is already open"; name));
+        }
+        let dirty: Vec<String> = self.apps.iter().flat_map(|(_, a)| a.dirty_names()).collect();
+        let terms: usize = self.apps.iter().map(|(_, a)| a.terms.len()).sum();
+        if how.is_none() && (!dirty.is_empty() || terms > 0) {
+            let mut t = f!("{name} oturumuna geçilsin mi?", "Switch to the session {name}?"; name);
+            if terms > 0 {
+                t += &f!(
+                    "\n{} terminal ve içinde çalışanlar da kapanır.",
+                    "\n{} terminals and what runs in them will close too.",
+                    terms
+                );
+            }
+            let act = |save| Act::OpenSession(name.clone(), Some(save));
+            let mut v = vec![(s!("Vazgeç", "Cancel"), Act::None)];
+            if dirty.is_empty() {
+                v.insert(0, (s!("Geç", "Switch"), act(false)));
+            } else {
+                t += &f!("\nKaydedilmemiş: {}", "\nUnsaved: {}", dirty.join(", "));
+                v.insert(0, (s!("Kaydetmeden geç", "Switch without saving"), act(false)));
+                v.insert(0, (s!("Kaydet ve geç", "Save and switch"), act(true)));
+            }
+            return self.app().confirm(t, v);
+        }
+        if how == Some(true)
+            && let Some(i) = (0..self.apps.len()).find(|i| !self.apps[*i].1.save_dirty())
+        {
+            // Kaydedilemeyen dosya varsa geçilmez, sorunun olduğu alan öne gelir.
+            return self.switch(i);
+        }
+        self.persist();
+        for (_, a) in &mut self.apps {
+            a.save_session();
+            a.docs.iter().for_each(|d| d.d.remove_recovery());
+        }
+        let size = self.app().size;
+        let clip = std::mem::replace(&mut self.app().clip, super::Clip::Memory(String::new()));
+        let old = std::mem::take(&mut self.apps);
+        self.active = 0;
+        let v = all.named[&name].clone();
+        self.open_saved(Some(name), v, size);
+        self.app().clip = clip;
+        self.persist();
+        drop(old);
+    }
+
+    fn name_session(&mut self, name: String, over: bool) {
+        if !over
+            && self.session.as_ref() != Some(&name)
+            && Sessions::load().named.contains_key(&name)
+        {
+            let act = Act::SaveSession(name.clone(), true);
+            return self.app().confirm(
+                f!("{name} adında oturum var.", "There is already a session named {name}."; name),
+                vec![(s!("Vazgeç", "Cancel"), Act::None), (s!("Üzerine yaz", "Overwrite"), act)],
+            );
+        }
+        self.app().say(Level::Good, f!("Oturum: {name}", "Session: {name}"; name));
+        self.session = Some(name);
+        self.persist();
+    }
+
     pub fn deadline(&self) -> Option<Instant> {
-        self.apps.iter().filter_map(|(_, a)| a.deadline()).min()
+        self.apps.iter().filter_map(|(_, a)| a.deadline()).chain(self.save_due).min()
     }
 
     pub fn tick(&mut self) {
         self.apps.iter_mut().for_each(|(_, a)| a.tick());
+        if self.save_due.is_some_and(|t| t <= Instant::now()) {
+            self.persist();
+        }
     }
 
     pub fn draw(&mut self, f: &mut Frame) {

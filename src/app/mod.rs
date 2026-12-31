@@ -13,13 +13,14 @@ mod tests;
 pub mod view;
 pub mod viewer;
 
-use crate::config::{Config, Session, State};
+use crate::config::{Config, SavedPane, SavedTab, Session, State};
 use crate::document::{DiskState, Document, Recovery};
 use crate::git::{self, Hunk, Status};
 use crate::graph::{self, Graph};
 use crate::keymap::{Command, Keymap};
 use crate::lsp;
 use crate::project::{self, ProjectCmd, Tree};
+use crate::sessions::Sessions;
 use crate::syntax::{self, Highlighter, Req, Spans};
 use crate::terminal::Terminal;
 use crate::text::{Buffer, buffer::LineChange};
@@ -54,6 +55,16 @@ pub enum Panel {
     Changes,
     Problems,
 }
+
+/// Panellerin oturum dosyasındaki adları.
+const PANELS: [(&str, Panel); 6] = [
+    ("dosyalar", Panel::Files),
+    ("arama", Panel::Search),
+    ("git", Panel::Git),
+    ("graf", Panel::Graph),
+    ("degisimler", Panel::Changes),
+    ("sorunlar", Panel::Problems),
+];
 
 /// Tıklanabilir ya da listeden seçilebilir her iş.
 #[derive(Debug, Clone, PartialEq)]
@@ -125,6 +136,11 @@ pub enum Act {
     SwitchSpace(u64),
     CloseSpace(u64),
     CloseSpaceNow(bool),
+    /// Kaydedilmemişler sorulduysa yanıtı: kaydet ya da bırak.
+    OpenSession(String, Option<bool>),
+    SaveSession(String, bool),
+    AskDeleteSession(String),
+    DeleteSession(String),
     External(PathBuf),
 }
 
@@ -135,6 +151,10 @@ pub enum SpaceReq {
     Switch(u64),
     Close(u64),
     Next,
+    OpenSession(String, Option<bool>),
+    /// Aynı adda başka oturum varsa üzerine yazılsın mı.
+    SaveSession(String, bool),
+    DeleteSession(String),
 }
 
 /// Fare olayının neye değdiği.
@@ -319,6 +339,10 @@ pub struct App {
     /// Diğer çalışma alanlarındaki kaydedilmemiş dosyalar; çıkarken sorulur.
     pub other_dirty: Vec<String>,
     pub request: Option<SpaceReq>,
+    /// Pencerenin ait olduğu adlı oturum.
+    pub session: Option<String>,
+    /// Kayıtlı oturumlar: ad, klasörler, son kullanım.
+    pub saved: Vec<(String, String, u64)>,
     pub close: bool,
     pub save_others: bool,
     pub cfg_rev: u32,
@@ -438,6 +462,8 @@ impl App {
             spaces: Vec::new(),
             other_dirty: Vec::new(),
             request: None,
+            session: None,
+            saved: if empty { Sessions::load().list() } else { Vec::new() },
             close: false,
             save_others: false,
             cfg_rev: 0,
@@ -668,7 +694,34 @@ impl App {
             self.open_image(path);
             return true;
         }
-        let id = match self.docs.iter().find(|d| d.d.path.as_deref() == Some(&path)) {
+        let Some(id) = self.load_doc(&path) else { return false };
+        self.show_doc(id);
+        if let Some((l, c)) = at
+            && let Some(d) = self.doc_mut(id)
+        {
+            let p = d.d.buffer.pos_at(l, c);
+            d.d.buffer.set_caret(p, false);
+        }
+        self.focus = Focus::Editor;
+        self.panes[self.pane].follow = true;
+        // Küçük ekranda panel dosyanın üstünü kapatıyorsa kapanır.
+        if self.vertical() && self.size.1 < layout::SHORT {
+            self.sidebar = false;
+            self.term_open = false;
+        }
+        if let Some(i) = self.tree.reveal(&path)
+            && self.panel == Panel::Files
+        {
+            let l = self.lists.entry(Panel::Files).or_default();
+            (l.sel, l.follow) = (i, true);
+        }
+        true
+    }
+
+    /// Dosyayı sekme açmadan yükler; açıksa kimliğini verir.
+    fn load_doc(&mut self, path: &Path) -> Option<u64> {
+        let path = path.to_path_buf();
+        Some(match self.docs.iter().find(|d| d.d.path.as_deref() == Some(&path)) {
             Some(d) => d.d.id,
             None => {
                 let id = self.id();
@@ -692,7 +745,7 @@ impl App {
                     }
                     Err(e) => {
                         self.say(Level::Bad, format!("{}: {e}", self.rel(&path)));
-                        return false;
+                        return None;
                     }
                 }
                 if !path.starts_with(&self.root)
@@ -702,28 +755,7 @@ impl App {
                 }
                 id
             }
-        };
-        self.show_doc(id);
-        if let Some((l, c)) = at
-            && let Some(d) = self.doc_mut(id)
-        {
-            let p = d.d.buffer.pos_at(l, c);
-            d.d.buffer.set_caret(p, false);
-        }
-        self.focus = Focus::Editor;
-        self.panes[self.pane].follow = true;
-        // Küçük ekranda panel dosyanın üstünü kapatıyorsa kapanır.
-        if self.vertical() && self.size.1 < layout::SHORT {
-            self.sidebar = false;
-            self.term_open = false;
-        }
-        if let Some(i) = self.tree.reveal(&path)
-            && self.panel == Panel::Files
-        {
-            let l = self.lists.entry(Panel::Files).or_default();
-            (l.sel, l.follow) = (i, true);
-        }
-        true
+        })
     }
 
     fn open_image(&mut self, path: PathBuf) {
@@ -1197,39 +1229,108 @@ impl App {
     // ---- oturum ----
 
     pub fn restore_session(&mut self) {
-        let Some(s) = self.state.sessions.get(&self.root).cloned() else { return };
-        for (p, pos) in s.files {
-            if p.is_file()
-                && self.open(&p, None)
-                && let Some(d) = self.current_doc()
-            {
-                d.d.buffer.set_caret(pos, false);
+        if let Some(s) = self.state.sessions.get(&self.root).cloned() {
+            self.restore(&s);
+        }
+    }
+
+    /// Kaydedilmiş bölme ve sekmeleri açar. Silinmiş dosya sessizce atlanır.
+    pub fn restore(&mut self, s: &Session) {
+        let old = SavedPane {
+            tabs: s
+                .files
+                .iter()
+                .map(|(p, pos)| SavedTab { kind: "dosya".into(), path: Some(p.clone()), pos: *pos })
+                .collect(),
+            active: s.active,
+        };
+        let panes = if s.panes.is_empty() { std::slice::from_ref(&old) } else { &s.panes };
+        let mut out = Vec::new();
+        for sp in panes.iter().take(2) {
+            let mut p = Pane { follow: true, ..Default::default() };
+            for (i, st) in sp.tabs.iter().enumerate() {
+                let file = st.path.as_deref().filter(|p| p.is_file());
+                let tab = match (st.kind.as_str(), file) {
+                    ("dosya", Some(f)) => self.load_doc(f).map(|id| {
+                        if let Some(d) = self.doc_mut(id) {
+                            d.d.buffer.set_caret(st.pos, false);
+                        }
+                        Tab::Doc { id, scroll: Scroll::default() }
+                    }),
+                    ("onizleme", Some(f)) => {
+                        self.load_doc(f).map(|id| Tab::Preview { id, scroll: 0 })
+                    }
+                    ("gorsel", Some(f)) => {
+                        self.load_image(f.into());
+                        Some(Tab::Image(f.into(), None))
+                    }
+                    ("graf", _) => Some(Tab::Graph),
+                    _ => None,
+                };
+                if let Some(t) = tab {
+                    if i <= sp.active {
+                        p.active = p.tabs.len();
+                    }
+                    p.tabs.push(t);
+                }
+            }
+            if !p.tabs.is_empty() {
+                out.push(p);
             }
         }
-        let p = &mut self.panes[0];
-        p.active = s.active.min(p.tabs.len().saturating_sub(1));
+        if !out.is_empty() {
+            self.pane = s.pane.min(out.len() - 1);
+            self.panes = out;
+        }
+        if let Some((_, p)) = PANELS.iter().find(|x| x.0 == s.panel) {
+            self.panel = *p;
+        }
+        self.sidebar = s.sidebar.unwrap_or(self.sidebar);
+        if let Some(i) = self.current_path().and_then(|p| self.tree.reveal(&p)) {
+            let l = self.lists.entry(Panel::Files).or_default();
+            (l.sel, l.follow) = (i, true);
+        }
+    }
+
+    /// Diske yazılacak düzen. Fark sekmeleri ve adsız metin saklanmaz.
+    pub fn session(&self) -> Session {
+        let tab = |t: &Tab| {
+            let doc = |id: &u64| {
+                let d = self.doc(*id)?;
+                Some((d.d.path.clone()?, d.d.buffer.primary().head))
+            };
+            let (kind, path, pos) = match t {
+                Tab::Doc { id, .. } => doc(id).map(|(p, n)| ("dosya", Some(p), n))?,
+                Tab::Preview { id, .. } => doc(id).map(|(p, _)| ("onizleme", Some(p), 0))?,
+                Tab::Image(p, _) => ("gorsel", Some(p.clone()), 0),
+                Tab::Graph => ("graf", None, 0),
+                Tab::View(_) => return None,
+            };
+            Some(SavedTab { kind: kind.into(), path, pos })
+        };
+        Session {
+            panes: self
+                .panes
+                .iter()
+                .map(|p| SavedPane {
+                    active: p.tabs[..p.active.min(p.tabs.len())].iter().filter_map(tab).count(),
+                    tabs: p.tabs.iter().filter_map(tab).collect(),
+                })
+                .collect(),
+            pane: self.pane,
+            panel: PANELS.iter().find(|x| x.1 == self.panel).unwrap().0.into(),
+            sidebar: Some(self.sidebar),
+            ..Default::default()
+        }
     }
 
     pub fn save_session(&mut self) {
         if self.empty {
             return;
         }
-        let ids: Vec<u64> = self
-            .panes
-            .iter()
-            .flat_map(|p| &p.tabs)
-            .filter_map(|t| if let Tab::Doc { id, .. } = t { Some(*id) } else { None })
-            .collect();
-        let files: Vec<(PathBuf, usize)> = ids
-            .iter()
-            .filter_map(|i| self.doc(*i))
-            .filter_map(|d| Some((d.d.path.clone()?, d.d.buffer.primary().head)))
-            .collect();
-        let cur = self.current_path();
-        let active = files.iter().position(|f| Some(&f.0) == cur.as_ref()).unwrap_or(0);
-        let root = self.root.clone();
-        self.state.update(|s| {
-            s.sessions.insert(root, Session { files, active });
+        let (root, s) = (self.root.clone(), self.session());
+        self.state.update(|x| {
+            x.sessions.insert(root, s);
         });
     }
 

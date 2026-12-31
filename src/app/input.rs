@@ -238,6 +238,14 @@ impl App {
                     KeyCode::PageUp => p.sel = p.sel.saturating_sub(10),
                     KeyCode::PageDown => p.sel = (p.sel + 10).min(n.saturating_sub(1)),
                     KeyCode::Enter => return self.pick(None),
+                    KeyCode::Delete if p.kind == Kind::Sessions => {
+                        if let Some((Item { act: Act::OpenSession(n, _), .. }, _)) =
+                            p.shown.get(p.sel)
+                        {
+                            let n = n.clone();
+                            return self.act(Act::AskDeleteSession(n));
+                        }
+                    }
                     KeyCode::Left if menu.is_some() => self.open_menu((menu.unwrap() + 2) % 3),
                     KeyCode::Right if menu.is_some() => self.open_menu((menu.unwrap() + 1) % 3),
                     // Aynı tuş açık listede sonraki satıra geçer.

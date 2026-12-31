@@ -869,3 +869,99 @@ fn klasor_secici() {
     let top = root.ancestors().last().unwrap().display().to_string();
     assert!(super::menus::typed_folders(&top).len() > 1);
 }
+
+fn real(d: &tempfile::TempDir) -> PathBuf {
+    strip_unc(d.path().canonicalize().unwrap())
+}
+
+#[test]
+fn oturumlar() {
+    use crate::sessions::Sessions;
+    let (a, b, c) =
+        (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (ra, rb, rc) = (real(&a), real(&b), real(&c));
+    for (p, t) in [
+        (ra.join("a.md"), "# A\nmetin\n"),
+        (ra.join("b.rs"), "fn b() {}\n"),
+        (rb.join("c.txt"), "c\n"),
+        (rc.join("d.txt"), "d\n"),
+    ] {
+        std::fs::write(p, t).unwrap();
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    let size = (120, 30);
+    s.sh.add(Some(ra.clone()), size);
+    s.sh.app().open(&ra.join("b.rs"), None);
+    s.sh.app().open(&ra.join("a.md"), Some((1, 2)));
+    s.screen();
+    s.act(Act::Cmd(Command::Preview));
+    s.act(Act::AddSpace(rb.clone()));
+    s.sh.app().open(&rb.join("c.txt"), None);
+    s.act(Act::SaveSession("iş".into(), false));
+    s.sh.app().toast = None;
+    assert!(s.screen().contains("◈ iş"), "{}", s.screen());
+    // Aynı düzen: iki alan, iki bölme, önizleme, imleç, öndeki alan.
+    let saved = Sessions::load().named["iş"].clone();
+    assert_eq!((saved.spaces.len(), saved.active), (2, 1));
+    // Değişiklik kendiliğinden yazılır.
+    s.act(Act::SwitchSpace(s.sh.apps[0].0));
+    assert!(s.sh.deadline().is_some());
+    std::thread::sleep(Duration::from_millis(2100));
+    s.sh.tick();
+    assert_eq!(Sessions::load().named["iş"].active, 0);
+
+    // Başka oturuma geçerken kaydedilmemiş metin sorulur.
+    Sessions::update(|x| {
+        let v = crate::sessions::Saved {
+            spaces: vec![(rc.clone(), Default::default()), (rc.join("yok"), Default::default())],
+            ..Default::default()
+        };
+        x.named.insert("öbür".into(), v);
+    })
+    .unwrap();
+    s.sh.apps[1].1.docs[0].d.buffer.insert("kirli ");
+    s.act(Act::OpenSession("öbür".into(), None));
+    assert!(s.screen().contains("Kaydedilmemiş: c.txt"), "{}", s.screen());
+    assert_eq!(s.sh.apps.len(), 2);
+    s.sh.app().overlay = None;
+    s.act(Act::OpenSession("ÖBÜR".into(), Some(true)));
+    assert_eq!(std::fs::read_to_string(rb.join("c.txt")).unwrap(), "kirli c\n");
+    assert_eq!((s.sh.apps.len(), s.sh.app().root.clone()), (1, rc.clone()));
+    assert!(s.sh.app().toast.as_ref().unwrap().0.contains("Klasör bulunamadı"));
+    // Bulunamayan klasör kayıtta kalır.
+    assert_eq!(Sessions::load().named["öbür"].spaces.len(), 2);
+
+    s.act(Act::OpenSession("iş".into(), None));
+    s.pump();
+    assert_eq!((s.sh.apps.len(), s.sh.active), (2, 0));
+    let app = s.sh.app();
+    assert_eq!(app.panes.len(), 2);
+    assert!(matches!(app.panes[1].tabs[0], Tab::Preview { .. }));
+    assert_eq!(app.panes[0].tabs.len(), 2);
+    assert_eq!(app.current_path().unwrap(), ra.join("a.md"));
+    app.pane = 0;
+    let d = app.current_doc().unwrap();
+    assert_eq!(d.d.buffer.line_col(d.d.buffer.primary().head), (1, 2));
+    // Var olan ada kaydetmek sorar.
+    s.act(Act::SaveSession("öbür".into(), false));
+    assert!(s.screen().contains("Üzerine yaz") && s.sh.session.as_deref() == Some("iş"));
+    s.sh.app().overlay = None;
+    // Silmek yalnızca kaydı siler.
+    s.act(Act::DeleteSession("iş".into()));
+    let l = Sessions::load();
+    assert!(!l.named.contains_key("iş") && s.sh.session.is_none() && s.sh.apps.len() == 2);
+}
+
+#[test]
+fn eski_oturum_bicimi() {
+    let mut t = T::new(&[("a.rs", "bir\n"), ("b.rs", "iki\n")], 120, 30);
+    let old = serde_json::json!({
+        "files": [[t.path("a.rs"), 2], [t.path("b.rs"), 1], [t.path("yok.rs"), 0]],
+        "active": 1
+    });
+    let s: Session = serde_json::from_value(old).unwrap();
+    t.a.restore(&s);
+    assert_eq!((t.a.panes[0].tabs.len(), t.a.panes[0].active), (2, 1));
+    assert_eq!(t.a.current_doc().unwrap().d.buffer.primary().head, 1);
+}

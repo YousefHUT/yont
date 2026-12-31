@@ -226,6 +226,22 @@ impl App {
                 self.browse(&dir, true);
             }
             C::CloseWorkspace => self.ask_close(),
+            C::OpenSession => self.session_menu(),
+            C::SaveSession if self.empty => {
+                self.say(Level::Info, s!("Önce bir çalışma alanı aç", "Open a workspace first"))
+            }
+            C::SaveSession => {
+                let name = self.session.clone().unwrap_or_else(|| shell::name(&self.root));
+                self.prompt(
+                    s!("Oturumun adı", "Session name"),
+                    &name,
+                    Ask::SessionName,
+                    s!(
+                        "Açık çalışma alanları ve sekmeler bu adla saklanır",
+                        "Open workspaces and tabs are kept under this name"
+                    ),
+                )
+            }
             C::NextWorkspace => self.request = Some(SpaceReq::Next),
             C::OpenExternal => {
                 let image =
@@ -2687,6 +2703,19 @@ impl App {
             }
             Act::SwitchSpace(id) => self.request = Some(SpaceReq::Switch(id)),
             Act::CloseSpace(id) => self.request = Some(SpaceReq::Close(id)),
+            Act::OpenSession(n, how) => self.request = Some(SpaceReq::OpenSession(n, how)),
+            Act::SaveSession(n, over) => self.request = Some(SpaceReq::SaveSession(n, over)),
+            Act::DeleteSession(n) => self.request = Some(SpaceReq::DeleteSession(n)),
+            Act::AskDeleteSession(n) => self.confirm(
+                f!(
+                    "{n} oturumu silinsin mi?\nDosyalara dokunulmaz.",
+                    "Delete the session {n}?\nYour files are not touched."; n
+                ),
+                vec![
+                    (s!("Vazgeç", "Cancel"), Act::None),
+                    (s!("Sil", "Delete"), Act::DeleteSession(n)),
+                ],
+            ),
             Act::CloseSpaceNow(save) => {
                 if !save || self.save_dirty() {
                     self.save_session();
@@ -2750,6 +2779,7 @@ impl App {
                 let p = full(self, &self.root.clone());
                 self.open(&p, None);
             }
+            Ask::SessionName => self.act(Act::SaveSession(t.into(), false)),
             Ask::Line => {
                 let mut v = t.split([':', ',']).map(|n| n.trim().parse::<usize>());
                 if let Some(Ok(l)) = v.next() {

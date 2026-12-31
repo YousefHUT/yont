@@ -30,6 +30,8 @@ pub enum Kind {
     /// Gezinirken uygulanır; vazgeçilirse bu temaya dönülür.
     Themes(&'static str),
     Folders,
+    /// Delete tuşu seçili oturumu siler.
+    Sessions,
 }
 
 pub struct Picker {
@@ -55,6 +57,7 @@ pub enum Ask {
     NewDir(PathBuf),
     RenamePath(PathBuf),
     RenameSymbol,
+    SessionName,
 }
 
 pub struct Prompt {
@@ -121,7 +124,7 @@ impl Picker {
                     })
                     .collect()
             }
-            Kind::List | Kind::Themes(_) => pick(&self.items, &q),
+            Kind::List | Kind::Sessions | Kind::Themes(_) => pick(&self.items, &q),
             Kind::Folders if q.starts_with(['/', '~']) || Path::new(&q).is_absolute() => {
                 super::menus::typed_folders(&q).into_iter().map(|i| (i, Vec::new())).collect()
             }

@@ -5,6 +5,7 @@ use super::overlay::{Item, Kind, Overlay, Picker};
 use super::shell::name;
 use super::{Act, App, Level, Panel};
 use crate::keymap::Command as C;
+use crate::sessions::Sessions;
 use crate::text::Buffer;
 use crate::{config, f, s, theme};
 use std::path::{Path, PathBuf};
@@ -115,6 +116,10 @@ impl App {
                 }
                 if !self.empty {
                     v.push(e(C::CloseWorkspace));
+                }
+                v.extend([sep(), e(C::OpenSession)]);
+                if !self.empty {
+                    v.push(e(C::SaveSession));
                 }
                 v.extend([sep(), e(C::OpenConfig), e(C::CloseTab), e(C::Quit)]);
                 v
@@ -314,6 +319,33 @@ impl App {
         let first = p.shown.iter().position(|(i, _)| !i.label.starts_with(['✓', '.']));
         p.sel = first.filter(|_| start).unwrap_or(0);
         p.query = Buffer::from_text("");
+        self.overlay = Some(Overlay::Pick(p));
+    }
+
+    pub fn session_menu(&mut self) {
+        self.saved = Sessions::load().list();
+        if self.saved.is_empty() {
+            return self.say(
+                Level::Info,
+                s!(
+                    "Kayıtlı oturum yok. Dosya > Oturumu kaydet ile oluştur.",
+                    "No saved sessions. Create one with File > Save session."
+                ),
+            );
+        }
+        let items = self
+            .saved
+            .iter()
+            .map(|(n, dirs, used)| {
+                let mut d = format!("{dirs}  {}", crate::git::ago(&used.to_string()));
+                if self.session.as_ref() == Some(n) {
+                    d = f!("{d} · açık", "{d} · open"; d);
+                }
+                Item::new(n.clone(), d, Act::OpenSession(n.clone(), None))
+            })
+            .collect();
+        let mut p = Picker::list(s!("Oturum aç", "Open session"), items);
+        p.kind = Kind::Sessions;
         self.overlay = Some(Overlay::Pick(p));
     }
 

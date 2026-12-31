@@ -1,6 +1,7 @@
 //! yont: terminal kod editörü.
 
 pub mod app;
+pub mod cli;
 pub mod config;
 pub mod document;
 pub mod git;
@@ -11,6 +12,7 @@ pub mod lsp;
 pub mod markdown;
 pub mod preview;
 pub mod project;
+pub mod sessions;
 pub mod syntax;
 pub mod terminal;
 pub mod text;

@@ -80,6 +80,18 @@ impl App {
                 ..Default::default()
             },
         ];
+        if !self.saved.is_empty() {
+            v.push(self.head(s!("Oturumlar", "Sessions"), Vec::new()));
+        }
+        v.extend(self.saved.iter().take(8).map(|(n, dirs, _)| RowItem {
+            left: vec![
+                (format!("◈ {n}"), Style::new().fg(t.teal)),
+                (format!("  {dirs}"), Style::new().fg(t.faint)),
+            ],
+            act: Some(Act::OpenSession(n.clone(), None)),
+            del: Some(Act::AskDeleteSession(n.clone())),
+            ..Default::default()
+        }));
         let recent: Vec<&PathBuf> =
             self.state.recent.iter().filter(|p| p.is_dir()).take(8).collect();
         if !recent.is_empty() {

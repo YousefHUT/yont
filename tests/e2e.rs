@@ -115,7 +115,7 @@ impl Drop for Yont {
 fn ac_yaz_kaydet_cik() {
     let t = tempfile::tempdir().unwrap();
     std::fs::write(t.path().join("merhaba.rs"), "fn main() {}\n").unwrap();
-    let mut y = start(t.path(), &[], 110, 32);
+    let mut y = start(t.path(), &["."], 110, 32);
     y.wait("merhaba.rs");
     y.click("merhaba.rs");
     y.wait("fn main() {}");
@@ -165,7 +165,7 @@ fn boyut_degisir_ve_cokme_sonrasi_kurtarir() {
     y.exit();
     assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "eski\n");
     let home = std::mem::replace(&mut y.home, tempfile::tempdir().unwrap());
-    let mut y = start_in(home, t.path(), &[], 100, 30);
+    let mut y = start_in(home, t.path(), &["."], 100, 30);
     y.wait("kaydedilmemiş metin kaldı");
     y.send("\r");
     y.wait("yeni eski");
@@ -255,5 +255,62 @@ fn butun_diller() {
             std::thread::sleep(Duration::from_millis(80));
         }
         assert!(y.child.try_wait().unwrap().is_none(), "{word}: kapandı\n{}", y.text());
+    }
+}
+
+#[test]
+fn oturum_secenekleri() {
+    let t = tempfile::tempdir().unwrap();
+    for (d, f) in [("bir", "ilk.txt"), ("iki", "son.txt")] {
+        std::fs::create_dir_all(t.path().join(d)).unwrap();
+        std::fs::write(t.path().join(d).join(f), format!("{d} metni\n")).unwrap();
+    }
+    let home = tempfile::tempdir().unwrap();
+    let run = |home: &tempfile::TempDir, args: &[&str]| {
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_yont"))
+            .args(args)
+            .current_dir(t.path())
+            .env("YONT_HOME", home.path())
+            .output()
+            .unwrap();
+        let s = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        (o.status.code().unwrap(), s(&o.stdout) + &s(&o.stderr))
+    };
+    std::fs::create_dir_all(home.path().join("state")).unwrap();
+    std::fs::write(home.path().join("state/durum.json"), "{\"lang\":\"tr\"}").unwrap();
+    assert_eq!(run(&home, &["-s", "yok"]).0, 2);
+    assert_eq!(run(&home, &["-c", "-s", "x"]).0, 2);
+    // Yeni oturum klasörlerle oluşur, dosya açılır, normal çıkılır.
+    let mut y = start_in(home, t.path(), &["-s", "taş", "bir", "iki"], 120, 30);
+    y.wait("ilk.txt");
+    y.click("ilk.txt");
+    y.wait("bir metni");
+    let quit = |y: &mut Yont| {
+        y.send("\x05");
+        y.wait("Komutlar");
+        y.send("yont: çık\r");
+        y.exit();
+        std::mem::replace(&mut y.home, tempfile::tempdir().unwrap())
+    };
+    let home = quit(&mut y);
+    let (code, out) = run(&home, &["--sessions"]);
+    assert!(code == 0 && out.contains("taş") && out.contains("iki"), "{out}");
+    // Klasörsüz yont hiçbir çalışma alanı açmaz, oturumu listeler.
+    let mut y = start_in(home, t.path(), &[], 120, 30);
+    y.wait("◈ taş");
+    assert!(y.text().contains("Açık klasör yok") && !y.text().contains("ilk.txt"));
+    y.click("◈ taş");
+    y.wait("bir metni");
+    let home = quit(&mut y);
+    for args in [&["-c"][..], &["-s", "TAŞ"]] {
+        let copy = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(copy.path().join("state")).unwrap();
+        for f in ["durum.json", "oturumlar.json"] {
+            std::fs::copy(home.path().join("state").join(f), copy.path().join("state").join(f))
+                .unwrap();
+        }
+        let y = start_in(copy, t.path(), args, 120, 30);
+        y.wait("bir metni");
+        y.wait("▸ iki");
     }
 }

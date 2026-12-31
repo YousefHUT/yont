@@ -134,7 +134,10 @@ pub fn home() -> PathBuf {
 
 /// `YONT_HOME` verilirse her şey onun altındadır (taşınabilir kullanım ve testler).
 fn dir(kind: &str, xdg: &str, fallback: &str) -> PathBuf {
-    if let Some(p) = env_dir("YONT_HOME") {
+    if let Some(p) = std::env::var_os("YONT_HOME")
+        .filter(|p| !p.is_empty())
+        .and_then(|p| std::path::absolute(p).ok())
+    {
         return p.join(kind);
     }
     if cfg!(test) {
@@ -204,11 +207,41 @@ pub fn usual_indent(ext: &str) -> Indent {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Session {
+    pub panes: Vec<SavedPane>,
+    pub pane: usize,
+    /// Açık panelin adı; tanınmayan ad yok sayılır.
+    pub panel: String,
+    pub sidebar: Option<bool>,
+    /// 0.2'nin biçimi: tek bölmedeki dosyalar. Yalnızca okunur.
+    #[serde(skip_serializing)]
     pub files: Vec<(PathBuf, usize)>,
+    #[serde(skip_serializing)]
     pub active: usize,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SavedPane {
+    pub tabs: Vec<SavedTab>,
+    pub active: usize,
+}
+
+/// Türü yazıyla durur: yeni sürümün eklediği tür eski sürümde dosyanın okunmasını engellemez.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SavedTab {
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<PathBuf>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub pos: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

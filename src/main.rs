@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 use yont::app::{shell::Shell, strip_unc};
+use yont::cli::{self, Cli};
 use yont::config::{Config, State};
+use yont::sessions::Sessions;
 use yont::{Msg, f, s, theme};
 
 fn help() -> String {
@@ -25,12 +27,31 @@ fn help() -> String {
         s!("Kullanım:", "Usage:")
     );
     let rows = [
-        ("yont".to_string(), s!("Bulunduğun klasörü açar", "Open the current folder")),
+        (
+            "yont".to_string(),
+            s!(
+                "Başlangıç ekranını açar: oturumlar ve son klasörler",
+                "Open the start screen: sessions and recent folders"
+            ),
+        ),
+        ("yont .".into(), s!("Bulunduğun klasörü açar", "Open the current folder")),
         (
             format!("yont {folder}…"),
             s!("Klasörleri çalışma alanı olarak açar", "Open folders as workspaces"),
         ),
         (format!("yont {file}"), s!("Dosyayı açar", "Open a file")),
+        (
+            "-c, --continue".into(),
+            s!("Son pencereyi kaldığı yerden açar", "Reopen the last window where you left off"),
+        ),
+        (
+            f!("-s, --session AD [KLASÖR…]", "-s, --session NAME [FOLDER…]"),
+            s!(
+                "Adlı oturumu açar; yoksa verilen klasörlerle oluşturur",
+                "Open a named session, or create it from the given folders"
+            ),
+        ),
+        ("--sessions".into(), s!("Kayıtlı oturumları yazdırır", "List saved sessions")),
         ("-h, --help".into(), s!("Bu yardımı gösterir", "Show this help")),
         ("-V, --version".into(), s!("Sürümü gösterir", "Show the version")),
     ];
@@ -92,21 +113,46 @@ fn root_of(file: &Path) -> PathBuf {
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     yont::lang::set(&State::load().lang.unwrap_or_else(|| Config::load().0.dil));
-    let help = help();
-    if args.iter().any(|a| a == "-h" || a == "--help") {
-        println!("{help}");
+    let c = match cli::parse(&args) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("yont: {e}\n\n{}", help());
+            return 2.into();
+        }
+    };
+    if c.help {
+        println!("{}", help());
         return 0.into();
     }
-    if args.iter().any(|a| a == "-V" || a == "--version") {
+    if c.version {
         println!("yont {}", env!("CARGO_PKG_VERSION"));
         return 0.into();
     }
-    if let Some(a) = args.iter().find(|a| a.starts_with('-') && !Path::new(a).exists()) {
-        eprintln!(
+    let list = |s: &Sessions| {
+        s.list().iter().map(|(n, d, _)| format!("  {n}\n      {d}\n")).collect::<String>()
+    };
+    if c.sessions {
+        let l = list(&Sessions::load());
+        print!(
             "{}",
-            f!("yont: bilinmeyen seçenek: {a}\n\n{help}", "yont: unknown option: {a}\n\n{help}"; a, help)
+            if l.is_empty() {
+                s!("Kayıtlı oturum yok\n", "No saved sessions\n").into()
+            } else {
+                l
+            }
         );
-        return 2.into();
+        return 0.into();
+    }
+    if let Some(n) = c.session.as_ref().filter(|_| c.paths.is_empty()) {
+        let all = Sessions::load();
+        if all.find(n).is_none() {
+            eprintln!(
+                "yont: {}\n\n{}",
+                f!("{n} adında oturum yok", "There is no session named {n}"; n),
+                list(&all)
+            );
+            return 2.into();
+        }
     }
     if !stdout().is_terminal() {
         eprintln!(
@@ -115,7 +161,7 @@ fn main() -> std::process::ExitCode {
         );
         return 2.into();
     }
-    match run(&args) {
+    match run(c) {
         Ok(()) => 0.into(),
         Err(e) => {
             restore();
@@ -125,18 +171,20 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-fn run(args: &[String]) -> std::io::Result<()> {
+fn run(c: Cli) -> std::io::Result<()> {
     let mut files: Vec<(PathBuf, Option<(usize, usize)>)> = Vec::new();
     let mut roots: Vec<PathBuf> = Vec::new();
-    for a in args {
+    for a in &c.paths {
         let (p, at) = split_pos(a);
         if p.is_dir() { roots.push(p) } else { files.push((p, at)) }
     }
-    if roots.is_empty() {
-        roots.push(match files.first() {
-            Some((f, _)) => root_of(f),
-            None => std::env::current_dir()?,
-        });
+    // Dosya tek başına verilince projesi açılır; oturum açılıyorsa onun içinde açılır.
+    if roots.is_empty()
+        && !c.last
+        && c.session.as_ref().is_none_or(|n| Sessions::load().find(n).is_none())
+        && let Some((f, _)) = files.first()
+    {
+        roots.push(root_of(f));
     }
     let roots = roots
         .into_iter()
@@ -172,7 +220,8 @@ fn run(args: &[String]) -> std::io::Result<()> {
         stdout(),
         PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
     );
-    let _ = execute!(stdout(), SetTitle(format!("yont · {}", yont::app::shell::name(&roots[0]))));
+    let title = c.session.clone().or(roots.first().map(|r| yont::app::shell::name(r)));
+    let _ = execute!(stdout(), SetTitle(title.map_or("yont".into(), |t| format!("yont · {t}"))));
     let mut term = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(
         std::io::BufWriter::with_capacity(64 << 10, stdout()),
     ))?;
@@ -183,12 +232,40 @@ fn run(args: &[String]) -> std::io::Result<()> {
     let (tx, rx) = channel::<(u64, Msg)>();
     let size = term.size()?;
     let mut shell = Shell::new(tx.clone());
+    let size = (size.width, size.height);
+    let mut all = Sessions::load();
+    if c.last {
+        if let Some((name, v)) = all.last.take() {
+            let v = name.as_ref().and_then(|n| all.named.remove(n)).unwrap_or(v);
+            shell.open_saved(name, v, size);
+        }
+    } else if let Some(n) = c.session {
+        match all.find(&n).map(String::from) {
+            Some(n) => {
+                let v = all.named.remove(&n).unwrap_or_default();
+                shell.open_saved(Some(n), v, size);
+            }
+            None => shell.session = Some(n),
+        }
+    }
     // İlk verilen klasör önde kalır.
     for r in roots.into_iter().rev() {
-        let app = shell.add(Some(r), (size.width, size.height));
         if files.is_empty() {
-            app.restore_session();
+            shell.add_restored(r, size);
+        } else {
+            shell.add(Some(r), size);
         }
+    }
+    if shell.apps.is_empty() {
+        shell.add(None, size);
+        if c.last {
+            shell
+                .app()
+                .say(yont::app::Level::Info, s!("Kayıtlı pencere yok", "There is no saved window"));
+        }
+    }
+    if shell.session.is_some() {
+        shell.persist();
     }
     for (p, at) in files {
         shell.app().open(&p, at);

@@ -80,6 +80,10 @@ fn shine(c: &mut Cells, r: Rect, t: &Theme) {
     }
 }
 
+fn nav_width(v: &[(String, bool, Act)]) -> u16 {
+    v.iter().map(|i| i.0.width() as u16 + 2).sum()
+}
+
 fn frame_box(c: &mut Cells, r: Rect, title: &str, t: &Theme) {
     fill(c, r, Style::new().bg(t.panel).fg(t.fg));
     let st = Style::new().fg(t.faint).bg(t.panel);
@@ -112,11 +116,11 @@ impl App {
         self.hits.clear();
         self.hits.push((area, Hit::Outside));
         let bar = self.state.bottom_bar.unwrap_or(true);
-        let nav: usize = self.nav_items().iter().map(|i| i.0.width() + 2).sum();
+        let nav = nav_width(&self.nav_items(area.width));
         let l = layout::compute(
             area,
             &layout::Input {
-                nav: bar.then_some(nav as u16 + 1),
+                nav: bar.then_some(nav + 1),
                 panel_height: self.state.panel_height,
                 menu: menus::width(),
                 sidebar: self.sidebar,
@@ -334,14 +338,14 @@ impl App {
     }
 
     /// Dikey pencerenin alt satırındaki düğmeler: yazı, açık mı, iş.
-    fn nav_items(&self) -> Vec<(String, bool, Act)> {
+    fn nav_items(&self, width: u16) -> Vec<(String, bool, Act)> {
         let count = |n: usize| if n > 0 { format!(" {n}") } else { String::new() };
         let l = self.layout.as_ref();
         let side = l.is_some_and(|l| l.sidebar.is_some());
         let on = |p| side && self.panel == p;
         let rare = on(Panel::Graph) || on(Panel::Changes) || on(Panel::Problems);
-        vec![
-            (s!("Proje", "Tree").into(), on(Panel::Files), Act::Panel(Panel::Files)),
+        let mut v = vec![
+            (s!("Proje", "Tree").to_string(), on(Panel::Files), Act::Panel(Panel::Files)),
             (s!("Ara", "Find").into(), on(Panel::Search), Act::Panel(Panel::Search)),
             (
                 format!("Git{}", count(self.git.as_ref().map_or(0, |g| g.entries.len()))),
@@ -363,20 +367,29 @@ impl App {
                 rare,
                 Act::MorePanels,
             ),
-        ]
+        ];
+        // Uzun adlı dillerde konuma da yer kalsın.
+        if nav_width(&v) + 8 > width {
+            v[3].0 = s!("Trm", "Term").into();
+        }
+        v
     }
 
     fn draw_nav(&mut self, c: &mut Cells, r: Rect) {
         let t = self.theme;
         fill(c, r, Style::new().bg(t.deep));
         let mut x = r.x;
-        for (s, on, a) in self.nav_items() {
+        let v = self.nav_items(self.size.0);
+        // Yer yetmezse `⋯` yine görünür, ondan öncekiler kısalır.
+        let more = v.last().map_or(0, |i| i.0.width() as u16 + 2);
+        for (s, on, a) in v {
+            let end = r.right() - if a == Act::MorePanels { 0 } else { more.min(r.width) };
             let st = if on {
                 Style::new().bg(t.raised).fg(t.accent).add_modifier(Modifier::BOLD)
             } else {
                 Style::new().bg(t.deep).fg(t.sub)
             };
-            let w = put(c, x, r.y, r.right().saturating_sub(x), &format!(" {s} "), st);
+            let w = put(c, x, r.y, end.saturating_sub(x), &format!(" {s} "), st);
             self.hits.push((Rect { x, width: w, ..r }, Hit::Act(a)));
             x += w;
         }
@@ -426,6 +439,10 @@ impl App {
                 Style::new().bg(t.raised).fg(t.mauve),
                 Some(Act::Cmd(Command::SwitchBranch)),
             );
+        }
+        if let Some(n) = self.session.clone().filter(|_| !slim) {
+            let act = Act::Cmd(Command::OpenSession);
+            item(self, c, &format!(" ◈ {n} "), base.fg(t.teal), Some(act));
         }
         if let Some(b) = self.git_busy.filter(|_| !slim) {
             item(self, c, &format!(" {b}…"), base.fg(t.orange), None);
@@ -1839,6 +1856,9 @@ impl App {
                             s!("Dosya adı · > komut · : satır", "File name · > command · : line")
                         }
                         Kind::Branches => s!("Dal adı", "Branch name"),
+                        Kind::Sessions => {
+                            s!("Süz · Delete siler", "Filter · Delete removes")
+                        }
                         Kind::Folders => s!(
                             "Süz ya da yol yaz: ~/Projeler/…",
                             "Filter or type a path: ~/projects/…"

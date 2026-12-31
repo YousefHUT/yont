@@ -38,6 +38,8 @@ commands! {
     Menu, "menu", "yont: Menü", "yont: Menu", ["alt+m"];
     AddWorkspace, "calisma-alani-ekle", "Dosya: Çalışma alanı ekle…", "File: Add workspace…", [];
     CloseWorkspace, "calisma-alanini-kapat", "Dosya: Çalışma alanını kapat", "File: Close workspace", [];
+    OpenSession, "oturum-ac", "Dosya: Oturum aç…", "File: Open session…", ["alt+l"];
+    SaveSession, "oturum-kaydet", "Dosya: Oturumu kaydet…", "File: Save session…", [];
     NextWorkspace, "sonraki-alan", "Dosya: Sonraki çalışma alanı", "File: Next workspace", ["alt+e"];
     OpenExternal, "disarida-ac", "Dosya: Varsayılan programda aç", "File: Open in default program", [];
     Undo, "geri-al", "Düzen: Geri al", "Edit: Undo", ["ctrl+z"];
