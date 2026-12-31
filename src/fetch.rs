@@ -164,6 +164,11 @@ impl Package {
         config::cache_dir().join("tools").join(self.folder)
     }
 
+    /// İndirildiği yerin kullanıcıya yazılan adı.
+    pub fn site(&self) -> &'static str {
+        if self.url.starts_with("https://rubygems.org/") { "rubygems.org" } else { "GitHub" }
+    }
+
     /// Kurulurken paketin C kodunu derler; kullanıcıya önceden yazılır.
     pub fn compiles(&self) -> bool {
         self.how == How::Gem

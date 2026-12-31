@@ -607,10 +607,11 @@ impl App {
         let text = p.map(|p| {
             let name = p.title;
             let size = format!("{:.1}", p.size as f64 / 1e6);
-let text = f!(
-                "Hata ayıklayıcı kurulu değil: {name}.\nGitHub'dan indirilsin mi ({size} MB)? yont'un önbelleğine kurulur,\nprojen değişmez.",
-                "The debugger is not installed: {name}.\nDownload it from GitHub ({size} MB)? It goes into Yont's cache;\nyour project stays as it is.";
-                name, size
+            let site = p.site();
+            let text = f!(
+                "Hata ayıklayıcı kurulu değil: {name}.\nİndirilsin mi ({site}, {size} MB)? yont'un önbelleğine kurulur,\nprojen değişmez.",
+                "The debugger is not installed: {name}.\nDownload it from {site} ({size} MB)? It goes into Yont's cache;\nyour project stays as it is.";
+                name, site, size
             );
             if !p.compiles() {
                 return text;

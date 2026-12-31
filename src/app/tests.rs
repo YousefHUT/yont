@@ -3102,7 +3102,9 @@ fn input_flow(t: &mut T, file: &str, line: usize, values: &[&str], end: &[&str])
     });
     if t.a.overlay.is_some() {
         t.draw();
-        assert!(t.screen().contains("indirilsin mi"), "{}", t.screen());
+        let from =
+            if file.ends_with(".rb") { "(rubygems.org, 0.1 MB)" } else { "(GitHub, 1.8 MB)" };
+        assert!(t.screen().contains(&format!("İndirilsin mi {from}")), "{}", t.screen());
         t.keys("enter");
     }
     t.within(90, "oturum", |t| {
