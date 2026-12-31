@@ -67,6 +67,8 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 
 ![Depuración: variables, pila de llamadas y puntos de interrupción](../../assets/screenshots/en-debug.png)
 
+![Ensamblador: registros, pila y ejecución paso a paso de un programa RISC-V](../../assets/screenshots/en-asm.png)
+
 | Commits y diferencias | Vista previa de Markdown |
 |---|---|
 | ![Commits y diferencias](../../assets/screenshots/en-git.png) | ![Vista previa de Markdown](../../assets/screenshots/en-markdown.png) |
@@ -82,7 +84,9 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Git:** estado, diferencias, preparar fragmentos sueltos, commit, ramas, pull y push.
 - **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas.
 - **Ejecutar:** `F5` o **▶** encuentra el proyecto del archivo abierto y muestra lo que se puede ejecutar: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker o el propio archivo. La elección se recuerda por proyecto; también puedes escribir tu comando o la ruta de la herramienta. La flecha de al lado (`Shift+F5`) abre las demás opciones.
-- **Depuración:** pulsa un número de línea o `F9` para poner un punto de interrupción e inicia con `Ctrl+F5`. Cuando el programa se detiene ves sus variables y la pila de llamadas; `F5` continúa, `F10` ejecuta la línea siguiente y `F11` entra en la llamada. Funciona con Python (debugpy), C, C++ y Rust (gdb 14 o lldb-dap) y GDScript de Godot.
+- **Depuración:** pulsa un número de línea o `F9` para poner un punto de interrupción e inicia con `Ctrl+F5`. Cuando el programa se detiene ves sus variables y la pila de llamadas; `F5` continúa, `F10` ejecuta la línea siguiente y `F11` entra en la llamada. Funciona con Funciona con Python (debugpy), C, C++ y Rust (gdb 14 o lldb-dap), JavaScript y TypeScript (js-debug), C# (netcoredbg) y GDScript de Godot.
+- **Ensamblador:** sintaxis NASM, FASM y GNU para x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x y SPARC. `F5` ensambla y ejecuta; los programas para otros procesadores y para Arduino Uno y ARM Cortex-M se ejecutan en QEMU (Linux). Al depurar avanzas instrucción a instrucción y ves registros, indicadores, pila y código máquina. El procesador se reconoce en el archivo; haz clic en la barra de estado para cambiarlo.
+- **Placas:** en proyectos PlatformIO, `Shift+F5` muestra compilar, subir, subir y monitorizar y probar para cada placa. **Monitor serie**, en la lista de comandos, permite elegir puerto y velocidad incluso sin proyecto.
 - **Python:** la barra de estado muestra la versión y el entorno virtual del archivo abierto. Al pulsarla eliges una versión instalada o un entorno del proyecto, o creas uno nuevo. Ejecutar, las terminales nuevas y el servidor de lenguaje usan tu elección.
 - **Paquetes de lenguaje:** **Archivo → Temas y lenguajes** crea un pequeño archivo TOML que añade resaltado, comentarios, sangría, servidor de lenguaje, reglas de esquema y comandos para cualquier lenguaje, incluso el tuyo.
 - **Esquema y commits:** `Alt+2` lista las definiciones o títulos del archivo abierto. Al pulsar un commit ves su mensaje y los archivos cambiados; cada uno se abre como diff en color.
@@ -96,7 +100,7 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 
 ## Seguridad y privacidad
 
-- Yont no se conecta a la red ni tiene telemetría. Git y los programas de la terminal hacen sus propias conexiones.
+- Yont no tiene telemetría y solo se conecta a la red si aceptas descargar un depurador. Git y los programas de la terminal hacen sus propias conexiones.
 - Los servidores de lenguaje pueden ejecutar scripts de compilación del proyecto, por eso se pregunta una vez por carpeta.
 - Los archivos `.env` y de claves nunca se añaden al contexto copiado.
 - Las copias de recuperación se quedan en este equipo y solo tú puedes leerlas.

@@ -35,10 +35,15 @@ All	Alle	Todo	Tout	Tudo	Все	全部	すべて
 Already installed with the package	Bereits mit dem Paket installiert	Ya instalado con el paquete	Déjà installé avec le paquet	Já instalado com o pacote	Уже установлено вместе с пакетом	已随软件包安装	パッケージと一緒にインストール済みです
 Already tidy, or the brackets do not balance; nothing changed	Bereits ordentlich oder Klammern unausgeglichen; nichts geändert	Ya está ordenado o los paréntesis no cuadran; sin cambios	Déjà en ordre, ou parenthèses non équilibrées ; rien n'a changé	Já está organizado ou os parênteses não fecham; nada mudou	Уже в порядке, либо скобки не сходятся; изменений нет	已经整齐,或括号不匹配;未作更改	すでに整っているか、括弧が対応していません。変更なし
 Alt+click	Alt+Klick	Alt+clic	Alt+clic	Alt+clique	Alt+щелчок	Alt+单击	Alt+クリック
+An address, e.g. 0x4000	Eine Adresse, z. B. 0x4000	Una dirección, p. ej. 0x4000	Une adresse, p. ex. 0x4000	Um endereço, ex.: 0x4000	Адрес, например 0x4000	地址,例如 0x4000	アドレス(例: 0x4000)
 An example pack file is created and opened	Eine Beispieldatei wird erstellt und geöffnet	Se crea y abre un archivo de ejemplo	Un fichier d'exemple est créé et ouvert	Um arquivo de exemplo é criado e aberto	Будет создан и открыт пример файла	将创建并打开示例文件	サンプルファイルを作成して開きます
 Architecture	Architektur	Arquitectura	Architecture	Arquitetura	Архитектура	架构	アーキテクチャ
 Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	Спросить позже	稍后询问	後で確認
+Assembly	Assembler	Ensamblador	Assembleur	Assembly	Ассемблер	汇编	アセンブリ
 binary	binär	binario	binaire	binário	двоичный	二进制	バイナリ
+Board	Board	Placa	Carte	Placa	Плата	开发板	ボード
+board emulator	Board-Emulator	emulador de placa	émulateur de carte	emulador de placa	эмулятор платы	开发板模拟器	ボードエミュレーター
+Boot sector (virtual machine)	Bootsektor (virtuelle Maschine)	Sector de arranque (máquina virtual)	Secteur d'amorçage (machine virtuelle)	Setor de inicialização (máquina virtual)	Загрузочный сектор (виртуальная машина)	引导扇区(虚拟机)	ブートセクター(仮想マシン)
 Branch name	Branch-Name	Nombre de la rama	Nom de la branche	Nome da branch	Имя ветки	分支名称	ブランチ名
 Branch: {n}	Branch: {n}	Rama: {n}	Branche : {n}	Branch: {n}	Ветка: {n}	分支:{n}	ブランチ: {n}
 Breakpoints	Haltepunkte	Puntos de interrupción	Points d'arrêt	Pontos de interrupção	Точки останова	断点	ブレークポイント
@@ -50,10 +55,13 @@ Build the graph	Graph erstellen	Crear el grafo	Construire le graphe	Montar o gra
 Building the graph…	Graph wird erstellt…	Creando el grafo…	Construction du graphe…	Montando o grafo…	Построение графа…	正在构建关系图…	グラフを作成中…
 Call stack	Aufrufliste	Pila de llamadas	Pile d'appels	Pilha de chamadas	Стек вызовов	调用堆栈	コールスタック
 Cancel	Abbrechen	Cancelar	Annuler	Cancelar	Отмена	取消	キャンセル
+Cannot open {port}. Run once: sudo usermod -aG {group} $USER, then log out and back in	{port} lässt sich nicht öffnen. Einmal ausführen: sudo usermod -aG {group} $USER, dann ab- und wieder anmelden	No se puede abrir {port}. Ejecuta una vez: sudo usermod -aG {group} $USER, luego cierra la sesión y vuelve a entrar	Impossible d'ouvrir {port}. Exécutez une fois : sudo usermod -aG {group} $USER, puis reconnectez-vous	Não é possível abrir {port}. Execute uma vez: sudo usermod -aG {group} $USER, depois saia e entre de novo	Не удаётся открыть {port}. Выполните один раз: sudo usermod -aG {group} $USER, затем войдите в систему заново	无法打开 {port}。请运行一次:sudo usermod -aG {group} $USER,然后重新登录	{port} を開けません。一度だけ sudo usermod -aG {group} $USER を実行し、ログインし直してください
 Changed ({})	Geändert ({})	Modificados ({})	Modifiés ({})	Alterados ({})	Изменено ({})	已更改 ({})	変更 ({})
 Changes discarded	Änderungen verworfen	Cambios descartados	Modifications abandonnées	Alterações descartadas	Изменения отменены	已放弃更改	変更を破棄しました
 Changes every use in the project	Ändert jede Verwendung im Projekt	Cambia todos los usos en el proyecto	Modifie toutes les utilisations du projet	Altera todos os usos no projeto	Меняет все вхождения в проекте	更改项目中的所有用法	プロジェクト内のすべての使用箇所を変更します
 Choose a command…	Befehl wählen…	Elegir un comando…	Choisir une commande…	Escolher um comando…	Выбрать команду…	选择命令…	コマンドを選択…
+Choose the processor…	Prozessor wählen…	Elegir el procesador…	Choisir le processeur…	Escolher o processador…	Выбрать процессор…	选择处理器…	プロセッサを選択…
+Clean	Aufräumen	Limpiar	Nettoyer	Limpar	Очистить	清理	クリーン
 Clear selection and extra cursors	Auswahl und zusätzliche Cursor entfernen	Quitar selección y cursores extra	Effacer la sélection et les curseurs en plus	Limpar seleção e cursores extras	Снять выделение и лишние курсоры	清除选择和多余光标	選択と追加カーソルを解除
 Clear the choice (find automatically)	Auswahl aufheben (automatisch suchen)	Quitar la selección (buscar automáticamente)	Effacer le choix (recherche automatique)	Limpar a escolha (encontrar automaticamente)	Сбросить выбор (искать автоматически)	清除选择(自动查找)	選択を解除(自動で検出)
 Click	Klick	Clic	Clic	Clique	Щелчок	单击	クリック
@@ -115,7 +123,9 @@ Cut line	Zeile ausschneiden	Cortar línea	Couper la ligne	Recortar linha	Выр�
 Cut	Ausschneiden	Cortar	Couper	Recortar	Вырезать	剪切	切り取り
 Debug	Debuggen	Depurar	Déboguer	Depurar	Отладка	调试	デバッグ
 Debug · {l}	Debuggen · {l}	Depurar · {l}	Déboguer · {l}	Depurar · {l}	Отладка · {l}	调试 · {l}	デバッグ · {l}
+Debugging in the emulator needs gdb 14	Zum Debuggen im Emulator ist gdb 14 nötig	Para depurar en el emulador hace falta gdb 14	Le débogage dans l'émulateur nécessite gdb 14	Para depurar no emulador é preciso ter gdb 14	Для отладки в эмуляторе нужен gdb 14	在模拟器中调试需要 gdb 14	エミュレーターでのデバッグには gdb 14 が必要です
 Debugging needs gdb 14 or lldb-dap installed	Zum Debuggen muss gdb 14 oder lldb-dap installiert sein	Para depurar hace falta gdb 14 o lldb-dap	Le débogage nécessite gdb 14 ou lldb-dap	Para depurar é preciso ter gdb 14 ou lldb-dap	Для отладки нужен gdb 14 или lldb-dap	调试需要安装 gdb 14 或 lldb-dap	デバッグには gdb 14 か lldb-dap が必要です
+Decimal, or hexadecimal with 0x	Dezimal oder hexadezimal mit 0x	Decimal, o hexadecimal con 0x	Décimal, ou hexadécimal avec 0x	Decimal, ou hexadecimal com 0x	Десятичное или шестнадцатеричное с 0x	十进制,或以 0x 开头的十六进制	10 進数、または 0x 付きの 16 進数
 Definitions of {w}	Definitionen von {w}	Definiciones de {w}	Définitions de {w}	Definições de {w}	Определения {w}	{w} 的定义	{w} の定義
 Delete left	Links löschen	Borrar a la izquierda	Supprimer à gauche	Apagar à esquerda	Удалить слева	向左删除	左を削除
 Delete right	Rechts löschen	Borrar a la derecha	Supprimer à droite	Apagar à direita	Удалить справа	向右删除	右を削除
@@ -130,10 +140,13 @@ Discard unstaged changes in {p}?\nThis cannot be undone.	Nicht vorgemerkte Ände
 Do you trust this folder?\n{}\n\n{} adds completion and error checking, but it\ncan run build scripts from the project.	Vertraust du diesem Ordner?\n{}\n\n{} bietet Vervollständigung und Fehlerprüfung, kann aber\nBuild-Skripte des Projekts ausführen.	¿Confías en esta carpeta?\n{}\n\n{} añade autocompletado y detección de errores, pero\npuede ejecutar scripts de compilación del proyecto.	Faites-vous confiance à ce dossier ?\n{}\n\n{} ajoute la complétion et la détection d'erreurs, mais\npeut exécuter les scripts de build du projet.	Você confia nesta pasta?\n{}\n\n{} adiciona autocompletar e verificação de erros, mas\npode executar scripts de build do projeto.	Доверяете этой папке?\n{}\n\n{} даёт автодополнение и проверку ошибок, но\nможет запускать сценарии сборки проекта.	是否信任此文件夹?\n{}\n\n{} 可提供补全和错误检查,但\n可能会运行项目中的构建脚本。	このフォルダーを信頼しますか?\n{}\n\n{} は補完とエラー確認を追加しますが、\nプロジェクトのビルドスクリプトを実行することがあります。
 Down	Unten	Abajo	Bas	Baixo	Вниз	下	下
 Download	Herunterladen	Descargar	Télécharger	Baixar	Скачать	下载	ダウンロード
-Downloading debugpy…	debugpy wird heruntergeladen…	Descargando debugpy…	Téléchargement de debugpy…	Baixando debugpy…	Загрузка debugpy…	正在下载 debugpy…	debugpy をダウンロードしています…
+Downloading {name}…	{name} wird heruntergeladen…	Descargando {name}…	Téléchargement de {name}…	Baixando {name}…	Загрузка {name}…	正在下载 {name}…	{name} をダウンロードしています…
 Duplicate line	Zeile duplizieren	Duplicar línea	Dupliquer la ligne	Duplicar linha	Дублировать строку	复制当前行	行を複製
 Edits	Änd.	Cambios	Modifs	Edições	Правки	更改	変更
 Edit	Bearbeiten	Editar	Édition	Editar	Правка	编辑	編集
+emulator	Emulator	emulador	émulateur	emulador	эмулятор	模拟器	エミュレーター
+Enter a number	Gib eine Zahl ein	Escribe un número	Saisissez un nombre	Digite um número	Введите число	请输入数字	数値を入力してください
+Enter a valid address	Gib eine gültige Adresse ein	Escribe una dirección válida	Saisissez une adresse valide	Digite um endereço válido	Введите правильный адрес	请输入有效地址	有効なアドレスを入力してください
 Enter center · Space open	Enter zentrieren · Leertaste öffnen	Enter centrar · Espacio abrir	Entrée centrer · Espace ouvrir	Enter centralizar · Espaço abrir	Enter центр · Пробел открыть	Enter 居中 · 空格 打开	Enter 中央へ · Space 開く
 Enter confirms · Esc cancels	Enter bestätigt · Esc bricht ab	Enter confirma · Esc cancela	Entrée valide · Échap annule	Enter confirma · Esc cancela	Enter — да · Esc — отмена	Enter 确认 · Esc 取消	Enter 確定 · Esc 取消
 Enter diff · Space seen	Enter Diff · Leertaste gesehen	Enter diff · Espacio visto	Entrée diff · Espace vu	Enter diff · Espaço visto	Enter различия · Пробел просмотрено	Enter 差异 · 空格 已阅	Enter 差分 · Space 確認済み
@@ -226,8 +239,11 @@ Load the disk version	Version vom Datenträger laden	Cargar la versión del disc
 Loaded the version on disk. Ctrl+Z returns to your text.	Version von der Festplatte geladen. Strg+Z holt deinen Text zurück.	Se cargó la versión del disco. Ctrl+Z recupera tu texto.	Version du disque chargée. Ctrl+Z rétablit votre texte.	Versão do disco carregada. Ctrl+Z volta ao seu texto.	Загружена версия с диска. Ctrl+Z вернёт ваш текст.	已加载磁盘上的版本。按 Ctrl+Z 恢复你的文本。	ディスク上の版を読み込みました。Ctrl+Z で元に戻せます。
 Loading image…	Bild wird geladen…	Cargando imagen…	Chargement de l'image…	Carregando imagem…	Загрузка изображения…	正在加载图片…	画像を読み込み中…
 Looking for Python versions…	Python-Versionen werden gesucht…	Buscando versiones de Python…	Recherche des versions de Python…	Procurando versões do Python…	Поиск версий Python…	正在查找 Python 版本…	Python のバージョンを探しています…
+Looking for serial ports…	Serielle Schnittstellen werden gesucht…	Buscando puertos serie…	Recherche des ports série…	Procurando portas seriais…	Поиск последовательных портов…	正在查找串口…	シリアルポートを探しています…
+Machine code	Maschinencode	Código máquina	Code machine	Código de máquina	Машинный код	机器码	機械語
 Mark all seen	Alle als gesehen	Marcar todo visto	Tout marquer vu	Marcar tudo visto	Всё просмотрено	全部标为已阅	すべて確認済み
 Markdown	Markdown	Markdown	Markdown	Markdown	Markdown	Markdown	Markdown
+Memory	Speicher	Memoria	Mémoire	Memória	Память	内存	メモリ
 Menu	Menü	Menú	Menu	Menu	Меню	菜单	メニュー
 Middle click	Mittelklick	Clic central	Clic du milieu	Clique do meio	Средняя кнопка	中键单击	中クリック
 Mine	Meine	La mía	La mienne	A minha	Моя	我的	自分の版
@@ -245,6 +261,7 @@ Multi-cursor	Mehrfachcursor	Multicursor	Multicurseur	Multicursor	Мультик�
 Name of the environment	Name der Umgebung	Nombre del entorno	Nom de l'environnement	Nome do ambiente	Имя окружения	环境名称	環境の名前
 Name of the language or tool	Name der Sprache oder des Werkzeugs	Nombre del lenguaje o herramienta	Nom du langage ou de l'outil	Nome da linguagem ou ferramenta	Название языка или инструмента	语言或工具的名称	言語またはツールの名前
 Name of the new theme	Name des neuen Designs	Nombre del nuevo tema	Nom du nouveau thème	Nome do novo tema	Имя новой темы	新主题的名称	新しいテーマの名前
+neither curl nor wget was found	weder curl noch wget gefunden	no se encontró curl ni wget	ni curl ni wget n'ont été trouvés	nem curl nem wget foram encontrados	не найдены ни curl, ни wget	未找到 curl 或 wget	curl も wget も見つかりません
 neither pip nor uv was found	weder pip noch uv gefunden	no se encontró pip ni uv	ni pip ni uv n'ont été trouvés	nem pip nem uv foram encontrados	не найдены ни pip, ни uv	未找到 pip 或 uv	pip も uv も見つかりません
 New file	Neue Datei	Archivo nuevo	Nouveau fichier	Novo arquivo	Новый файл	新建文件	新規ファイル
 New file…	Neue Datei…	Archivo nuevo…	Nouveau fichier…	Novo arquivo…	Новый файл…	新建文件…	新規ファイル…
@@ -264,6 +281,7 @@ Next word	Nächstes Wort	Palabra siguiente	Mot suivant	Próxima palavra	След
 Next workspace	Nächster Arbeitsbereich	Espacio de trabajo siguiente	Espace de travail suivant	Próximo espaço de trabalho	Следующая рабочая область	下一个工作区	次のワークスペース
 Next	Nächster	Siguiente	Suivant	Próxima	Следующая	下一个	次へ
 No changes	Keine Änderungen	Sin cambios	Aucune modification	Sem alterações	Нет изменений	没有更改	変更なし
+No connected board was found	Kein angeschlossenes Board gefunden	No se encontró ninguna placa conectada	Aucune carte connectée trouvée	Nenhuma placa conectada foi encontrada	Подключённая плата не найдена	未找到已连接的开发板	接続されたボードが見つかりません
 No definition found for "{w}"	Keine Definition für „{w}“ gefunden	No se encontró definición de «{w}»	Aucune définition pour « {w} »	Nenhuma definição para "{w}"	Определение «{w}» не найдено	未找到“{w}”的定义	「{w}」の定義が見つかりません
 No definitions in this file	Keine Definitionen in dieser Datei	No hay definiciones en este archivo	Aucune définition dans ce fichier	Nenhuma definição neste arquivo	В этом файле нет определений	此文件中没有定义	このファイルに定義はありません
 No differences	Keine Unterschiede	Sin diferencias	Aucune différence	Sem diferenças	Различий нет	没有差异	差分なし
@@ -325,6 +343,8 @@ Path to {}	Pfad zu {}	Ruta de {}	Chemin de {}	Caminho de {}	Путь к {}	{} �
 Paused	Angehalten	En pausa	En pause	Pausado	Остановлено	已暂停	停止中
 Pick a branch or type a new name	Branch wählen oder neuen Namen eingeben	Elige una rama o escribe un nombre nuevo	Choisissez une branche ou tapez un nouveau nom	Escolha uma branch ou digite um novo nome	Выберите ветку или введите новое имя	选择分支或输入新名称	ブランチを選ぶか新しい名前を入力
 Plain text	Klartext	Texto sin formato	Texte brut	Texto simples	Простой текст	纯文本	プレーンテキスト
+PlatformIO is not installed. To install it: pipx install platformio	PlatformIO ist nicht installiert. Installieren mit: pipx install platformio	PlatformIO no está instalado. Para instalarlo: pipx install platformio	PlatformIO n'est pas installé. Pour l'installer : pipx install platformio	O PlatformIO não está instalado. Para instalar: pipx install platformio	PlatformIO не установлен. Установка: pipx install platformio	未安装 PlatformIO。安装方法:pipx install platformio	PlatformIO がインストールされていません。インストール: pipx install platformio
+Prepare code completion	Codevervollständigung vorbereiten	Preparar el autocompletado	Préparer la complétion du code	Preparar o autocompletar	Подготовить автодополнение	准备代码补全	コード補完を準備
 Preview works for Markdown, HTML, CSV, JSON and images	Die Vorschau unterstützt Markdown, HTML, CSV, JSON und Bilder	La vista previa admite Markdown, HTML, CSV, JSON e imágenes	L'aperçu prend en charge Markdown, HTML, CSV, JSON et les images	A visualização funciona com Markdown, HTML, CSV, JSON e imagens	Просмотр работает для Markdown, HTML, CSV, JSON и изображений	预览支持 Markdown、HTML、CSV、JSON 和图片	プレビューは Markdown、HTML、CSV、JSON、画像に対応しています
 Preview	Vorschau	Vista previa	Aperçu	Visualização	Просмотр	预览	プレビュー
 Previous change	Vorherige Änderung	Cambio anterior	Modification précédente	Alteração anterior	Предыдущее изменение	上一处更改	前の変更
@@ -332,6 +352,7 @@ Previous result	Vorheriges Ergebnis	Resultado anterior	Résultat précédent	Res
 Previous word	Vorheriges Wort	Palabra anterior	Mot précédent	Palavra anterior	Предыдущее слово	上一个单词	前の単語
 Previous	Vorheriger	Anterior	Précédent	Anterior	Предыдущая	上一个	前へ
 Problems	Probleme	Problemas	Problèmes	Problemas	Проблемы	问题	問題
+Processor	Prozessor	Procesador	Processeur	Processador	Процессор	处理器	プロセッサ
 Project	Projekt	Proyecto	Projet	Projeto	Проект	项目	プロジェクト
 Pull	Pull	Pull	Pull	Pull	Pull	Pull	Pull
 Push	Push	Push	Push	Push	Push	Push	Push
@@ -344,6 +365,7 @@ Reading…	Wird gelesen…	Leyendo…	Lecture…	Lendo…	Чтение…	正在
 Recent commits	Letzte Commits	Commits recientes	Commits récents	Commits recentes	Последние коммиты	最近的提交	最近のコミット
 Recent	Zuletzt geöffnet	Recientes	Récents	Recentes	Недавние	最近打开	最近使った項目
 Redo	Wiederholen	Rehacer	Rétablir	Refazer	Повторить	重做	やり直し
+Registers	Register	Registros	Registres	Registradores	Регистры	寄存器	レジスタ
 Relative to the project or a full path. Created if missing.	Relativ zum Projekt oder vollständiger Pfad. Wird bei Bedarf erstellt.	Relativa al proyecto o ruta completa. Se crea si no existe.	Relatif au projet ou chemin complet. Créé s'il n'existe pas.	Relativo ao projeto ou caminho completo. Criado se não existir.	Относительно проекта или полный путь. Если файла нет, он будет создан.	相对于项目的路径或完整路径。不存在时会创建。	プロジェクトからの相対パスまたは絶対パス。なければ作成します。
 Relative to the project or a full path	Relativ zum Projekt oder vollständiger Pfad	Relativa al proyecto o ruta completa	Relatif au projet ou chemin complet	Relativo ao projeto ou caminho completo	Относительно проекта или полный путь	相对于项目的路径或完整路径	プロジェクトからの相対パスまたは絶対パス
 Removed:	Entfernt:	Quitado:	Retiré :	Removido:	Удалено:	已移除:	削除しました:
@@ -388,6 +410,8 @@ Select all	Alles auswählen	Seleccionar todo	Tout sélectionner	Selecionar tudo	
 Select and copy text in the terminal	Text im Terminal auswählen und kopieren	Seleccionar y copiar texto en la terminal	Sélectionner et copier du texte dans le terminal	Selecionar e copiar texto no terminal	Выделить и скопировать текст в терминале	在终端中选择并复制文本	ターミナルの文字列を選択してコピー
 Select	Auswahl	Selección	Sélection	Seleção	Выделение	选择	選択
 Serial monitor	Serieller Monitor	Monitor serie	Moniteur série	Monitor serial	Монитор порта	串口监视器	シリアルモニター
+Serial monitor…	Serieller Monitor…	Monitor serie…	Moniteur série…	Monitor serial…	Монитор порта…	串口监视器…	シリアルモニター…
+Serial port	Serielle Schnittstelle	Puerto serie	Port série	Porta serial	Последовательный порт	串口	シリアルポート
 Session name	Name der Sitzung	Nombre de la sesión	Nom de la session	Nome da sessão	Имя сеанса	会话名称	セッション名
 Session: {name}	Sitzung: {name}	Sesión: {name}	Session : {name}	Sessão: {name}	Сеанс: {name}	会话:{name}	セッション: {name}
 Sessions	Sitzungen	Sesiones	Sessions	Sessões	Сеансы	会话	セッション
@@ -400,13 +424,16 @@ Show / hide	Ein- / ausblenden	Mostrar / ocultar	Afficher / masquer	Mostrar / ocu
 Show / hide hidden files	Versteckte Dateien ein- / ausblenden	Mostrar / ocultar archivos ocultos	Afficher / masquer les fichiers cachés	Mostrar / ocultar arquivos ocultos	Показать / скрыть скрытые файлы	显示 / 隐藏隐藏文件	隠しファイルを表示 / 非表示
 Show Git diff	Git-Diff anzeigen	Mostrar diff de Git	Afficher le diff Git	Mostrar diff do Git	Показать различия Git	显示 Git 差异	Git の差分を表示
 Show info	Infos anzeigen	Mostrar información	Afficher les infos	Mostrar informações	Показать подсказку	显示信息	情報を表示
+Show machine code	Maschinencode anzeigen	Mostrar el código máquina	Afficher le code machine	Mostrar o código de máquina	Показать машинный код	显示机器码	機械語を表示
 Show the version	Version anzeigen	Muestra la versión	Afficher la version	Mostra a versão	Показать версию	显示版本	バージョンを表示
 Show this help	Diese Hilfe anzeigen	Muestra esta ayuda	Afficher cette aide	Mostra esta ajuda	Показать эту справку	显示此帮助	このヘルプを表示
 Side panel	Seitenleiste	Panel lateral	Panneau latéral	Painel lateral	Боковая панель	侧边栏	サイドパネル
 Size	Größe	Tamaño	Taille	Tamanho	Размер	大小	サイズ
 Space stage · Enter diff	Leertaste vormerken · Enter Diff	Espacio preparar · Enter diff	Espace indexer · Entrée diff	Espaço preparar · Enter diff	Пробел подготовить · Enter различия	空格 暂存 · Enter 差异	Space ステージ · Enter 差分
 Spaces	Leerzeichen	Espacios	Espaces	Espaços	Пробелы	空格	スペース
+Speed of {port}	Geschwindigkeit von {port}	Velocidad de {port}	Vitesse de {port}	Velocidade de {port}	Скорость {port}	{port} 的速率	{port} の速度
 Split / join	Teilen / zusammenführen	Dividir / unir	Diviser / réunir	Dividir / unir	Разделить / объединить	拆分 / 合并	分割 / 結合
+Stack	Stack	Pila	Pile	Pilha	Стек	栈	スタック
 Stage (h)	Vormerken (h)	Preparar (h)	Indexer (h)	Preparar (h)	Подготовить (h)	暂存 (h)	ステージ (h)
 Staged ({})	Vorgemerkt ({})	Preparados ({})	Indexés ({})	Preparados ({})	Подготовлено ({})	已暂存 ({})	ステージ済み ({})
 Start / stop the project	Projekt starten / stoppen	Iniciar / detener el proyecto	Lancer / arrêter le projet	Iniciar / parar o projeto	Запустить / остановить проект	启动 / 停止项目	プロジェクトを実行 / 停止
@@ -416,6 +443,7 @@ Step into	Hineinspringen	Entrar	Entrer	Entrar	Войти внутрь	步入	ス
 Step out	Herausspringen	Salir	Sortir	Sair	Выйти наружу	步出	ステップアウト
 Step over (F10)	Nächste Zeile (F10)	Línea siguiente (F10)	Ligne suivante (F10)	Próxima linha (F10)	Следующая строка (F10)	下一行 (F10)	次の行 (F10)
 Stop (Shift+F5)	Stoppen (Shift+F5)	Detener (Shift+F5)	Arrêter (Maj+F5)	Parar (Shift+F5)	Остановить (Shift+F5)	停止 (Shift+F5)	停止 (Shift+F5)
+Stop the program at a breakpoint first	Halte das Programm zuerst an einem Haltepunkt an	Primero detén el programa en un punto de interrupción	Arrêtez d'abord le programme sur un point d'arrêt	Primeiro pare o programa em um ponto de interrupção	Сначала остановите программу в точке останова	请先让程序停在断点处	先にブレークポイントでプログラムを止めてください
 Strings	Texte	Textos	Textes	Textos	Строки	字符串	文字列
 Structure fixed	Struktur korrigiert	Estructura corregida	Structure corrigée	Estrutura corrigida	Структура исправлена	结构已修复	構造を整えました
 Structure is already tidy	Struktur ist bereits ordentlich	La estructura ya está ordenada	La structure est déjà en ordre	A estrutura já está organizada	Структура уже в порядке	结构已经整齐	構造はすでに整っています
@@ -432,9 +460,13 @@ Tab	Tab	Pestaña	Onglet	Aba	Вкладка	标签页	タブ
 Terminal opened. Start your AI tool, then send again. Context is on the clipboard (~{n} tokens).	Terminal geöffnet. Starte dein KI-Werkzeug und sende erneut. Der Kontext ist in der Zwischenablage (~{n} Tokens).	Terminal abierta. Inicia tu herramienta de IA y envía otra vez. El contexto está en el portapapeles (~{n} tokens).	Terminal ouvert. Lancez votre outil d'IA puis renvoyez. Le contexte est dans le presse-papiers (~{n} tokens).	Terminal aberto. Inicie sua ferramenta de IA e envie de novo. O contexto está na área de transferência (~{n} tokens).	Терминал открыт. Запустите ИИ-инструмент и отправьте снова. Контекст в буфере обмена (~{n} токенов).	终端已打开。请启动 AI 工具后重新发送。上下文已在剪贴板中(约 {n} 个 token)。	ターミナルを開きました。AI ツールを起動してから再送してください。コンテキストはクリップボードにあります(約 {n} トークン)。
 Terminal	Terminal	Terminal	Terminal	Terminal	Терминал	终端	ターミナル
 Term	Term	Term	Term	Term	Терм	终端	端末
+Test on the board	Auf dem Board testen	Probar en la placa	Tester sur la carte	Testar na placa	Тест на плате	在开发板上测试	ボードでテスト
 Text or hex bytes: 7f 45 4c	Text oder Hex-Bytes: 7f 45 4c	Texto o bytes hex: 7f 45 4c	Texte ou octets hexadécimaux : 7f 45 4c	Texto ou bytes hex: 7f 45 4c	Текст или байты: 7f 45 4c	文本或十六进制字节:7f 45 4c	テキストまたは 16 進バイト: 7f 45 4c
 That is a folder, add a file name	Das ist ein Ordner, gib einen Dateinamen an	Es una carpeta, añade un nombre de archivo	C'est un dossier, ajoutez un nom de fichier	Isso é uma pasta, adicione um nome de arquivo	Это папка, добавьте имя файла	这是文件夹,请加上文件名	それはフォルダーです。ファイル名を加えてください
 the built program was not found	das erstellte Programm wurde nicht gefunden	no se encontró el programa compilado	le programme compilé est introuvable	o programa compilado não foi encontrado	собранная программа не найдена	找不到已构建的程序	ビルドしたプログラムが見つかりません
+The debugger is not installed: {name}.\nDownload it from GitHub ({size} MB)? It goes into Yont's cache;\nyour project stays as it is.	Der Debugger ist nicht installiert: {name}.\nVon GitHub herunterladen ({size} MB)? Er kommt in den Cache von Yont;\ndein Projekt bleibt unverändert.	El depurador no está instalado: {name}.\n¿Descargarlo de GitHub ({size} MB)? Se guarda en la caché de Yont;\ntu proyecto no cambia.	Le débogueur n'est pas installé : {name}.\nLe télécharger depuis GitHub ({size} Mo) ? Il va dans le cache de Yont ;\nvotre projet reste inchangé.	O depurador não está instalado: {name}.\nBaixar do GitHub ({size} MB)? Ele fica no cache do Yont;\nseu projeto não muda.	Отладчик не установлен: {name}.\nСкачать с GitHub ({size} МБ)? Он хранится в кэше Yont;\nваш проект не изменится.	未安装调试器:{name}。\n要从 GitHub 下载吗({size} MB)?它会放入 Yont 的缓存,\n不会改动您的项目。	デバッガーがインストールされていません: {name}\nGitHub からダウンロードしますか({size} MB)? Yont のキャッシュに保存され、\nプロジェクトは変わりません。
+the downloaded file is not the expected one and was deleted	die heruntergeladene Datei ist nicht die erwartete und wurde gelöscht	el archivo descargado no es el esperado y se eliminó	le fichier téléchargé n'est pas celui attendu et a été supprimé	o arquivo baixado não é o esperado e foi apagado	загружен не тот файл, он удалён	下载的文件与预期不符,已删除	ダウンロードしたファイルが想定と異なるため削除しました
+the emulator did not start	der Emulator ist nicht gestartet	el emulador no se inició	l'émulateur n'a pas démarré	o emulador não iniciou	эмулятор не запустился	模拟器未启动	エミュレーターが起動しませんでした
 the environment was made with {old}, the selected one is {new}	die Umgebung wurde mit {old} erstellt, gewählt ist {new}	el entorno se creó con {old}, el elegido es {new}	l'environnement a été créé avec {old}, le choix est {new}	o ambiente foi criado com {old}, o escolhido é {new}	окружение создано с {old}, выбран {new}	环境由 {old} 创建,所选为 {new}	環境は {old} で作成、選択は {new} です
 The file changed meanwhile, diff refreshed	Die Datei wurde inzwischen geändert, Diff aktualisiert	El archivo cambió mientras tanto; diferencias actualizadas	Le fichier a changé entre-temps, diff actualisé	O arquivo mudou nesse meio-tempo, diff atualizado	Файл тем временем изменился, различия обновлены	文件已在此期间更改,差异已刷新	その間にファイルが変更されたため、差分を更新しました
 The file is empty	Die Datei ist leer	El archivo está vacío	Le fichier est vide	O arquivo está vazio	Файл пуст	文件为空	ファイルは空です
@@ -461,6 +493,7 @@ There is no saved window	Es gibt kein gespeichertes Fenster	No hay ninguna venta
 There is no session named {n}	Es gibt keine Sitzung namens {n}	No hay ninguna sesión llamada {n}	Aucune session nommée {n}	Não há sessão chamada {n}	Нет сеанса с именем {n}	没有名为 {n} 的会话	{n} という名前のセッションはありません
 This command cannot be debugged	Dieser Befehl kann nicht debuggt werden	Este comando no se puede depurar	Cette commande ne peut pas être déboguée	Este comando não pode ser depurado	Эту команду нельзя отладить	此命令无法调试	このコマンドはデバッグできません
 This command needs an open file	Dieser Befehl braucht eine offene Datei	Este comando necesita un archivo abierto	Cette commande nécessite un fichier ouvert	Este comando precisa de um arquivo aberto	Этой команде нужен открытый файл	此命令需要打开一个文件	このコマンドには開いたファイルが必要です
+this computer	dieser Computer	este equipo	cet ordinateur	este computador	этот компьютер	本机	このコンピューター
 This file is open read-only	Diese Datei ist schreibgeschützt geöffnet	Este archivo está abierto en solo lectura	Ce fichier est ouvert en lecture seule	Este arquivo está aberto somente para leitura	Файл открыт только для чтения	此文件以只读方式打开	このファイルは読み取り専用です
 This file type cannot be debugged	Dieser Dateityp kann nicht debuggt werden	Este tipo de archivo no se puede depurar	Ce type de fichier ne peut pas être débogué	Este tipo de arquivo não pode ser depurado	Файлы этого типа нельзя отлаживать	此文件类型无法调试	この種類のファイルはデバッグできません
 This is not a Git repository.	Dies ist kein Git-Repository.	Esto no es un repositorio Git.	Ce n'est pas un dépôt Git.	Isto não é um repositório Git.	Это не репозиторий Git.	这不是 Git 仓库。	Git リポジトリではありません。
@@ -468,6 +501,7 @@ This is not a Git repository	Dies ist kein Git-Repository	Esto no es un reposito
 This is not a virtual environment	Das ist keine virtuelle Umgebung	Esto no es un entorno virtual	Ce n'est pas un environnement virtuel	Isto não é um ambiente virtual	Это не виртуальное окружение	这不是虚拟环境	これは仮想環境ではありません
 This kind of address cannot be opened: {u}	Diese Art von Adresse kann nicht geöffnet werden: {u}	Este tipo de dirección no se puede abrir: {u}	Ce type d'adresse ne peut pas être ouvert : {u}	Este tipo de endereço não pode ser aberto: {u}	Адрес такого вида открыть нельзя: {u}	无法打开此类地址:{u}	この種類のアドレスは開けません: {u}
 This name is already in use	Dieser Name wird bereits verwendet	Este nombre ya está en uso	Ce nom est déjà utilisé	Este nome já está em uso	Это имя уже занято	此名称已被使用	この名前はすでに使われています
+this project is a library and cannot run	dieses Projekt ist eine Bibliothek und kann nicht gestartet werden	este proyecto es una biblioteca y no se puede ejecutar	ce projet est une bibliothèque et ne peut pas s'exécuter	este projeto é uma biblioteca e não pode ser executado	этот проект — библиотека, его нельзя запустить	此项目是库,无法运行	このプロジェクトはライブラリのため実行できません
 To file end	Bis Dateiende	Hasta el fin del archivo	Jusqu'à la fin du fichier	Até o fim do arquivo	До конца файла	到文件末尾	ファイル末尾まで
 To file start	Bis Dateianfang	Hasta el inicio del archivo	Jusqu'au début du fichier	Até o início do arquivo	До начала файла	到文件开头	ファイル先頭まで
 To line end	Bis Zeilenende	Hasta el fin de línea	Jusqu'à la fin de ligne	Até o fim da linha	До конца строки	到行尾	行末まで
@@ -489,6 +523,7 @@ unknown option: {a}	unbekannte Option: {a}	opción desconocida: {a}	option incon
 Unsaved changes will not show outside	Ungespeicherte Änderungen sind extern nicht sichtbar	Los cambios sin guardar no se verán fuera	Les modifications non enregistrées ne seront pas visibles	Alterações não salvas não aparecerão fora	Несохранённые изменения снаружи не видны	未保存的更改不会在外部显示	未保存の変更は外部では表示されません
 Unstage (h)	Vormerkung aufheben (h)	Quitar (h)	Désindexer (h)	Remover (h)	Убрать (h)	取消暂存 (h)	ステージ解除 (h)
 Up	Oben	Arriba	Haut	Cima	Вверх	上	上
+Upload and monitor	Hochladen und beobachten	Subir y monitorizar	Téléverser et surveiller	Enviar e monitorar	Загрузить и следить	上传并监视	書き込んで監視
 Usage:	Verwendung:	Uso:	Utilisation :	Uso:	Использование:	用法:	使い方:
 Usages	Verwendungen	Usos	Utilisations	Usos	Использования	用法	使用箇所
 Use it	Verwenden	Usar	Utiliser	Usar	Использовать	使用	使う
@@ -502,6 +537,7 @@ Variables	Variablen	Variables	Variables	Variáveis	Переменные	变量	�
 Version and environment…	Version und Umgebung…	Versión y entorno…	Version et environnement…	Versão e ambiente…	Версия и окружение…	版本和环境…	バージョンと環境…
 Version for the environment	Version für die Umgebung	Versión para el entorno	Version de l'environnement	Versão para o ambiente	Версия для окружения	环境使用的版本	環境のバージョン
 View	Ansicht	Ver	Affichage	Exibir	Вид	视图	表示
+View memory	Speicher ansehen	Ver la memoria	Voir la mémoire	Ver a memória	Просмотр памяти	查看内存	メモリを表示
 Vim command: w, q, wq, e file, %s/old/new/g, 42…	Vim-Befehl: w, q, wq, e Datei, %s/alt/neu/g, 42…	Comando de Vim: w, q, wq, e archivo, %s/viejo/nuevo/g, 42…	Commande Vim : w, q, wq, e fichier, %s/ancien/nouveau/g, 42…	Comando do Vim: w, q, wq, e arquivo, %s/velho/novo/g, 42…	Команда Vim: w, q, wq, e файл, %s/старое/новое/g, 42…	Vim 命令:w、q、wq、e 文件、%s/旧/新/g、42…	Vim コマンド: w、q、wq、e ファイル、%s/旧/新/g、42…
 Vim keys	Vim-Tasten	Teclas de Vim	Touches Vim	Teclas do Vim	Клавиши Vim	Vim 按键	Vim キー
 Window too small ({}×{}), needs 40×12	Fenster zu klein ({}×{}), mindestens 40×12	Ventana pequeña ({}×{}), mínimo 40×12	Fenêtre trop petite ({}×{}), minimum 40×12	Janela pequena ({}×{}), mínimo 40×12	Окно мало ({}×{}), нужно 40×12	窗口太小({}×{}),至少 40×12	画面が小さすぎます ({}×{})、40×12 以上必要
@@ -576,11 +612,14 @@ yont	yont	yont	yont	yont	yont	yont	yont
 {name} does not exist. Create it?	{name} existiert nicht. Erstellen?	{name} no existe. ¿Crearlo?	{name} n'existe pas. Le créer ?	{name} não existe. Criar?	{name} не существует. Создать?	{name} 不存在。是否创建?	{name} は存在しません。作成しますか?
 {name} has characters that {e} cannot store.\nSave the file as UTF-8?	{name} enthält Zeichen, die {e} nicht speichern kann.\nDatei als UTF-8 speichern?	{name} tiene caracteres que {e} no puede guardar.\n¿Guardar el archivo como UTF-8?	{name} contient des caractères que {e} ne peut stocker.\nEnregistrer le fichier en UTF-8 ?	{name} tem caracteres que {e} não consegue armazenar.\nSalvar o arquivo como UTF-8?	В {name} есть символы, которых нет в {e}.\nСохранить файл в UTF-8?	{name} 包含 {e} 无法存储的字符。\n是否将文件保存为 UTF-8?	{name} には {e} で保存できない文字があります。\nUTF-8 で保存しますか?
 {name} is already open	{name} ist bereits geöffnet	{name} ya está abierta	{name} est déjà ouverte	{name} já está aberta	{name} уже открыт	{name} 已打开	{name} は既に開いています
+{name} is not installed	{name} ist nicht installiert	{name} no está instalado	{name} n'est pas installé	{name} não está instalado	{name} не установлен	未安装 {name}	{name} がインストールされていません
 {name} is not saved.	{name} ist nicht gespeichert.	{name} no está guardado.	{name} n'est pas enregistré.	{name} não foi salvo.	{name} не сохранён.	{name} 未保存。	{name} は保存されていません。
 {name} saved	{name} gespeichert	{name} guardado	{name} enregistré	{name} salvo	{name} сохранён	已保存 {name}	{name} を保存しました
 {name} was changed by another program meanwhile.	{name} wurde inzwischen von einem anderen Programm geändert.	Otro programa cambió {name} mientras tanto.	{name} a été modifié entre-temps par un autre programme.	{name} foi alterado por outro programa nesse meio-tempo.	{name} тем временем изменила другая программа.	{name} 期间被其他程序更改。	{name} はその間に別のプログラムで変更されました。
+{name} was not found	{name} wurde nicht gefunden	no se encontró {name}	{name} est introuvable	{name} não foi encontrado	{name} не найден	未找到 {name}	{name} が見つかりません
 {name}: `name` is missing	{name}: `name` fehlt	{name}: falta `name`	{name} : `name` manque	{name}: falta `name`	{name}: не указано `name`	{name}:缺少 `name`	{name}: `name` がありません
 {name}: not saved because its encoding could not be read exactly. Use "Save as" instead.	{name}: nicht gespeichert, da die Kodierung nicht exakt lesbar war. Nutze „Speichern unter“.	{name}: no se guardó porque su codificación no se leyó con exactitud. Usa «Guardar como».	{name} : non enregistré, son encodage n'a pas pu être lu exactement. Utilisez « Enregistrer sous ».	{name}: não foi salvo porque a codificação não pôde ser lida com exatidão. Use "Salvar como".	{name}: не сохранён, кодировка прочитана неточно. Используйте «Сохранить как».	{name}:编码无法准确读取,因此未保存。请使用“另存为”。	{name}: 文字コードを正確に読めなかったため保存していません。「名前を付けて保存」を使ってください。
+{name}: {e}	{name}: {e}	{name}: {e}	{name} : {e}	{name}: {e}	{name}: {e}	{name}:{e}	{name}: {e}
 {name}: {n} bytes written	{name}: {n} Bytes geschrieben	{name}: {n} bytes escritos	{name} : {n} octets écrits	{name}: {n} bytes gravados	{name}: записано байтов: {n}	{name}:已写入 {n} 个字节	{name}: {n} バイト書き込みました
 {name}: {why}	{name}: {why}	{name}: {why}	{name} : {why}	{name}: {why}	{name}: {why}	{name}:{why}	{name}: {why}
 {n} bytes will change in {name}.	In {name} ändern sich {n} Bytes.	Cambiarán {n} bytes en {name}.	{n} octets vont changer dans {name}.	{n} bytes serão alterados em {name}.	В {name} изменится байтов: {n}.	{name} 中将更改 {n} 个字节。	{name} の {n} バイトを変更します。

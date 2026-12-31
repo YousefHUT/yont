@@ -302,6 +302,10 @@ impl App {
                 line: i["line"].as_u64(),
             })
             .collect();
+        // Satır bilgisi olan programda son satırdan sonrası kod değildir.
+        if let Some(n) = d.machine.code.iter().rposition(|i| i.line.is_some()) {
+            d.machine.code.truncate(n + 1);
+        }
         self.code_draw();
     }
 
@@ -532,14 +536,20 @@ impl App {
             v.push(RowItem {
                 left: vec![
                     (if i == 0 { "▸ " } else { "  " }.into(), Style::new().fg(t.yellow)),
-                    (at.clone(), Style::new().fg(t.faint)),
-                    (format!("  {x}"), Style::new().fg(t.fg)),
+                    (format!("+{:<4}", i as u64 * m.word()), Style::new().fg(t.faint)),
+                    (short(x), Style::new().fg(t.fg)),
                 ],
-                act: Some(Act::CopyText(x.clone())),
+                act: Some(Act::CopyText(format!("{at}: {x}"))),
                 ..Default::default()
             });
         }
     }
+}
+
+/// Değerin baştaki sıfırları atılmış hâli; dar panele sığar.
+fn short(x: &str) -> String {
+    let d = x.trim_start_matches("0x").trim_start_matches('0');
+    format!("0x{}", if d.is_empty() { "0" } else { d })
 }
 
 /// Makine kodunun bir satırı: işaret, adres, baytlar, komut ve kaynak satırı.

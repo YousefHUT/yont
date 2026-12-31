@@ -67,6 +67,8 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 
 ![Depuração: variáveis, pilha de chamadas e pontos de interrupção](../../assets/screenshots/en-debug.png)
 
+![Assembly: registradores, pilha e execução passo a passo de um programa RISC-V](../../assets/screenshots/en-asm.png)
+
 | Commits e diferenças | Visualização de Markdown |
 |---|---|
 | ![Commits e diferenças](../../assets/screenshots/en-git.png) | ![Visualização de Markdown](../../assets/screenshots/en-markdown.png) |
@@ -82,7 +84,9 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Git:** status, diff, preparar trechos separados, commit, branches, pull e push.
 - **Sessões:** **Arquivo → Salvar sessão** guarda com um nome os espaços de trabalho, painéis e abas e os atualiza enquanto você trabalha. **Arquivo → Abrir sessão** (`Alt+L`) alterna entre elas.
 - **Executar:** `F5` ou **▶** encontra o projeto do arquivo aberto e lista o que pode ser executado: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou o próprio arquivo. A escolha é lembrada por projeto; você também pode digitar seu comando ou o caminho da ferramenta. A seta ao lado (`Shift+F5`) abre as outras opções.
-- **Depuração:** clique no número de uma linha ou pressione `F9` para criar um ponto de interrupção e inicie com `Ctrl+F5`. Quando o programa para, você vê as variáveis e a pilha de chamadas; `F5` continua, `F10` executa a próxima linha, `F11` entra na chamada. Funciona com Python (debugpy), C, C++ e Rust (gdb 14 ou lldb-dap) e GDScript do Godot.
+- **Depuração:** clique no número de uma linha ou pressione `F9` para criar um ponto de interrupção e inicie com `Ctrl+F5`. Quando o programa para, você vê as variáveis e a pilha de chamadas; `F5` continua, `F10` executa a próxima linha, `F11` entra na chamada. Funciona com Funciona com Python (debugpy), C, C++ e Rust (gdb 14 ou lldb-dap), JavaScript e TypeScript (js-debug), C# (netcoredbg) e GDScript do Godot.
+- **Assembly:** sintaxes NASM, FASM e GNU para x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x e SPARC. `F5` monta e executa; programas para outros processadores e para as placas Arduino Uno e ARM Cortex-M rodam no QEMU (Linux). Na depuração você avança uma instrução por vez e vê registradores, flags, pilha e código de máquina. O processador é reconhecido pelo arquivo; clique nele na barra de status para mudar.
+- **Placas:** em projetos PlatformIO, `Shift+F5` lista compilar, enviar, enviar e monitorar e testar para cada placa. **Monitor serial**, na lista de comandos, permite escolher porta e velocidade mesmo sem projeto.
 - **Python:** a barra de status mostra a versão e o ambiente virtual do arquivo aberto. Clique para escolher uma versão instalada ou um ambiente do projeto, ou criar um novo. Executar, novos terminais e o servidor de linguagem usam a sua escolha.
 - **Pacotes de linguagem:** **Arquivo → Temas e linguagens** cria um pequeno arquivo TOML que adiciona realce, comentários, recuo, servidor de linguagem, regras de estrutura e comandos para qualquer linguagem, inclusive a sua.
 - **Estrutura e commits:** `Alt+2` lista as definições ou títulos do arquivo aberto. Clicar em um commit mostra a mensagem e os arquivos alterados; cada um abre como diff colorido.
@@ -96,7 +100,7 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 
 ## Segurança e privacidade
 
-- O Yont não se conecta à rede e não tem telemetria. O Git e os programas do terminal fazem suas próprias conexões.
+- O Yont não tem telemetria e só se conecta à rede se você aceitar baixar um depurador. O Git e os programas do terminal fazem suas próprias conexões.
 - Servidores de linguagem podem executar scripts de build do projeto; por isso o Yont pergunta uma vez por pasta.
 - Arquivos `.env` e de chaves nunca entram no contexto copiado.
 - As cópias de recuperação ficam neste computador e só você pode lê-las.

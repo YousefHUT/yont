@@ -67,6 +67,8 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 
 ![Débogage : variables, pile d'appels et points d'arrêt](../../assets/screenshots/en-debug.png)
 
+![Assembleur : registres, pile et exécution pas à pas d'un programme RISC-V](../../assets/screenshots/en-asm.png)
+
 | Commits et différences | Aperçu Markdown |
 |---|---|
 | ![Commits et différences](../../assets/screenshots/en-git.png) | ![Aperçu Markdown](../../assets/screenshots/en-markdown.png) |
@@ -82,7 +84,9 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Git :** état, diff, indexation bloc par bloc, commit, branches, pull et push.
 - **Sessions :** **Fichier → Enregistrer la session** conserve sous un nom les espaces de travail, volets et onglets, et les met à jour pendant le travail. **Fichier → Ouvrir une session** (`Alt+L`) passe de l'une à l'autre.
 - **Exécuter :** `F5` ou **▶** trouve le projet du fichier ouvert et liste ce qui peut être lancé : Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou le fichier lui-même. Le choix est mémorisé par projet ; vous pouvez saisir votre commande ou le chemin d'un outil. La flèche voisine (`Maj+F5`) ouvre les autres options.
-- **Débogage :** cliquez sur un numéro de ligne ou appuyez sur `F9` pour poser un point d'arrêt, puis lancez avec `Ctrl+F5`. À l'arrêt, vous voyez les variables et la pile d'appels ; `F5` continue, `F10` exécute la ligne suivante, `F11` entre dans l'appel. Fonctionne avec Python (debugpy), C, C++ et Rust (gdb 14 ou lldb-dap) et GDScript de Godot.
+- **Débogage :** cliquez sur un numéro de ligne ou appuyez sur `F9` pour poser un point d'arrêt, puis lancez avec `Ctrl+F5`. À l'arrêt, vous voyez les variables et la pile d'appels ; `F5` continue, `F10` exécute la ligne suivante, `F11` entre dans l'appel. Fonctionne avec Fonctionne avec Python (debugpy), C, C++ et Rust (gdb 14 ou lldb-dap), JavaScript et TypeScript (js-debug), C# (netcoredbg) et GDScript de Godot.
+- **Assembleur :** syntaxes NASM, FASM et GNU pour x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x et SPARC. `F5` assemble et exécute ; les programmes pour d'autres processeurs et pour les cartes Arduino Uno et ARM Cortex-M s'exécutent dans QEMU (Linux). En débogage, vous avancez instruction par instruction et voyez registres, drapeaux, pile et code machine. Le processeur est reconnu dans le fichier ; cliquez dessus dans la barre d'état pour le changer.
+- **Cartes :** dans les projets PlatformIO, `Shift+F5` propose compiler, téléverser, téléverser et surveiller, et tester pour chaque carte. **Moniteur série**, dans la liste des commandes, permet de choisir le port et la vitesse, même sans projet.
 - **Python :** la barre d'état affiche la version et l'environnement virtuel du fichier ouvert. Un clic permet de choisir une version installée ou un environnement du projet, ou d'en créer un. L'exécution, les nouveaux terminaux et le serveur de langage utilisent ce choix.
 - **Packs de langage :** **Fichier → Thèmes et langages** crée un petit fichier TOML qui apporte coloration, commentaires, indentation, serveur de langage, règles de plan et commandes à n'importe quel langage, y compris le vôtre.
 - **Plan et commits :** `Alt+2` liste les définitions ou titres du fichier ouvert. Un clic sur un commit affiche son message et les fichiers modifiés ; chacun s'ouvre en diff coloré.
@@ -96,7 +100,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 
 ## Sécurité et vie privée
 
-- Yont ne se connecte pas au réseau et n'a pas de télémétrie. Git et les programmes du terminal établissent leurs propres connexions.
+- Yont n'a pas de télémétrie et ne se connecte au réseau que si vous acceptez de télécharger un débogueur. Git et les programmes du terminal établissent leurs propres connexions.
 - Les serveurs de langage peuvent exécuter les scripts de build d'un projet ; Yont demande donc une fois par dossier.
 - Les fichiers `.env` et de clés ne sont jamais ajoutés au contexte copié.
 - Les copies de récupération restent sur cet ordinateur et ne sont lisibles que par vous.

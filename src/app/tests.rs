@@ -2568,7 +2568,20 @@ fn debug_nasm_program() {
     t.a.run(Command::MachineCode);
     shows(&mut t, "syscall");
     assert!(t.screen().contains("▶ 0x"), "{}", t.screen());
-    t.keys("down down f9");
+    t.within(10, "yığın", |t| {
+        t.a.debug_rows()
+            .iter()
+            .any(|r| r.left.iter().map(|x| x.0.as_str()).collect::<String>().contains("+0   0x3"))
+    });
+    let pc = t.a.debug.session.as_ref().unwrap().machine.pc.clone();
+    t.keys("f11");
+    t.within(10, "komut adımı", |t| {
+        let d = t.a.debug.session.as_ref().unwrap();
+        t.a.debug_stopped() && d.machine.pc != pc
+    });
+    t.settle();
+    assert!(t.a.code_focused());
+    t.keys("down f9");
     shows(&mut t, "● 0x");
     t.keys("f5");
     t.within(20, "adreste durma", |t| t.a.debug_stopped());
@@ -2684,6 +2697,11 @@ fn debug_makefile_project() {
         ("c/a.c", c),
     ];
     let mut t = T::new(&files, 140, 50);
+    // Klasördeki ilgisiz ve daha yeni bir program başlatılmaz.
+    let other = t.path("c/baska");
+    std::fs::copy("/bin/true", &other).unwrap();
+    let soon = std::time::SystemTime::now() - Duration::from_secs(5);
+    std::fs::File::options().write(true).open(&other).unwrap().set_modified(soon).unwrap();
     for (f, line, want) in [("rv/a.s", 4, "0x5"), ("c/a.c", 3, "t = 5")] {
         let p = t.path(f);
         t.a.open(&p, None);
@@ -2753,4 +2771,28 @@ fn serial_monitor() {
     t.a.run_start("true", &dir);
     assert!(t.a.terms.iter().all(|x| x.id != old));
     drop(board.slave);
+}
+
+/// Hatırlanan komut yalnızca uyduğu dosyada kullanılır; Makefile'ın bilmediği assembly dosyasında
+/// kendi seçenekleri başa gelir.
+#[test]
+fn remembered_command_fits_file() {
+    let files = [
+        ("Makefile", "all:\n\ttrue\n"),
+        ("a.s", ".globl _start\n_start:\n    ecall\n"),
+        ("b.py", "print(1)\n"),
+    ];
+    let mut t = T::new(&files, 120, 30);
+    t.a.open(&t.path("a.s"), None);
+    let list = t.a.run_find().unwrap();
+    assert!(list.choices[0].label.starts_with("RISC-V"), "{:?}", list.choices[0]);
+    let c = &list.choices[0];
+    let s = run::Saved { cmd: c.cmd.clone(), tool: c.tool.clone(), ..Default::default() };
+    assert!(t.a.run_fits(&list, &s));
+    t.a.open(&t.path("b.py"), None);
+    let list = t.a.run_find().unwrap();
+    assert!(!t.a.run_fits(&list, &s));
+    let py = list.choices.iter().find(|c| c.tool == "python").unwrap();
+    let s = run::Saved { cmd: py.cmd.clone(), tool: py.tool.clone(), ..Default::default() };
+    assert!(t.a.run_fits(&list, &s));
 }

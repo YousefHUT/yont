@@ -416,6 +416,7 @@ pub fn symbols(text: &str) -> Vec<(String, crate::outline::Kind, usize)> {
     v
 }
 
+/// Testler; işlemci programlarını oturum testleri de kullanır.
 #[cfg(test)]
 pub mod tests {
     use super::*;

@@ -31,7 +31,7 @@ Tablo gömülü bir veri dosyasıdır; kullanıcı dil paketi klasörüne aynı 
 
 - **JavaScript/TypeScript:** Microsoft'un `js-debug` programı (MIT, 1,3 MB). `node dosya`, `package.json` betikleri ve TypeScript kaynak satırları. TypeScript çalıştırma sırası: projedeki `tsx`, `bun`, sonra yeterince yeni `node`. Tarayıcıda çalışan sayfanın kodu bu aşamada yok.
 - **C#:** Samsung'un `netcoredbg` programı (MIT, 3,5 MB). Tek `.cs` dosyası, konsol, ASP.NET ve öteki proje türleri. Birden çok projeli çözümde hangisinin çalışacağı listeden seçilir. `dotnet test` listeye eklenir.
-- **C# dil sunucusu:** kurulu olan `roslyn-language-server` ya da `csharp-ls` kendiliğinden kullanılır; yoksa durum çubuğundan kurmayı önerir.
+- **C# dil sunucusu:** `csharp-ls` kuruluysa kendiliğinden kullanılır (denenmedi). `roslyn-language-server` ve tek tıkla kurma C aşamasına kaldı.
 - İki hata ayıklayıcı da ilk kullanımda sorulup yont'un önbelleğine iner. Sürüm ve SHA-256 yont'ta sabittir, tutmayan dosya açılmaz.
 
 ## B. Assembly
@@ -50,7 +50,7 @@ Her birinde küçük bir program derlendi, breakpoint'te durdu ve yazmaçları o
 | LoongArch, s390x, SPARC64 | 64 | qemu |
 | Arduino (AVR) | Uno | qemu kart öykünücüsü |
 | ARM Cortex-M | M3 kartı | qemu kart öykünücüsü |
-| WebAssembly metni | `.wat` | `node`/`wasmtime`; yalnızca çalıştırma |
+| WebAssembly metni | `.wat` | `wasmtime`; yalnızca çalıştırma (burada kurulu değil, denenmedi) |
 
 Bilgisayarın kendi işlemcisi neyse o doğrudan çalışır, ötekiler öykünülür (ör. ARM bilgisayarda x86).
 
@@ -78,8 +78,10 @@ Bilgisayarın kendi işlemcisi neyse o doğrudan çalışır, ötekiler öykün�
 - Panelde iki yeni bölüm:
   - **Yazmaçlar:** işlemcinin genel yazmaçları, son adımda değişenler renkli, bayraklar adlarıyla. ARM'ın yüzlerce sistem yazmacı kapalı ayrı bir satırdadır.
   - **Yığın:** yığın göstergesinden başlayan 16 sözcük.
-- Assembly dosyasında F10/F11 tek komut ilerletir; F10 çağrıların içine girmez.
-- Yazmaç değeri panelden değiştirilebilir. "Belleğe bak" bir adresi hex görünümünde salt okunur açar.
+- Assembly dosyasında F10/F11 tek komut ilerletir; F10 çağrıların içine girmez. Hiç breakpoint yoksa program ilk komutunda bekler.
+- Öykünücü gdb ile yalnızca bu kullanıcının açabildiği yerel bir soketten konuşur.
+- Makefile projesinde yalnızca adı Makefile'da geçen ya da o derlemede oluşan program başlatılır.
+- Yazmaç değeri panelden değiştirilebilir. "Yığın" başlığına basınca sorulan adresten 1 KB bellek salt okunur sekmede açılır.
 - **Makine kodu görünümü:** panelden açılır, C, C++ ve Rust'ta da çalışır. Adres satırına breakpoint konur; bu görünüm odaktayken F10/F11 komut komut ilerler.
 - Kartlarda program sonsuz döngüde kalabilir; `F5` duraklatır, `■` kapatır.
 

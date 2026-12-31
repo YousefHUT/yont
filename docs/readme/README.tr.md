@@ -67,6 +67,8 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 
 ![Hata ayıklama: değişkenler, çağrı yığını ve breakpoint'ler](../../assets/screenshots/tr-debug.png)
 
+![Assembly: RISC-V programında yazmaçlar, yığın ve adım adım ilerleme](../../assets/screenshots/tr-asm.png)
+
 | Commit ve farklar | Markdown önizleme |
 |---|---|
 | ![Commit ve farklar](../../assets/screenshots/tr-git.png) | ![Markdown önizleme](../../assets/screenshots/tr-markdown.png) |
@@ -82,7 +84,9 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Git:** durum, fark, parça hazırlama, commit, dal, pull ve push.
 - **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
 - **Çalıştır:** `F5` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin. Yanındaki ok (`Shift+F5`) diğer seçenekleri açar.
-- **Hata ayıklama:** Satır numarasına tıklayarak ya da `F9` ile breakpoint koy, `Ctrl+F5` ile başlat. Program durunca değişkenleri ve çağrı yığınını görürsün; `F5` sürdürür, `F10` sonraki satıra geçer, `F11` fonksiyonun içine girer. Python (debugpy), C, C++ ve Rust (gdb 14 ya da lldb-dap) ve Godot'un GDScript'iyle çalışır.
+- **Hata ayıklama:** Satır numarasına tıklayarak ya da `F9` ile breakpoint koy, `Ctrl+F5` ile başlat. Program durunca değişkenleri ve çağrı yığınını görürsün; `F5` sürdürür, `F10` sonraki satıra geçer, `F11` fonksiyonun içine girer. Python (debugpy), C, C++ ve Rust (gdb 14 ya da lldb-dap), JavaScript ve TypeScript (js-debug), C# (netcoredbg) ve Godot'un GDScript'iyle çalışır.
+- **Assembly:** x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x ve SPARC için NASM, FASM ve GNU yazımı. `F5` derleyip çalıştırır; başka işlemcilerin, Arduino Uno'nun ve ARM Cortex-M kartlarının programları QEMU'da açılır (Linux). Hata ayıklarken komut komut ilerler; yazmaçları, bayrakları, yığını ve makine kodunu görürsün. İşlemci dosyadan tanınır; durum satırında tıklayınca değişir.
+- **Kartlar:** PlatformIO projelerinde `Shift+F5` her kart için derleme, yükleme, yükleyip izleme ve test seçeneklerini listeler. Komut listesindeki **Seri monitör** ile proje olmadan da kapı ve hız seçersin.
 - **Python:** Durum satırı açık dosyanın sürümünü ve sanal ortamını gösterir. Tıklayınca kurulu bir sürümü ya da projedeki bir ortamı seçer, yeni ortam oluşturursun. Çalıştır, yeni terminaller ve dil sunucusu seçimini kullanır.
 - **Dil paketleri:** **Dosya → Temalar ve diller** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
 - **Özet ve commit'ler:** `Alt+2` açık dosyanın tanımlarını veya başlıklarını listeler. Commit'e tıklayınca mesajı ve değişen dosyalar görünür; her dosya renkli fark olarak açılır.
@@ -96,7 +100,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 
 ## Güvenlik ve gizlilik
 
-- Yont ağa bağlanmaz, telemetri yoktur. Git ve terminaldeki programlar kendi bağlantılarını kurar.
+- Yont'ta telemetri yoktur; ağa yalnızca bir hata ayıklayıcıyı indirmeyi onaylarsan bağlanır. Git ve terminaldeki programlar kendi bağlantılarını kurar.
 - Dil sunucuları projedeki derleme betiklerini çalıştırabilir; bu yüzden her klasör için bir kez izin istenir.
 - `.env` ve anahtar dosyaları kopyalanan bağlama hiçbir zaman eklenmez.
 - Kaydedilmemiş metnin kurtarma kopyası bu bilgisayarda kalır ve yalnızca sen okuyabilirsin.

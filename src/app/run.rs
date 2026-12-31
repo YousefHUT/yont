@@ -4,6 +4,7 @@ use super::layout;
 use super::overlay::{Ask, Item, Kind, Overlay, Picker};
 use super::{Act, App, Focus, Level};
 use crate::config;
+use crate::document::ext_of;
 use crate::run::{self, Choice, Target};
 use crate::terminal::{self, Terminal};
 use crate::{f, s};
@@ -53,7 +54,8 @@ impl App {
             return self.run_stop();
         }
         let Some(t) = self.run_find() else { return };
-        if let Some(mut s) = self.state.runs.get(&t.key).cloned() {
+        let old = self.state.runs.get(&t.key).cloned();
+        if let Some(mut s) = old.filter(|s| self.run_fits(&t, s)) {
             self.run_refresh(&mut s);
             return self.run_ask(s, false);
         }
@@ -68,6 +70,15 @@ impl App {
     }
 
     /// Python sonradan seçildiyse ya da eskisi silindiyse hatırlanan komut yenisini kullanır.
+    /// Hatırlanan komut açık dosyaya uyuyor mu. Dosyayı kullanan komut başka dildeki dosyada geçersizdir.
+    pub fn run_fits(&self, t: &Target, s: &Saved) -> bool {
+        if crate::asm::of_command(&s.cmd).is_some() {
+            return self.current_path().is_some_and(|p| crate::asm::is_asm(&ext_of(&p)));
+        }
+        let own = s.tool.is_empty() || !s.cmd.contains("{file}");
+        own || t.choices.iter().any(|c| c.tool == s.tool && c.cmd == s.cmd)
+    }
+
     /// Assembly'nin derleme komutu da dosyanın bugünkü metnine göre yeniden kurulur.
     pub fn run_refresh(&self, s: &mut Saved) {
         if let (Some(a), Some(p)) = (crate::asm::of_command(&s.cmd), self.current_path()) {

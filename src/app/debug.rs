@@ -343,7 +343,8 @@ impl App {
             return self.debug_continue();
         }
         let Some(t) = self.run_find() else { return };
-        if let Some(mut s) = self.state.debugs.get(&t.key).cloned() {
+        let old = self.state.debugs.get(&t.key).cloned();
+        if let Some(mut s) = old.filter(|s| self.run_fits(&t, s)) {
             self.run_refresh(&mut s);
             return self.debug_ask(s);
         }
@@ -478,7 +479,7 @@ impl App {
                 let program = crate::asm::output(&arch);
                 return self.debug_asm(plan, &arch, program, true);
             }
-            Kind::Native { find: find @ debug::Find::Newest(_), .. } => {
+            Kind::Native { find: find @ debug::Find::Made(..), .. } => {
                 let dir = plan.dir.clone();
                 return self
                     .job(move || debug::locate(&find, &dir), move |a, p| a.debug_found(plan, p));
@@ -532,7 +533,7 @@ impl App {
         if a.native() && a.board.is_empty() {
             tty = self.debug_console(&plan.dir);
         } else {
-            let s = debug::gdb_socket(self.id());
+            let s = debug::gdb_socket();
             let cmd = a.runner(&program, Some(&s));
             let run = format!("exec {cmd}");
             let bad = crate::asm::missing(&cmd, &Env::system());
@@ -1094,7 +1095,8 @@ impl App {
         d.vars.clear();
         d.machine.pc = f.pc.clone();
         d.client.ask(Ask::Scopes, "scopes", json!({"frameId": f.id}));
-        if let Some(p) = f.path {
+        // Makine kodunda ilerlerken görünüm kaynağa atlamaz.
+        if let Some(p) = f.path.filter(|_| !self.code_focused()) {
             let focus = self.focus;
             self.open(&p, Some((f.line, 0)));
             // Panelde gezerken klavye panelde kalır.

@@ -82,8 +82,8 @@ pub enum Find {
     Path(PathBuf),
     /// Klasörün içinde adı aranır.
     Name(PathBuf, String),
-    /// Klasörün içinde en son derlenen program.
-    Newest(PathBuf),
+    /// Klasördeki Makefile'ın çıkardığı program: adı orada geçer ya da verilen andan sonra derlenmiştir.
+    Made(PathBuf, std::time::SystemTime),
     /// `cargo build` çıktısından okunur: cargo'nun yolu ve derleme argümanları.
     Cargo(PathBuf, Vec<String>),
 }
@@ -187,7 +187,7 @@ pub fn plan(
         // Makefile ne derlediğini söylemez; çıkan program klasörde aranır.
         "make" if rest.is_empty() && file.is_some_and(compiled) => own(Kind::Native {
             build: quote(&exe.to_string_lossy()),
-            find: Find::Newest(dir.into()),
+            find: Find::Made(dir.into(), std::time::SystemTime::now()),
             args: Vec::new(),
         }),
         "cmake" => {
@@ -277,10 +277,19 @@ pub fn locate(find: &Find, dir: &Path) -> Option<PathBuf> {
             walk.map(|e| e.into_path())
                 .find(|p| p.is_file() && p.file_name().is_some_and(|n| n == name.as_str()))
         }
-        Find::Newest(root) => {
+        Find::Made(root, since) => {
+            let read = |n: &str| std::fs::read_to_string(root.join(n)).unwrap_or_default();
+            let make = read("Makefile") + &read("makefile");
+            // Klasörde duran ilgisiz bir program yanlışlıkla başlatılmasın.
+            let made = |p: &PathBuf| {
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+                let word = |c: char| c.is_whitespace() || "/:=$(){}\"';,".contains(c);
+                name.is_some_and(|n| make.split(word).any(|w| w == n))
+                    || p.metadata().and_then(|m| m.modified()).is_ok_and(|t| t >= *since)
+            };
             let walk =
                 ignore::WalkBuilder::new(root).standard_filters(false).max_depth(Some(5)).build();
-            let all = walk.flatten().map(|e| e.into_path()).filter(|p| runs(p));
+            let all = walk.flatten().map(|e| e.into_path()).filter(|p| runs(p) && made(p));
             all.max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
         }
         Find::Cargo(cargo, args) => {
@@ -463,7 +472,10 @@ fn found(p: Option<PathBuf>, name: &str) -> Result<PathBuf, String> {
 }
 
 /// Öykünücünün gdb'yi beklediği yerel soket. Yalnızca bu kullanıcı bağlanabilir.
-pub fn gdb_socket(n: u64) -> PathBuf {
+pub fn gdb_socket() -> PathBuf {
+    /// Açılan oturumların sayısı; aynı anda açık iki çalışma alanı aynı soketi kullanmasın.
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_dir());
     dir.unwrap_or_else(std::env::temp_dir).join(format!("yont-gdb-{}-{n}", std::process::id()))
 }

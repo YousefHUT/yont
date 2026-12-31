@@ -638,7 +638,14 @@ pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env)
                 let own = ["py", "sh", "bash", "js", "mjs", "cjs", "ts", "mts", "cts", "lua"];
                 own.contains(&ext.as_str()) || crate::asm::is_asm(&ext)
             }) {
+                let n = f.out.len();
                 f.single(p);
+                // Makefile'ın kullanmadığı assembly dosyasında kendi seçenekleri başa gelir.
+                let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                let make = f.read("Makefile") + &f.read("makefile");
+                if crate::asm::is_asm(&ext) && !make.contains(&name) {
+                    f.out.rotate_left(n);
+                }
             }
             return Some(Target { key: d.into(), dir: d.into(), choices: f.out });
         }
