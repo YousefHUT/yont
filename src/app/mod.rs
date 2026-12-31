@@ -77,6 +77,8 @@ pub enum Act {
     /// Öndeki çalışma alanının dosya ağacını kapatır, açar.
     FoldTree,
     MorePanels,
+    /// Tam ekran düzendeki Menü düğmesi: paneli açar, açıksa kapatır.
+    FullMenu,
     SelectTab(usize, usize),
     CloseTab(usize, usize),
     Tabs(usize),
@@ -583,9 +585,22 @@ impl App {
         });
     }
 
-    /// Alt çubuk: menüdeki seçim, yoksa ayar dosyası.
-    pub fn bottom_bar(&self) -> bool {
-        self.state.bottom_bar.unwrap_or(self.cfg.alt_cubuk)
+    /// Dikeyde paneller tam ekran mı: menüdeki seçim, yoksa ayar dosyası.
+    pub fn full_panels(&self) -> bool {
+        self.state.full_panels.unwrap_or(self.cfg.tam_ekran_panel)
+    }
+
+    /// Bölmeleri ve öndeki sekmeleri özetler.
+    fn tabs_key(&self) -> (usize, Vec<(usize, Option<String>)>) {
+        let name = |t: &Tab| match t {
+            Tab::Doc { id, .. } => format!("d{id}"),
+            Tab::Preview { id, .. } => format!("p{id}"),
+            Tab::View(v) => format!("v{}", v.title),
+            Tab::Image(p, _) => p.display().to_string(),
+            Tab::Graph => "g".into(),
+        };
+        let panes = self.panes.iter().map(|p| (p.tabs.len(), p.tabs.get(p.active).map(name)));
+        (self.pane, panes.collect())
     }
 
     pub fn vertical(&self) -> bool {
@@ -709,11 +724,6 @@ impl App {
         }
         self.focus = Focus::Editor;
         self.panes[self.pane].follow = true;
-        // Küçük ekranda panel dosyanın üstünü kapatıyorsa kapanır.
-        if self.vertical() && self.size.1 < layout::SHORT {
-            self.sidebar = false;
-            self.term_open = false;
-        }
         if let Some(i) = self.tree.reveal(&path)
             && self.panel == Panel::Files
         {
@@ -952,6 +962,39 @@ impl App {
     // ---- mesajlar ----
 
     pub fn handle(&mut self, m: Msg) {
+        // Editörü örten panel, sekmeler değişince ya da editöre dönülünce yolundan çekilir.
+        let covered = self.layout.as_ref().is_some_and(|l| l.covered);
+        let before = covered.then(|| (self.tabs_key(), self.focus == Focus::Editor));
+        self.dispatch(m);
+        if let Some((key, editor)) = before
+            && (self.tabs_key() != key || (!editor && self.focus == Focus::Editor))
+        {
+            self.leave_panel();
+        }
+    }
+
+    /// Örten panelden editöre döner. Sekme varsa odak yeter; panel, pencere yataya dönünce yerindedir.
+    pub fn leave_panel(&mut self) {
+        self.focus = Focus::Editor;
+        if self.tab().is_none() {
+            (self.sidebar, self.term_open) = (false, false);
+        }
+    }
+
+    /// Kenar paneli ekranda mı.
+    pub fn panel_shown(&self) -> bool {
+        self.sidebar && !self.panel_hidden(self.size)
+    }
+
+    /// Panel editörü örterdi ama odak editörde: çizilmez.
+    pub fn panel_hidden(&self, (w, h): (u16, u16)) -> bool {
+        layout::mode(w, h).tall()
+            && (self.full_panels() || h < layout::SHORT)
+            && self.focus == Focus::Editor
+            && self.tab().is_some()
+    }
+
+    fn dispatch(&mut self, m: Msg) {
         match m {
             Msg::Input(e) => self.input(e),
             Msg::Done(f) => f(self),
@@ -1291,12 +1334,6 @@ impl App {
             self.panel = *p;
         }
         self.sidebar = s.sidebar.unwrap_or(self.sidebar);
-        // Kısa dikey pencerede panel açılan dosyayı örterdi.
-        let (w, h) = self.size;
-        let tall = matches!(layout::mode(w, h), layout::Mode::Tall | layout::Mode::Mobile);
-        if tall && h < layout::SHORT && self.tab().is_some() {
-            self.sidebar = false;
-        }
         if let Some(i) = self.current_path().and_then(|p| self.tree.reveal(&p)) {
             let l = self.lists.entry(Panel::Files).or_default();
             (l.sel, l.follow) = (i, true);
@@ -1345,7 +1382,7 @@ impl App {
         });
     }
 
-    /// Ayar dosyasını okur. Dosyada değişen tema, dil, minimap ve alt çubuk, menüden yapılan seçimin önüne geçer.
+    /// Ayar dosyasını okur. Dosyada değişen tema, dil, minimap ve panel düzeni, menüden yapılan seçimin önüne geçer.
     pub fn load_config(&mut self) -> Option<String> {
         let (c, w) = Config::load();
         let (k, kw) = Keymap::new(&c.tuslar);
@@ -1364,8 +1401,8 @@ impl App {
             self.state.update(|s| s.minimap = None);
             self.minimap = self.cfg.minimap;
         }
-        if old.alt_cubuk != self.cfg.alt_cubuk {
-            self.state.update(|s| s.bottom_bar = None);
+        if old.tam_ekran_panel != self.cfg.tam_ekran_panel {
+            self.state.update(|s| s.full_panels = None);
         }
         w.or_else(|| (!kw.is_empty()).then(|| kw.join(", ")))
     }

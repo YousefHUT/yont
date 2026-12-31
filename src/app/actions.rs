@@ -330,9 +330,9 @@ impl App {
                 Ask::Line,
                 s!("Satır veya satır:sütun", "Line or line:column"),
             ),
-            C::BottomBar => {
-                let on = !self.bottom_bar();
-                self.state.update(|s| s.bottom_bar = Some(on));
+            C::FullPanels => {
+                let on = !self.full_panels();
+                self.state.update(|s| s.full_panels = Some(on));
             }
             C::NextPane => {
                 self.pane = (self.pane + 1) % self.panes.len();
@@ -374,7 +374,7 @@ impl App {
                 }
             }
             C::Sidebar => {
-                self.sidebar = !self.sidebar;
+                self.sidebar = !self.panel_shown();
                 self.focus = if self.sidebar { Focus::Sidebar } else { Focus::Editor };
             }
             C::FocusNext => {
@@ -2329,7 +2329,7 @@ impl App {
             Act::Panel(p) => {
                 if self.sidebar
                     && self.panel == p
-                    && self.layout.as_ref().is_some_and(|l| l.nav.is_some() && l.sidebar.is_some())
+                    && self.layout.as_ref().is_some_and(|l| l.vertical() && l.sidebar.is_some())
                 {
                     self.sidebar = false;
                     self.focus = Focus::Editor;
@@ -2342,6 +2342,13 @@ impl App {
             }
             Act::FoldTree => self.folded = !self.folded,
             Act::MorePanels => self.more_menu(),
+            Act::FullMenu => {
+                if self.layout.as_ref().is_some_and(|l| l.sidebar.is_some()) {
+                    self.leave_panel();
+                } else {
+                    self.show_panel(self.panel);
+                }
+            }
             Act::SelectTab(p, i) => {
                 self.pane = p.min(self.panes.len() - 1);
                 let p = &mut self.panes[self.pane];

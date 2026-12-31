@@ -104,7 +104,7 @@ commands! {
     TabRight, "sekme-saga", "Sekme: Sağa taşı", "Tab: Move right", ["alt+pagedown"];
     TabAcross, "sekme-karsiya", "Sekme: Öbür bölmeye taşı", "Tab: Move to the other pane", ["alt+w"];
     Sidebar, "kenar-paneli", "Görünüm: Kenar paneli", "View: Side panel", ["ctrl+b"];
-    BottomBar, "alt-cubuk", "Görünüm: Alt çubuk (dikey pencere)", "View: Bottom bar (tall window)", [];
+    FullPanels, "tam-ekran-panel", "Görünüm: Tam ekran paneller (dikey pencere)", "View: Full-screen panels (tall window)", [];
     FocusNext, "odak", "Görünüm: Odağı değiştir", "View: Move focus", ["f6"];
     ToggleWrap, "satir-kaydir", "Görünüm: Satır kaydırma", "View: Line wrap", ["alt+z"];
     ToggleHidden, "gizli-dosyalar", "Dosyalar: Gizlileri göster / sakla", "Files: Show / hide ignored", [];

@@ -238,14 +238,12 @@ fn bes_boyutta_cizilir_ve_durum_korunur() {
     }
 }
 
-/// Alt çubuk ayarı bütün testlerin ortak durum dosyasındadır.
-static BAR: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 #[test]
 fn mobil_gezinme() {
-    let _one = BAR.lock();
     let mut t = T::new(&[("a.rs", "fn a() {}\n"), ("b.rs", "fn b() {}\n")], 44, 26);
     assert_eq!(t.a.layout.as_ref().unwrap().mode, layout::Mode::Mobile);
+    t.a.state.update(|s| s.full_panels = Some(false));
+    t.draw();
     t.click_on("a.rs");
     // Kısa ekranda dosya açılınca panel kapanır.
     assert!(t.screen().contains("fn a()") && !t.screen().contains("b.rs"), "{}", t.screen());
@@ -259,25 +257,79 @@ fn mobil_gezinme() {
     t.click(1, 0);
     assert!(t.screen().contains("Dosya  ›"), "{}", t.screen());
     t.click_on("Görünüm  ›");
-    t.click_on("Alt çubuk");
-    assert!(!t.screen().contains("Terminal"), "{}", t.screen());
-    assert_eq!(State::load().bottom_bar, Some(false));
+    t.click_on("Tam ekran paneller");
+    assert!(t.screen().lines().last().unwrap().starts_with(" Menü  Proje"), "{}", t.screen());
+    assert_eq!(State::load().full_panels, Some(true));
     // Ayar dosyasında değişen değer menüdeki seçimin önüne geçer.
     let p = crate::config::config_path();
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
     for on in [false, true] {
-        t.a.state.update(|s| s.bottom_bar = Some(!on));
-        std::fs::write(&p, format!("alt_cubuk = {on}")).unwrap();
+        t.a.state.update(|s| s.full_panels = Some(!on));
+        std::fs::write(&p, format!("tam_ekran_panel = {on}")).unwrap();
         t.a.load_config();
+        assert_eq!((State::load().full_panels, t.a.full_panels()), (None, on));
+    }
+}
+
+#[test]
+fn tam_ekran_paneller() {
+    for (w, h) in [(96, 64), (56, 60), (45, 40), (40, 14)] {
+        let mut t = repo(&[("a.rs", "fn a() {}\n"), ("b.rs", "fn b() {}\n")], w, h);
+        let last = |t: &T| t.screen().lines().last().unwrap().to_string();
+        let shut = |t: &T| !t.a.layout.as_ref().unwrap().covered && t.a.focus == Focus::Editor;
+        let row = |t: &mut T, s: &str| {
+            let (x, y) = t.find(&format!("  {s}"));
+            t.click(x + 3, y);
+        };
+        assert!(last(&t).starts_with(" Menü  Proje  Ara  Git"), "{w}x{h}\n{}", t.screen());
+        // Dosya açmak paneli kapatır.
+        row(&mut t, "a.rs");
+        assert!(shut(&t) && t.screen().contains("fn a()"), "{w}x{h}\n{}", t.screen());
+        assert!(!t.screen().contains('«') && !t.screen().contains('≡'), "{}", t.screen());
+        // Menü düğmesi paneli açıp kapatır; açıkken üst satırda menü adları vardır.
+        t.click(1, h - 1);
+        assert!(t.screen().starts_with(" Dosya  Düzen  Görünüm"), "{w}x{h}\n{}", t.screen());
+        assert!(!t.screen().contains("fn a()"));
+        t.click(1, h - 1);
+        assert!(shut(&t) && t.screen().contains("fn a()"));
+        // Zaten önde olan dosyaya tıklamak da onu gösterir.
+        t.click(1, h - 1);
+        row(&mut t, "a.rs");
+        assert!(shut(&t), "{w}x{h}\n{}", t.screen());
+        // Panel açıkken klavyeyle sekme açmak, değiştirmek ve kapatmak.
+        for k in ["ctrl+t", "alt+,", "ctrl+q", "esc"] {
+            t.keys("alt+3");
+            assert!(t.a.layout.as_ref().unwrap().covered, "{k}");
+            t.keys(k);
+            assert!(shut(&t), "{w}x{h} {k}\n{}", t.screen());
+        }
+        // Panel değiştirmek ve panelde gezinmek kapatmaz.
+        t.keys("alt+1 down alt+2 alt+3");
+        assert!(t.a.layout.as_ref().unwrap().covered && t.a.panel == Panel::Git);
+        t.keys("alt+5");
+        assert!(last(&t).contains("Değişim"), "{w}x{h}\n{}", t.screen());
+        // Son sekme kapanınca da panel çekilir, Menü yeniden açar.
+        t.keys("ctrl+q");
+        assert!(t.a.tab().is_none() && shut(&t), "{w}x{h}\n{}", t.screen());
+        t.click(1, h - 1);
+        assert!(t.a.layout.as_ref().unwrap().covered);
+        t.click(1, h - 1);
+        assert!(shut(&t));
+        // Yataya dönünce kenar paneli yerindedir.
+        t.a.open(&t.path("a.rs"), None);
+        t.keys("alt+1 esc");
+        assert!(shut(&t));
+        t.term = ratatui::Terminal::new(TestBackend::new(140, 40)).unwrap();
+        t.a.handle(Msg::Input(Event::Resize(140, 40)));
         t.draw();
-        assert_eq!((State::load().bottom_bar, t.screen().contains("Terminal")), (None, on));
+        assert!(t.a.layout.as_ref().unwrap().sidebar.is_some());
     }
 }
 
 #[test]
 fn dikey_pencere() {
-    let _one = BAR.lock();
     let mut t = repo(&[("a.rs", "fn a() {}\n"), ("b.md", "# Başlık\n")], 96, 64);
+    t.a.state.update(|s| s.full_panels = Some(false));
     t.a.open(&t.path("a.rs"), None);
     t.a.open(&t.path("b.md"), None);
     t.draw();
@@ -985,7 +1037,7 @@ fn eski_oturum_bicimi() {
     t.a.restore(&s);
     assert_eq!((t.a.panes[0].tabs.len(), t.a.panes[0].active), (2, 1));
     assert_eq!(t.a.current_doc().unwrap().d.buffer.primary().head, 1);
-    // Kısa dikey pencerede geri açılan dosyayı panel örtmez.
+    // Dikey pencerede geri açılan dosyayı panel örtmez.
     assert!(t.a.sidebar);
     let mut t = T::new(&[("a.rs", "bir\n")], 45, 20);
     let tab = SavedTab { kind: "dosya".into(), path: Some(t.path("a.rs")), pos: 0 };

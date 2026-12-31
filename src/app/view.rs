@@ -115,19 +115,26 @@ impl App {
         fill(c, area, Style::new().bg(t.bg).fg(t.fg));
         self.hits.clear();
         self.hits.push((area, Hit::Outside));
-        let bar = self.bottom_bar();
+        let full = self.full_panels();
+        let hidden = self.panel_hidden(self.size);
         let nav = nav_width(&self.nav_items(area.width));
         let l = layout::compute(
             area,
             &layout::Input {
-                nav: bar.then_some(nav + 1),
+                nav: nav + 1,
+                full,
                 panel_height: self.state.panel_height,
-                menu: menus::width(),
-                sidebar: self.sidebar,
+                menu: menus::width()
+                    - if self.full_panels() && layout::mode(area.width, area.height).tall() {
+                        3
+                    } else {
+                        0
+                    },
+                sidebar: self.sidebar && !hidden,
                 sidebar_width: self.state.sidebar_width.unwrap_or(30),
                 panes: self.panes.len(),
                 active_pane: self.pane,
-                terminal: self.term_open,
+                terminal: self.term_open && !hidden,
                 terminal_height: self.state.terminal_height.unwrap_or((area.height / 3).max(8)),
                 terminal_first: self.focus == Focus::Terminal || !self.sidebar,
             },
@@ -189,8 +196,7 @@ impl App {
         }
         if l.vertical() {
             // Bildirim alt düğmelerin üstünü kapatmaz.
-            let up = 1 + u16::from(l.nav.is_some() || l.status.is_some());
-            self.draw_toast(c, Rect { y: area.bottom() - up, height: 1, ..area });
+            self.draw_toast(c, Rect { y: area.bottom() - 2, height: 1, ..area });
         }
         self.glow = self.glow_at();
         if let Some(r) = self.glow {
@@ -224,7 +230,8 @@ impl App {
             Some(Overlay::Pick(p)) => p.menu,
             _ => None,
         };
-        if self.layout.as_ref().is_some_and(|l| l.mode == Mode::Mobile) {
+        let at = self.menu_at();
+        if at > 0 && self.layout.as_ref().is_some_and(|l| l.mode == Mode::Mobile) {
             let st = if self.overlay.is_some() {
                 Style::new().bg(t.raised).fg(t.accent)
             } else {
@@ -235,16 +242,18 @@ impl App {
             return;
         }
         // Kenar panelini açıp kapatan düğme her zaman aynı yerdedir.
-        put(
-            c,
-            r.x,
-            r.y,
-            3,
-            if self.sidebar { " « " } else { " » " },
-            Style::new().bg(t.deep).fg(t.accent).add_modifier(Modifier::BOLD),
-        );
-        self.hits.push((Rect { width: 3, ..r }, Hit::Act(Act::Cmd(Command::Sidebar))));
-        let mut x = r.x + 3;
+        if at > 0 {
+            put(
+                c,
+                r.x,
+                r.y,
+                at,
+                if self.panel_shown() { " « " } else { " » " },
+                Style::new().bg(t.deep).fg(t.accent).add_modifier(Modifier::BOLD),
+            );
+            self.hits.push((Rect { width: at, ..r }, Hit::Act(Act::Cmd(Command::Sidebar))));
+        }
+        let mut x = r.x + at;
         for (i, s) in menus::titles().into_iter().enumerate() {
             let st = if open == Some(i) {
                 Style::new().bg(t.raised).fg(t.accent)
@@ -343,34 +352,59 @@ impl App {
         let l = self.layout.as_ref();
         let side = l.is_some_and(|l| l.sidebar.is_some());
         let on = |p| side && self.panel == p;
-        let rare = on(Panel::Graph) || on(Panel::Changes) || on(Panel::Problems);
-        let mut v = vec![
-            (s!("Proje", "Tree").to_string(), on(Panel::Files), Act::Panel(Panel::Files)),
-            (s!("Ara", "Find").into(), on(Panel::Search), Act::Panel(Panel::Search)),
-            (
-                format!("Git{}", count(self.git.as_ref().map_or(0, |g| g.entries.len()))),
-                on(Panel::Git),
-                Act::Panel(Panel::Git),
-            ),
-            (
-                s!("Terminal", "Terminal").into(),
-                l.is_some_and(|l| l.terminal.is_some()),
-                Act::Cmd(Command::Terminal),
-            ),
-            (
-                match self.panel {
-                    Panel::Graph if rare => format!("{} ⋯", s!("Graf", "Graph")),
-                    Panel::Changes if rare => format!("{} ⋯", s!("Değişim", "Edits")),
-                    Panel::Problems if rare => format!("{} ⋯", s!("Sorunlar", "Problems")),
-                    _ => format!("⋯{}", count(self.changes.len())),
-                },
-                rare,
-                Act::MorePanels,
-            ),
-        ];
+        let files = (s!("Proje", "Tree").to_string(), on(Panel::Files), Act::Panel(Panel::Files));
+        let find = (s!("Ara", "Find").to_string(), on(Panel::Search), Act::Panel(Panel::Search));
+        let git = (
+            format!("Git{}", count(self.git.as_ref().map_or(0, |g| g.entries.len()))),
+            on(Panel::Git),
+            Act::Panel(Panel::Git),
+        );
+        let graph = (s!("Graf", "Graph").to_string(), on(Panel::Graph), Act::Panel(Panel::Graph));
+        let edits = (
+            format!("{}{}", s!("Değişim", "Edits"), count(self.changes.len())),
+            on(Panel::Changes),
+            Act::Panel(Panel::Changes),
+        );
+        let term = |s: &str| {
+            let on = l.is_some_and(|l| l.terminal.is_some());
+            (s.to_string(), on, Act::Cmd(Command::Terminal))
+        };
+        let (long, short) = (s!("Terminal", "Terminal"), s!("Trm", "Term"));
+        if self.full_panels() {
+            let menu = (s!("Menü", "Menu").to_string(), false, Act::FullMenu);
+            let mut v = vec![menu, files, find, git, graph, edits, term(long)];
+            if nav_width(&v) + 8 > width {
+                v[6].0 = short.into();
+            }
+            if nav_width(&v) > width {
+                // Sığmayanlar `⋯` listesindedir; açık olan panelin adı orada yazar.
+                let mut lost = None;
+                while nav_width(&v) + 3 > width && v.len() > 2 {
+                    lost = v.pop().filter(|i| i.1).map(|i| i.0).or(lost);
+                }
+                let s = lost.as_ref().map_or("⋯".into(), |s| format!("{s} ⋯"));
+                while nav_width(&v) + s.width() as u16 + 2 > width && v.len() > 2 {
+                    v.pop();
+                }
+                v.push((s, lost.is_some(), Act::MorePanels));
+            }
+            return v;
+        }
+        let more = match self.panel {
+            Panel::Graph | Panel::Changes | Panel::Problems if side => {
+                let s = match self.panel {
+                    Panel::Graph => graph.0,
+                    Panel::Changes => s!("Değişim", "Edits").into(),
+                    _ => s!("Sorunlar", "Problems").into(),
+                };
+                (format!("{s} ⋯"), true, Act::MorePanels)
+            }
+            _ => (format!("⋯{}", count(self.changes.len())), false, Act::MorePanels),
+        };
+        let mut v = vec![files, find, git, term(long), more];
         // Uzun adlı dillerde konuma da yer kalsın.
         if nav_width(&v) + 8 > width {
-            v[3].0 = s!("Trm", "Term").into();
+            v[3].0 = short.into();
         }
         v
     }
@@ -381,11 +415,14 @@ impl App {
         let mut x = r.x;
         let v = self.nav_items(self.size.0);
         // Yer yetmezse `⋯` yine görünür, ondan öncekiler kısalır.
-        let more = v.last().map_or(0, |i| i.0.width() as u16 + 2);
+        let more =
+            v.last().filter(|i| i.2 == Act::MorePanels).map_or(0, |i| i.0.width() as u16 + 2);
         for (s, on, a) in v {
             let end = r.right() - if a == Act::MorePanels { 0 } else { more.min(r.width) };
             let st = if on {
                 Style::new().bg(t.raised).fg(t.accent).add_modifier(Modifier::BOLD)
+            } else if a == Act::FullMenu {
+                Style::new().bg(t.deep).fg(t.accent).add_modifier(Modifier::BOLD)
             } else {
                 Style::new().bg(t.deep).fg(t.sub)
             };
@@ -1373,7 +1410,7 @@ impl App {
         if l.vertical() && l.split_y.is_some() {
             self.hits.push((bar, Hit::SplitY));
         }
-        if l.nav.is_some() {
+        if l.vertical() {
             let title = match self.panel {
                 Panel::Files => s!("Proje", "Project"),
                 Panel::Search => s!("Ara", "Search"),
@@ -1417,9 +1454,8 @@ impl App {
             }
         }
         if l.vertical() {
-            let bg = if l.nav.is_some() { t.raised } else { t.deep };
             let b = Rect { x: r.right() - 4, width: 3, ..bar };
-            put(c, b.x, b.y, 3, " × ", Style::new().fg(t.dim).bg(bg));
+            put(c, b.x, b.y, 3, " × ", Style::new().fg(t.dim).bg(t.raised));
             self.hits.push((b, Hit::Act(Act::Cmd(Command::Sidebar))));
         }
         y += 1;

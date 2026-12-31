@@ -21,7 +21,6 @@ All	Alle	Todo	Tout	Tudo	Все	全部	すべて
 Already tidy, or the brackets do not balance; nothing changed	Bereits ordentlich oder Klammern unausgeglichen; nichts geändert	Ya está ordenado o los paréntesis no cuadran; sin cambios	Déjà en ordre, ou parenthèses non équilibrées ; rien n'a changé	Já está organizado ou os parênteses não fecham; nada mudou	Уже в порядке, либо скобки не сходятся; изменений нет	已经整齐,或括号不匹配;未作更改	すでに整っているか、括弧が対応していません。変更なし
 Alt+click	Alt+Klick	Alt+clic	Alt+clic	Alt+clique	Alt+щелчок	Alt+单击	Alt+クリック
 Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	Спросить позже	稍后询问	後で確認
-Bottom bar (tall window)	Untere Leiste (hohes Fenster)	Barra inferior (ventana vertical)	Barre du bas (fenêtre verticale)	Barra inferior (janela vertical)	Нижняя панель (высокое окно)	底部栏(竖向窗口)	下部バー (縦長ウィンドウ)
 Branch name	Branch-Name	Nombre de la rama	Nom de la branche	Nome da branch	Имя ветки	分支名称	ブランチ名
 Branch: {n}	Branch: {n}	Rama: {n}	Branche : {n}	Branch: {n}	Ветка: {n}	分支:{n}	ブランチ: {n}
 Building the graph…	Graph wird erstellt…	Creando el grafo…	Construction du graphe…	Montando o grafo…	Построение графа…	正在构建关系图…	グラフを作成中…
@@ -120,6 +119,7 @@ Find	Suche	Buscar	Chercher	Buscar	Поиск	查找	検索
 Fix structure (reindent)	Struktur korrigieren (neu einrücken)	Corregir estructura (sangría)	Corriger la structure (réindenter)	Corrigir estrutura (reindentar)	Исправить структуру (отступы)	修复结构(重新缩进)	構造を整える(再インデント)
 Fix structure	Struktur korrigieren	Corregir estructura	Corriger la structure	Corrigir estrutura	Исправить структуру	修复结构	構造を整える
 Folder not found: {}	Ordner nicht gefunden: {}	Carpeta no encontrada: {}	Dossier introuvable : {}	Pasta não encontrada: {}	Папка не найдена: {}	找不到文件夹:{}	フォルダーが見つかりません: {}
+Full-screen panels (tall window)	Panels im Vollbild (hohes Fenster)	Paneles a pantalla completa (ventana vertical)	Panneaux plein écran (fenêtre verticale)	Painéis em tela cheia (janela vertical)	Панели на весь экран (высокое окно)	全屏面板(竖向窗口)	全画面パネル (縦長ウィンドウ)
 Git	Git	Git	Git	Git	Git	Git	Git
 Go back	Zurück	Volver	Revenir	Voltar	Назад	返回	戻る
 Go to definition or link	Zur Definition oder zum Link	Ir a la definición o enlace	Aller à la définition ou au lien	Ir para definição ou link	К определению или ссылке	转到定义或链接	定義またはリンクへ移動
