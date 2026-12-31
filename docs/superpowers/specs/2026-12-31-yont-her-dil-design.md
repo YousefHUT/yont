@@ -109,7 +109,9 @@ Eklenecekler:
 
 Kendi seri monitörümüzü yazmak yerine `pio device monitor` kullanılır: hız, satır sonu ve hata çözme süzgeçleri hazırdır.
 
-## C. Öteki diller (0.8, ayrıntısı o zaman ayrıca onaylanır)
+## C. Öteki diller (0.8)
+
+Ayrıntılı tasarım: `2026-12-31-yont-0.8-diller-design.md`.
 
 - Dil sunucusu listesi bugün 8 dil: Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua. Eklenecekler: Java, Kotlin, PHP, Ruby, Swift, Zig, Dart, Bash, HTML/CSS/JSON, GDScript.
 - Eksik sunucuyu tek tıkla kurma önerisi.
