@@ -3077,4 +3077,9 @@ fn install_every_server() {
             t.a.completion.as_ref().is_some_and(hit)
         });
     }
+    // İndirilenler yüzlerce MB tutar; geçici klasörde bırakılmaz.
+    t.a.lsp.clear();
+    for d in crate::servers::downloads() {
+        crate::servers::remove(&d).unwrap();
+    }
 }
