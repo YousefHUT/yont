@@ -606,7 +606,7 @@ pub fn missing(p: &Plan, env: &Env) -> Option<fetch::Package> {
         Kind::Js { .. } => Some(fetch::JS_DEBUG).filter(|p| p.installed().is_none()),
         Kind::Php { .. } => Some(fetch::PHP_DEBUG).filter(|p| p.installed().is_none()),
         // Derlenen parçası Ruby'nin sürümüne bağlıdır; sürüm değişince yeniden kurulur.
-        Kind::Ruby { ref exe, .. } => Some(fetch::RUBY_DEBUG).filter(|_| ruby_debug(exe).is_none()),
+        Kind::Ruby { ref exe, .. } => ruby_debug(exe).is_none().then_some(fetch::RUBY_DEBUG),
         Kind::Dotnet { .. } if env.which("netcoredbg").is_none() => {
             fetch::netcoredbg().filter(|p| p.installed().is_none())
         }
