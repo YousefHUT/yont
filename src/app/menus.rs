@@ -163,6 +163,7 @@ impl App {
                     sep(),
                     self.check(C::Sidebar, self.side()),
                     self.check(C::Minimap, self.minimap),
+                    self.check(C::VimMode, self.vim_on()),
                     self.check(C::ToggleWrap, wrap),
                     self.check(C::Preview, preview),
                     e(C::OpenHex),

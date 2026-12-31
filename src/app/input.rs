@@ -76,6 +76,14 @@ impl App {
                 };
             }
         }
+        let k = self.vim_arrows(k);
+        // Kapanan açıklama kutusu Vim'in Esc'ini yutmaz.
+        if self.vim_on() && self.focus == Focus::Editor {
+            self.hover = None;
+        }
+        if self.vim_key(&k) {
+            return;
+        }
         if self.hover.is_some() && k.code == KeyCode::Esc {
             self.hover = None;
             return;
@@ -211,6 +219,8 @@ impl App {
                     let replace = self.find.as_ref().is_some_and(|f| f.field == 1);
                     if replace {
                         self.replace_one()
+                    } else if self.vim_on() {
+                        self.vim_find_done()
                     } else {
                         self.find_step(!k.modifiers.contains(KeyModifiers::SHIFT))
                     }

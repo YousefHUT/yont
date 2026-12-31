@@ -1746,3 +1746,113 @@ fn python_environments() {
     t.a.act(Act::PythonSet(None));
     assert!(t.a.python_path().is_some() && t.a.python_vars().is_empty());
 }
+
+/// Vim kipleri arayüzle birlikte: durum satırı, arama, `:` komutları, pano ve yont tuşları.
+#[test]
+fn vim_mode() {
+    let files = [("a.rs", "fn a() {\n    bir(iki);\n    iki();\n}\n"), ("b.txt", "b\n")];
+    let mut t = T::new(&files, 120, 30);
+    t.a.open(&t.path("a.rs"), None);
+    t.draw();
+    // Kapalıyken tuşlar yazıdır.
+    assert!(!last_line(&t).contains("NORMAL") && !t.a.block_cursor());
+    t.a.run(Command::VimMode);
+    t.draw();
+    assert!(last_line(&t).contains("NORMAL") && t.a.block_cursor());
+    t.text("2d");
+    assert!(last_line(&t).contains(" 2d "), "{}", last_line(&t));
+    t.text("d");
+    assert_eq!(t.body(), "    iki();\n}\n");
+    t.text("u");
+    assert!(t.body().starts_with("fn a() {\n    bir"));
+    // Yazarken yont'un parantez kapatması sürer, Esc tek adımda Normal'e döner.
+    t.text("jwi");
+    assert!(last_line(&t).contains("INSERT") && !t.a.block_cursor());
+    t.text("yeni_");
+    t.keys("esc");
+    assert!(t.body().contains("    yeni_bir(iki);") && last_line(&t).contains("NORMAL"));
+    t.text("u");
+    assert!(t.body().contains("    bir(iki);"));
+    // Arama: Enter metne döner, n ve N gezer, * sözcüğü arar.
+    let at = |t: &mut T| {
+        let b = &t.a.current_doc().unwrap().d.buffer;
+        assert!(!b.has_selection());
+        b.line_col(b.primary().head)
+    };
+    t.text("gg/iki").keys("enter");
+    assert_eq!(at(&mut t), (1, 8));
+    t.text("n");
+    assert_eq!(at(&mut t), (2, 4));
+    t.text("nN");
+    assert_eq!(at(&mut t), (2, 4));
+    t.keys("esc").text("n");
+    assert_eq!(at(&mut t), (1, 8));
+    t.text("gg?iki").keys("enter");
+    assert_eq!(at(&mut t), (2, 4));
+    t.text("n");
+    assert_eq!(at(&mut t), (1, 8));
+    t.keys("esc").text("*");
+    assert_eq!(at(&mut t), (2, 4));
+    t.keys("esc");
+    // Kopyalanan metin panoya gider, panodan yapıştırılır.
+    t.text("yiw");
+    assert_eq!(t.a.clip.get(), "iki");
+    t.a.copy("dış");
+    t.text("P");
+    assert!(t.body().contains("    dışiki();"), "{}", t.body());
+    t.text("u");
+    // Yorum, girinti ve değiştirme.
+    t.text("gcc");
+    assert!(t.body().contains("    // iki();"), "{}", t.body());
+    t.text("u:%s/iki/üç/g").keys("enter");
+    assert!(t.body().contains("bir(üç)") && t.body().contains("üç();"), "{}", t.body());
+    t.text("u");
+    assert!(t.body().contains("bir(iki)"));
+    t.text("ggVG>");
+    assert!(t.body().starts_with("    fn a() {\n        bir"), "{}", t.body());
+    t.text("u:3").keys("enter");
+    assert_eq!(at(&mut t).0, 2);
+    // yont tuşları ve dosya komutları.
+    t.text("x").keys("ctrl+s");
+    assert_eq!(t.read("a.rs"), t.body());
+    t.text(":w kopya.rs").keys("enter");
+    assert!(t.path("kopya.rs").is_file());
+    t.text(":w b.txt").keys("enter");
+    assert!(t.read("b.txt") == "b\n" && t.toast().contains("b.txt"), "{}", t.toast());
+    t.text(":e b.txt").keys("enter");
+    assert!(t.a.current_path().unwrap().ends_with("b.txt"));
+    t.text("xZQ");
+    assert!(t.read("b.txt") == "b\n" && !t.a.current_path().unwrap().ends_with("b.txt"));
+    t.text(":olmayan").keys("enter");
+    assert!(t.toast().contains("olmayan"));
+    // Yan menüde j ve k gezer.
+    t.keys("alt+1 home");
+    let s = t.a.lists[&Panel::Files].sel;
+    t.text("jjk");
+    assert_eq!(t.a.lists[&Panel::Files].sel, s + 1);
+    t.keys("esc").text(":q!").keys("enter").text(":q").keys("enter");
+    t.a.run(Command::VimMode);
+    assert!(!t.a.vim_on());
+}
+
+/// Fareyle seçim Vim'in Visual kipine geçirir; ayar dosyası menüdeki seçimin önüne geçer.
+#[test]
+fn vim_with_mouse_and_settings() {
+    let mut t = T::new(&[("a.txt", "bir iki üç\n")], 100, 30);
+    let p = crate::config::config_path();
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, "vim = true").unwrap();
+    t.a.reload_config();
+    t.a.open(&t.path("a.txt"), None);
+    t.draw();
+    let (x, y) = t.find("iki");
+    t.click(x, y);
+    t.mouse(MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Drag(MouseButton::Left), x + 3, y, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Up(MouseButton::Left), x + 3, y, KeyModifiers::NONE);
+    t.text("d");
+    assert_eq!(t.body(), "bir  üç\n");
+    std::fs::write(&p, "vim = false").unwrap();
+    t.a.reload_config();
+    assert!(!t.a.vim_on());
+}

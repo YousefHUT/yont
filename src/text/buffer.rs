@@ -1127,6 +1127,37 @@ impl Buffer {
 
     // ---- geri alma ----
 
+    /// Geri alma geçmişinin boyu; `join_undo` için işaret olarak saklanır.
+    pub fn undo_mark(&mut self) -> usize {
+        // Sonraki harfler önceki yazma adımına eklenmez.
+        if let Some(t) = self.undo.last_mut() {
+            t.typing = false;
+        }
+        self.undo.len()
+    }
+
+    /// İşaretten sonraki bütün değişiklikleri tek geri alma adımı yapar.
+    pub fn join_undo(&mut self, mark: usize) {
+        if mark >= self.undo.len() {
+            return;
+        }
+        let mut rest = self.undo.split_off(mark).into_iter();
+        let mut all = rest.next().unwrap();
+        for t in rest {
+            all.edits.extend(t.edits);
+            (all.id, all.after) = (t.id, t.after);
+        }
+        all.typing = false;
+        self.undo.push(all);
+    }
+
+    /// Geçmişteki son değişikliğin başladığı yer.
+    pub fn last_edit(&self) -> Option<usize> {
+        let e = self.undo.last()?.edits.iter().min_by_key(|e| e.at)?;
+        // Satır sonuna eklenen yeni satır, eklendiği satırda başlar.
+        Some(e.at + usize::from(e.inserted.starts_with('\n')))
+    }
+
     /// Son değişikliği geri alır.
     pub fn undo(&mut self) -> bool {
         let Some(t) = self.undo.pop() else { return false };

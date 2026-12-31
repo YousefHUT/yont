@@ -15,6 +15,7 @@ pub mod shell;
 mod tests;
 pub mod view;
 pub mod viewer;
+mod vim;
 
 use crate::config::{Config, SavedPane, SavedTab, Session, State};
 use crate::document::{DiskState, Document, Recovery};
@@ -716,6 +717,8 @@ pub struct App {
     next_id: u64,
     /// Kullanıcının dil paketleri.
     pub packs: Arc<Vec<crate::packs::Pack>>,
+    /// Vim kipleri.
+    vim: vim::VimState,
     /// Durum satırında gösterilen Python.
     python: Option<python::Seen>,
     /// Son bulunan Python sürümleri.
@@ -805,6 +808,7 @@ impl App {
             panel: Panel::Files,
             space_sel: None,
             python: None,
+            vim: Default::default(),
             pythons: Vec::new(),
             lists: HashMap::new(),
             files: Arc::default(),
@@ -1881,6 +1885,9 @@ impl App {
         if old.minimap != self.cfg.minimap {
             self.state.update(|s| s.minimap = None);
             self.minimap = self.cfg.minimap;
+        }
+        if old.vim != self.cfg.vim {
+            self.state.update(|s| s.vim = None);
         }
         if old.full_screen_menu != self.cfg.full_screen_menu {
             self.state.update(|s| s.full_menu = None);

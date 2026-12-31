@@ -6,7 +6,7 @@ use unicode_width::UnicodeWidthStr;
 
 /// Kelime hareketinde karakterin türü.
 #[derive(PartialEq, Clone, Copy)]
-enum Class {
+pub enum Class {
     /// Boşluk.
     Space,
     /// Harf, rakam ya da alt çizgi.
@@ -16,7 +16,7 @@ enum Class {
 }
 
 /// Karakterin türü.
-fn class(c: char) -> Class {
+pub fn class(c: char) -> Class {
     if c.is_whitespace() {
         Class::Space
     } else if c.is_alphanumeric() || c == '_' || is_mark(c) {

@@ -87,6 +87,8 @@ pub enum Ask {
     SessionName,
     /// Aracın yolu; seçenek sırasıyla.
     Program(usize),
+    /// Vim'in `:` satırı.
+    Vim,
     /// Verilen Python ile kurulacak ortamın adı.
     PythonEnv(PathBuf),
     /// Python'un yolu.

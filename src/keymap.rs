@@ -112,6 +112,7 @@ commands! {
     TabAcross, "sekme-karsiya", "Sekme: Öbür bölmeye taşı", "Tab: Move to the other pane", ["alt+w"];
     Sidebar, "kenar-paneli", "Görünüm: Kenar paneli", "View: Side panel", ["ctrl+b"];
     FullMenu, "tam-ekran-menu", "Görünüm: Tam ekran menü (dikey pencere)", "View: Full-screen menu (tall window)", [];
+    VimMode, "", "Görünüm: Vim tuşları", "View: Vim keys", [];
     FocusNext, "odak", "Görünüm: Odağı değiştir", "View: Move focus", ["f6"];
     ToggleWrap, "satir-kaydir", "Görünüm: Satır kaydırma", "View: Line wrap", ["alt+z"];
     ToggleHidden, "gizli-dosyalar", "Dosyalar: Gizlileri göster / sakla", "Files: Show / hide ignored", [];

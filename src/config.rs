@@ -28,6 +28,8 @@ pub struct Config {
     /// Açılan parantez ve tırnak kendiliğinden kapanır.
     #[serde(alias = "otomatik_parantez")]
     pub auto_pair: bool,
+    /// Vim kipleri açıktır.
+    pub vim: bool,
     /// Kaydederken yapı düzeltilir.
     #[serde(alias = "kaydederken_duzenle")]
     pub format_on_save: bool,
@@ -76,6 +78,7 @@ impl Default for Config {
             full_screen_menu: false,
             line_numbers: true,
             auto_pair: true,
+            vim: false,
             format_on_save: false,
             indent_guides: true,
             legacy_backspace: false,
@@ -99,6 +102,7 @@ pub const TEMPLATE: &str = r#"# yont ayarları. Bir satırı açmak için başı
 # indent_guides = true           # Girinti çizgileri
 # auto_pair = true               # Parantez ve tırnağı kendisi kapatır
 # format_on_save = false         # Kaydederken yapıyı düzelt
+# vim = false                    # Vim tuşları: Normal, Insert ve Visual kipleri
 # legacy_backspace = false       # Backspace kelime siliyorsa true yap
 # shell = "/usr/bin/fish"        # Terminal panelindeki kabuk
 # context_limit = 4000           # AI bağlamı için yaklaşık token sınırı
@@ -129,6 +133,7 @@ pub const TEMPLATE_EN: &str = r#"# yont settings. Remove the leading # to enable
 # indent_guides = true
 # auto_pair = true
 # format_on_save = false         # Fix structure on save
+# vim = false                    # Vim keys: Normal, Insert and Visual modes
 # legacy_backspace = false       # Set to true if Backspace deletes whole words
 # shell = "/usr/bin/fish"        # Shell for the terminal panel
 # context_limit = 4000           # Approximate token limit for AI context
@@ -347,6 +352,8 @@ pub struct State {
     pub programs: BTreeMap<String, PathBuf>,
     /// Masaüstü kurulumunun yapıldığı sürüm; 0 ise hiç yapılmadı.
     pub setup: u32,
+    /// Menüden seçilen Vim durumu; ayar dosyasından önce gelir.
+    pub vim: Option<bool>,
     /// Menüden seçilen tema; ayar dosyasından önce gelir.
     pub theme: Option<String>,
     /// Menüden seçilen dil; ayar dosyasından önce gelir.

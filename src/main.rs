@@ -335,6 +335,7 @@ fn run(c: Cli) -> std::io::Result<()> {
     });
 
     let mut draw = true;
+    let mut block = false;
     while !shell.quit {
         if std::mem::take(&mut draw) {
             execute!(stdout(), BeginSynchronizedUpdate)?;
@@ -344,6 +345,16 @@ fn run(c: Cli) -> std::io::Result<()> {
                     yont::app::view::downgrade(f.buffer_mut());
                 }
             })?;
+            // Vim'in Normal kipinde imleç bloktur.
+            if block != shell.app().block_cursor() {
+                block = !block;
+                let style = if block {
+                    cursor::SetCursorStyle::SteadyBlock
+                } else {
+                    cursor::SetCursorStyle::SteadyBar
+                };
+                execute!(stdout(), style)?;
+            }
             execute!(stdout(), EndSynchronizedUpdate)?;
         }
         if let Some(s) = shell.app().raw_out.take() {

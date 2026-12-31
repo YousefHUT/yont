@@ -413,6 +413,7 @@ impl App {
             format!(" {}:{} ", l + 1, k + 1).len() as u16
         });
         let mut x = r.x;
+        let vim = self.vim_label();
         let mut item = |a: &mut App, c: &mut Cells, s: &str, st: Style, act: Option<Act>| {
             // Konuma hep yer kalır.
             let left = r.right().saturating_sub(pos + x);
@@ -422,6 +423,18 @@ impl App {
             }
             x += w;
         };
+        if let Some((mode, keys)) = vim {
+            let col = match mode {
+                crate::vim::Mode::Normal => t.blue,
+                crate::vim::Mode::Insert => t.green,
+                _ => t.mauve,
+            };
+            let st = Style::new().bg(col).fg(t.deep).add_modifier(Modifier::BOLD);
+            item(self, c, &format!(" {} ", mode.label()), st, Some(Act::Cmd(Command::VimMode)));
+            if !keys.is_empty() {
+                item(self, c, &format!(" {keys} "), base.fg(t.yellow), None);
+            }
+        }
         if let Some(g) = self.git.clone() {
             let mut s = format!(" ⎇ {}", g.branch);
             if g.ahead > 0 {
@@ -808,6 +821,7 @@ impl App {
         let numbers = self.cfg.line_numbers && r.width >= 30;
         let guides = self.cfg.indent_guides;
         let di = self.docs.iter().position(|d| d.d.id == id)?;
+        let vim = self.vim_cursor(id, &self.docs[di].d.buffer);
         // Minimap yalnızca metne yer kaldığında görünür.
         let full = r;
         let mw = if self.minimap && r.width >= 64 && r.height >= 6 {
@@ -923,7 +937,11 @@ impl App {
             fill(c, bar, Style::new().bg(t.bg));
             editor_view::scrollbar(c, bar, b.len_lines(), g.scroll.line, full.height as usize, &t);
         }
-        let cur = g.screen_of(b, b.primary().head);
+        let head = match on {
+            true => vim.unwrap_or(b.primary().head),
+            false => b.primary().head,
+        };
+        let cur = g.screen_of(b, head);
         // İmlecin satırındaki sorun, satır sonunda gösterilir.
         if on {
             let (cl, _) = b.line_col(b.primary().head);

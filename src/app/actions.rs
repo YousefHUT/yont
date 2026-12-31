@@ -357,6 +357,11 @@ impl App {
                 let on = !self.full_menu();
                 self.state.update(|s| s.full_menu = Some(on));
             }
+            C::VimMode => {
+                let on = !self.vim_on();
+                self.state.update(|s| s.vim = Some(on));
+                self.vim = Default::default();
+            }
             C::NextPane => {
                 self.pane = (self.pane + 1) % self.panes.len();
                 self.focus = Focus::Editor;
@@ -3011,6 +3016,7 @@ impl App {
                 self.open(&p, None);
             }
             Ask::PackName => self.new_pack(t),
+            Ask::Vim => self.vim_command(t),
             Ask::PythonEnv(base) => self.python_create(base, t),
             Ask::PythonPath => {
                 let p = full(self, &self.root.clone());
@@ -3162,7 +3168,7 @@ impl App {
     }
 
     /// Belgeyi yeni yola kaydeder.
-    fn save_as(&mut self, id: u64, p: PathBuf, close: bool) {
+    pub fn save_as(&mut self, id: u64, p: PathBuf, close: bool) {
         let Some(i) = self.docs.iter().position(|d| d.d.id == id) else { return };
         let d = &mut self.docs[i];
         d.d.remove_recovery();
