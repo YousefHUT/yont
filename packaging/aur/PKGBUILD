@@ -26,6 +26,9 @@ package() {
   install -Dm755 yont "$pkgdir/usr/bin/yont"
   install -Dm644 yont.desktop "$pkgdir/usr/share/applications/yont.desktop"
   install -Dm644 yont.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/yont.svg"
+  for size in 48 64 128 256; do
+    install -Dm644 $size.png "$pkgdir/usr/share/icons/hicolor/${size}x$size/apps/yont.png"
+  done
   install -Dm644 yont-servicemenu.desktop "$pkgdir/usr/share/kio/servicemenus/yont.desktop"
   install -Dm644 yont.fish "$pkgdir/usr/share/fish/vendor_completions.d/yont.fish"
   install -Dm644 yont.bash "$pkgdir/usr/share/bash-completion/completions/yont"

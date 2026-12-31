@@ -10,12 +10,12 @@ const DESKTOP: &str = include_str!("../assets/yont.desktop");
 const MENU: &str = include_str!("../assets/yont-servicemenu.desktop");
 const MARK: &str = "X-Yont-Setup=true";
 /// Yeni bir parça eklenince artar; ilk açılış denetimi bir kez daha çalışır.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 struct Part {
     /// Veri klasörüne göre yol.
     path: &'static str,
-    text: String,
+    data: Vec<u8>,
     /// KDE, kullanıcı klasöründeki sağ tık menüsünü yalnızca çalıştırılabilirse gösterir.
     #[cfg_attr(not(unix), allow(dead_code))]
     exec: bool,
@@ -45,10 +45,16 @@ fn parts(exe: &Path) -> Vec<Part> {
             1,
         )
     };
-    let p = |path, text: &str| Part { path, text: text.into(), exec: false };
+    let p = |path, text: &str| Part { path, data: text.into(), exec: false };
+    let png = |path, data: &[u8]| Part { path, data: data.into(), exec: false };
     vec![
         p("applications/yont.desktop", &own(DESKTOP)),
         p("icons/hicolor/scalable/apps/yont.svg", include_str!("../assets/yont.svg")),
+        // Başka programların yazdığı eksik `index.theme` SVG klasörünü gizleyebilir; PNG'ler o zaman da bulunur.
+        png("icons/hicolor/48x48/apps/yont.png", include_bytes!("../assets/icons/48.png")),
+        png("icons/hicolor/64x64/apps/yont.png", include_bytes!("../assets/icons/64.png")),
+        png("icons/hicolor/128x128/apps/yont.png", include_bytes!("../assets/icons/128.png")),
+        png("icons/hicolor/256x256/apps/yont.png", include_bytes!("../assets/icons/256.png")),
         Part { exec: true, ..p("kio/servicemenus/yont.desktop", &own(MENU)) },
         p("fish/vendor_completions.d/yont.fish", include_str!("../assets/completions/yont.fish")),
         p("bash-completion/completions/yont", include_str!("../assets/completions/yont.bash")),
@@ -74,8 +80,8 @@ fn write(data: &Path, exe: &Path, replace: bool) -> std::io::Result<Vec<PathBuf>
     let mut out = Vec::new();
     for p in parts(exe) {
         let to = data.join(p.path);
-        let old = std::fs::read_to_string(&to);
-        if old.as_ref().is_ok_and(|o| *o == p.text) || (to.exists() && !replace) {
+        let old = std::fs::read(&to);
+        if old.as_ref().is_ok_and(|o| *o == p.data) || (to.exists() && !replace) {
             continue;
         }
         if old.is_ok_and(|o| !ours(&p, &o)) {
@@ -83,7 +89,7 @@ fn write(data: &Path, exe: &Path, replace: bool) -> std::io::Result<Vec<PathBuf>
             name.push(".yedek");
             std::fs::rename(&to, name)?;
         }
-        config::write_atomic(&to, p.text.as_bytes())?;
+        config::write_atomic(&to, &p.data)?;
         #[cfg(unix)]
         if p.exec {
             use std::os::unix::fs::PermissionsExt;
@@ -94,15 +100,15 @@ fn write(data: &Path, exe: &Path, replace: bool) -> std::io::Result<Vec<PathBuf>
     Ok(out)
 }
 
-fn ours(p: &Part, text: &str) -> bool {
-    text == p.text || text.contains(MARK)
+fn ours(p: &Part, data: &[u8]) -> bool {
+    data == p.data || String::from_utf8_lossy(data).contains(MARK)
 }
 
 fn erase(data: &Path, exe: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     for p in parts(exe) {
         let to = data.join(p.path);
-        if std::fs::read_to_string(&to).is_ok_and(|t| ours(&p, &t)) {
+        if std::fs::read(&to).is_ok_and(|d| ours(&p, &d)) {
             std::fs::remove_file(&to)?;
             out.push(to);
         }
@@ -110,12 +116,24 @@ fn erase(data: &Path, exe: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(out)
 }
 
+/// Masaüstüne yeni dosyaları duyurur; araçlardan biri yoksa sorun değildir.
 fn refresh(data: &Path) {
-    let _ = std::process::Command::new("update-desktop-database")
-        .arg(data.join("applications"))
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
+    let run = |cmd: &str, args: &[&str]| {
+        let _ = std::process::Command::new(cmd)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    };
+    run("update-desktop-database", &[&data.join("applications").to_string_lossy()]);
+    // GTK eski önbelleği, KDE bulunamayan simgeyi hatırlar.
+    if let Ok(d) = std::fs::File::open(data.join("icons/hicolor")) {
+        let _ = d.set_modified(std::time::SystemTime::now());
+    }
+    let signal = ["--session", "--type=signal", "/KIconLoader"];
+    let icons = [&signal[..], &["org.kde.KIconLoader.iconChanged", "int32:0"]].concat();
+    run("dbus-send", &icons);
 }
 
 pub fn supported() -> bool {
@@ -177,7 +195,7 @@ mod tests {
         std::fs::create_dir_all(app.parent().unwrap()).unwrap();
         std::fs::write(&app, "[Desktop Entry]\nExec=elle\n").unwrap();
         // İlk açılış kullanıcının kendi dosyasına dokunmaz, eksikleri tamamlar.
-        assert_eq!(write(data, exe, false).unwrap().len(), 5);
+        assert_eq!(write(data, exe, false).unwrap().len(), 9);
         assert!(std::fs::read_to_string(&app).unwrap().contains("elle"));
         let menu = data.join("kio/servicemenus/yont.desktop");
         let text = std::fs::read_to_string(&menu).unwrap();
@@ -191,7 +209,7 @@ mod tests {
         assert!(write(data, exe, true).unwrap().is_empty());
         // Program taşınınca kendi dosyaları yedeksiz yenilenir.
         assert_eq!(write(data, Path::new("/usr/local/bin/yont"), true).unwrap().len(), 2);
-        assert_eq!(erase(data, exe).unwrap().len(), 6);
+        assert_eq!(erase(data, exe).unwrap().len(), 10);
         assert!(!app.exists() && old.exists());
     }
 }
