@@ -1,16 +1,20 @@
 use super::*;
 
-/// Gömülü bütün notlar, iki dilde.
-fn both() -> impl Iterator<Item = Note> {
-    [false, true].into_iter().flat_map(|en| OWN.iter().map(move |(id, t)| parse(id, t, en)))
+/// Gömülü bütün notlar, bütün dillerde.
+fn every() -> impl Iterator<Item = (usize, Note)> {
+    let langs = 0..crate::lang::ALL.len();
+    langs.flat_map(|l| OWN.iter().map(move |(id, t)| (l, parse(id, t, l))))
 }
+
+/// Türkçe ve İngilizce dışındaki dillerde satırın sütun sınırı: sözcükler uzundur, pencere genişler.
+const WIDE: usize = 92;
 
 /// Notlar kısa kalır: satır, sütun ve sayfa sınırı aşılmaz, çevirisi eksik satır yoktur.
 #[test]
 fn notes_stay_short() {
-    use unicode_width::UnicodeWidthStr;
     let mut bad = Vec::new();
-    for n in both() {
+    for (l, n) in every() {
+        let lang = crate::lang::ALL[l].0;
         if n.pages.is_empty() || n.pages.len() > MAX_PAGES || n.source.is_empty() {
             bad.push(format!("{}: {} sayfa, kaynak {:?}", n.id, n.pages.len(), n.source));
         }
@@ -18,34 +22,65 @@ fn notes_stay_short() {
             if p.rows.len() > MAX_ROWS {
                 bad.push(format!("{} · {}: {} satır", n.id, p.title, p.rows.len()));
             }
-            for (r, w) in p.rows.iter().zip(widths(&p.rows)) {
-                let tag =
-                    r.span().map(|s| s.label().width()).filter(|n| *n > 0).map_or(0, |n| n + 1);
-                let body = match r {
-                    Row::Cells(c, _) => {
-                        let last = c.iter().rposition(|x| !x.is_empty()).unwrap_or(0);
-                        let at = |i: usize| c[i].replace('`', "").width();
-                        (0..last).map(|i| at(i).max(w[i]) + 2).sum::<usize>() + at(last)
-                    }
-                    _ => r.text().width(),
-                };
-                if body + tag > MAX_WIDTH {
-                    bad.push(format!("{} · {}: {} sütun: {}", n.id, p.title, body + tag, r.text()));
-                }
-                if r.text().contains('‖') {
-                    bad.push(format!("{}: çeviri ayrılmamış: {}", n.id, r.text()));
-                }
+            let limit = if l < 2 { MAX_WIDTH } else { WIDE };
+            if row_width(&p.rows) > limit {
+                bad.push(format!("{lang} {} · {}: {} sütun", n.id, p.title, row_width(&p.rows)));
+            }
+            if let Some(r) = p.rows.iter().find(|r| r.text().contains('‖')) {
+                bad.push(format!("{}: çeviri ayrılmamış: {}", n.id, r.text()));
             }
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Çeviri tablosu tamdır: her metin her dilde vardır, kod parçaları değişmez, kullanılmayan yoktur.
+#[test]
+fn translations_complete() {
+    let mut texts: Vec<String> = Vec::new();
+    for (_, t) in OWN {
+        let mut code = false;
+        for l in t.lines() {
+            code ^= l.trim_start().starts_with("```");
+            if code || !l.contains('‖') {
+                continue;
+            }
+            let table = l.trim_start().starts_with('|');
+            let line = l.split_once(": ").filter(|x| ["title", "source"].contains(&x.0));
+            let parts = if table { cells(l) } else { vec![line.map_or(l, |x| x.1).to_string()] };
+            for c in parts.iter().filter_map(|c| c.split_once('‖')) {
+                texts.push(Span::take(c.1).0.trim().to_string());
+            }
+        }
+    }
+    let spans = |s: &str| {
+        let mut v: Vec<String> = s.split('`').skip(1).step_by(2).map(str::to_string).collect();
+        v.sort();
+        v
+    };
+    // Yalnızca kod olan karşılık çevrilmez.
+    let only_code = |s: &str| s.starts_with('`') && s.ends_with('`') && s.matches('`').count() == 2;
+    let mut bad = Vec::new();
+    for t in texts.iter().filter(|t| !only_code(t)) {
+        let row = TABLE.lines().find(|l| l.split('\t').next() == Some(t));
+        let cols: Vec<&str> = row.map(|r| r.split('\t').skip(1).collect()).unwrap_or_default();
+        if cols.len() != crate::lang::ALL.len() - 2 || cols.iter().any(|c| c.trim().is_empty()) {
+            bad.push(format!("çevrilmemiş: {t}"));
+        } else if let Some(c) = cols.iter().find(|c| spans(c) != spans(t)) {
+            bad.push(format!("kod değişmiş: {t} → {c}"));
+        }
+    }
+    let keys = TABLE.lines().filter(|l| !l.is_empty() && !l.starts_with("//"));
+    let old = keys.map(|l| l.split('\t').next().unwrap()).filter(|k| !texts.iter().any(|t| t == k));
+    bad.extend(old.map(|k| format!("kullanılmıyor: {k}")));
+    assert!(bad.is_empty(), "{} sorun\n{}", bad.len(), bad[..bad.len().min(40)].join("\n"));
+}
+
 /// Dosya biçimi: başlık bilgisi, tablo, iki dil, kaçışlı çizgi, sürüm etiketi.
 #[test]
 fn reads_format() {
     let t = "---\ntitle: Örnek‖Sample\nfor: [py, x]  # diller\nlibrary: numpy\nversions: python\n---\n# Bir‖One\n| ad‖name | iş |\n|---|---|\n| `a \\| b` | veya‖or @3.10 |\n| `@override` | |\n\ndüz `kod`‖plain `code` @<3.12\n## Ara\n```\n# yorum\n```\n";
-    let n = parse("o", t, false);
+    let n = parse("o", t, 0);
     assert_eq!((n.title.as_str(), n.langs.len(), n.libraries.len()), ("Örnek", 2, 1));
     let r = &n.pages[0].rows;
     assert_eq!(r[0], Row::Names(vec!["ad".into(), "iş".into()]));
@@ -58,7 +93,7 @@ fn reads_format() {
     );
     assert_eq!(r[4], Row::Head("Ara".into()));
     assert_eq!(r[5].code(), "# yorum");
-    let e = parse("o", t, true);
+    let e = parse("o", t, 1);
     assert_eq!((e.title.as_str(), e.pages[0].title.as_str()), ("Sample", "One"));
     assert_eq!(e.pages[0].rows[1].text(), "a | b  or");
 }
@@ -96,7 +131,7 @@ fn versions() {
 /// Dile ve içe aktarılan kütüphaneye göre seçilir; imleçteki sözcüğün satırı bulunur.
 #[test]
 fn chooses() {
-    let all = || all(None, false);
+    let all = || all(None, 0);
     let ids = |keys: &[&str], text: &str| {
         let keys: Vec<String> = keys.iter().map(|s| s.to_string()).collect();
         matching(all(), &keys, text).into_iter().map(|n| n.id).collect::<Vec<_>>()
@@ -107,7 +142,7 @@ fn chooses() {
     assert_eq!(ids(&["py"], "x = 'numpy'\n"), ["python"]);
     assert_eq!(ids(&["c"], "#include <stdio.h>\n"), ["c", "libc"]);
     assert!(ids(&["txt"], "").is_empty());
-    let n = parse("x86-64", OWN[0].1, false);
+    let n = parse("x86-64", OWN[0].1, 0);
     let pages: Vec<(String, Page)> = n.pages.into_iter().map(|p| (String::new(), p)).collect();
     let at = |w: &str| locate(&pages, w).map(|(p, r)| pages[p].1.rows[r].text());
     assert!(at("rdi").unwrap().starts_with("rdi"));
@@ -122,7 +157,7 @@ fn chooses() {
 fn own_notes_win() {
     let t = tempfile::tempdir().unwrap();
     let title = |root: Option<&Path>| {
-        all(root, false).into_iter().find(|n| n.id == "git").map(|n| n.title).unwrap()
+        all(root, 0).into_iter().find(|n| n.id == "git").map(|n| n.title).unwrap()
     };
     let old = title(None);
     std::fs::create_dir_all(dir()).unwrap();
@@ -133,15 +168,15 @@ fn own_notes_win() {
     std::fs::write(own.join("git.md"), "Ekibin kuralı\n").unwrap();
     assert_eq!(title(Some(t.path())), "git");
     // Düzenlenen kopya tek dillidir ve aynı notu verir.
-    let copy = text("x86-64", true).unwrap();
+    let copy = text("x86-64", 1).unwrap();
     assert!(!copy.contains('‖'));
-    assert_eq!(parse("x86-64", &copy, false).pages, parse("x86-64", OWN[0].1, true).pages);
+    assert_eq!(parse("x86-64", &copy, 0).pages, parse("x86-64", OWN[0].1, 1).pages);
 }
 
 /// Sayfadaki kodlar: sayfanın adı ve ters tırnaklı ilk parça.
 #[cfg(target_os = "linux")]
 fn snippets(id: &str) -> Vec<(String, String)> {
-    let n = parse(id, OWN.iter().find(|n| n.0 == id).unwrap().1, true);
+    let n = parse(id, OWN.iter().find(|n| n.0 == id).unwrap().1, 1);
     let mut out = Vec::new();
     for p in n.pages {
         for r in &p.rows {

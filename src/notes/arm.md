@@ -1,5 +1,5 @@
 ---
-title: ARM 32
+title: Assembly ARM 32
 for: [arm, cortex-m]
 source: Arm ARM (ARMv7) · AAPCS32
 link: https://developer.arm.com/documentation/ddi0406/latest/

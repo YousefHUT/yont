@@ -1,5 +1,5 @@
 ---
-title: MIPS
+title: Assembly MIPS
 for: [mips, mipsel, mips64]
 source: MIPS32 Architecture · System V MIPS ABI (o32)
 ---

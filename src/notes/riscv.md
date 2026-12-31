@@ -1,5 +1,5 @@
 ---
-title: RISC-V
+title: Assembly RISC-V
 for: [riscv32, riscv64]
 source: RISC-V ISA Manual · RISC-V psABI
 link: https://docs.riscv.org/reference/isa/

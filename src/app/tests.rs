@@ -2808,14 +2808,14 @@ fn quick_notes() {
         ("Cargo.toml", "[package]\nname = \"a\"\nrust-version = \"1.70\"\n"),
         ("c.txt", "x\n"),
     ];
-    let mut t = T::new(&files, 100, 34);
+    let mut t = T::new(&files, 100, 28);
     t.a.open(&t.path("a.asm"), None);
     t.a.goto_line(3, 9);
     let body = t.body();
     t.keys("shift+f1");
     t.draw();
     let s = t.screen();
-    assert!(s.contains("x86 64 · Yazmaçlar") && s.contains("1/5"), "{s}");
+    assert!(s.contains("Assembly x86 64 · Yazmaçlar") && s.contains("1/5"), "{s}");
     // İmleç `rdi` üstündeyken onun satırı seçilidir.
     let code = |t: &mut T| {
         t.keys("enter");
@@ -2850,7 +2850,7 @@ fn quick_notes() {
     t.a.open(&t.path("b.rs"), None);
     t.keys("alt+q left");
     t.draw();
-    assert!(t.screen().contains("Rust 1.70 ·") && t.screen().contains("1.86+"), "{}", t.screen());
+    assert!(t.screen().contains("Rust 1.70") && t.screen().contains("1.86+"), "{}", t.screen());
     // Düzenlenen gömülü not kullanıcının klasörüne kopyalanır ve öne geçer.
     t.keys("f2");
     let p = t.a.current_path().unwrap();
@@ -3577,4 +3577,39 @@ fn java_program() {
     for d in crate::servers::downloads() {
         crate::servers::remove(&d).unwrap();
     }
+}
+
+/// Uzun pencerede notun sayfaları alt alta gelir, pencere uzar; boy değişince seçim yerinde kalır.
+#[test]
+fn notes_fill_tall_window() {
+    let mut t =
+        T::new(&[("a.asm", "section .text\n_start:\n    mov rdi, 5\n    syscall\n")], 100, 28);
+    t.a.open(&t.path("a.asm"), None);
+    t.a.goto_line(3, 9);
+    t.keys("shift+f1");
+    t.draw();
+    let resize = |t: &mut T, w: u16, h: u16| {
+        t.term.backend_mut().resize(w, h);
+        t.a.handle(Msg::Input(Event::Resize(w, h)));
+    };
+    let height = |t: &T| {
+        let s = t.screen();
+        let top = s.lines().position(|l| l.contains("Assembly x86 64")).unwrap();
+        s.lines().position(|l| l.contains("Enter kopyala")).unwrap() - top
+    };
+    let short = height(&t);
+    resize(&mut t, 100, 70);
+    t.draw();
+    let s = t.screen();
+    assert!(height(&t) > short + 15 && s.contains("1/"), "{s}");
+    // Birlikte görünen sayfaların adı kendi üstünde yazar.
+    assert!(!s.contains("x86 64 · ") && s.contains("Yazmaçlar"), "{s}");
+    t.keys("enter");
+    assert_eq!(t.a.clip.get(), "rdi");
+    t.keys("shift+f1 right down");
+    t.draw();
+    resize(&mut t, 100, 28);
+    t.draw();
+    t.keys("enter");
+    assert!(!t.a.clip.get().is_empty() && t.a.overlay.is_none());
 }

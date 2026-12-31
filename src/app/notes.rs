@@ -16,12 +16,14 @@ use unicode_width::UnicodeWidthStr;
 /// Açık not penceresi.
 pub struct View {
     /// Notun görünen adı ve sayfası.
-    pages: Vec<(String, Page)>,
+    parts: Vec<(String, Page)>,
+    /// Birlikte gösterilen sayfalar: uzun pencerede aynı notun ardışık sayfaları alt alta gelir.
+    screens: Vec<std::ops::Range<usize>>,
     /// Sayfaların ait olduğu notlar; düzenlerken kullanılır.
     owners: Vec<(String, Option<std::path::PathBuf>, String)>,
     /// Sayfaların dayandığı belgelerin adresleri.
     links: Vec<String>,
-    /// Görünen sayfa.
+    /// Görünen ekran.
     pub page: usize,
     /// Seçili satır; süzerken bulunanların içindeki sıra.
     pub sel: usize,
@@ -36,16 +38,17 @@ pub struct View {
 impl View {
     /// Notların sayfalarını sıraya dizer ve imleçteki sözcüğün satırını seçer.
     fn new(list: Vec<Note>, word: Option<&str>) -> Self {
-        let (mut pages, mut owners, mut links) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut parts, mut owners, mut links) = (Vec::new(), Vec::new(), Vec::new());
         for n in list {
             for p in n.pages {
-                pages.push((n.title.clone(), p));
+                parts.push((n.title.clone(), p));
                 owners.push((n.id.clone(), n.path.clone(), n.versions.clone()));
                 links.push(n.link.clone());
             }
         }
         let mut v = Self {
-            pages,
+            screens: (0..parts.len()).map(|i| i..i + 1).collect(),
+            parts,
             owners,
             links,
             page: 0,
@@ -54,7 +57,7 @@ impl View {
             top: 0,
             versions: Vec::new(),
         };
-        match word.and_then(|w| notes::locate(&v.pages, w)) {
+        match word.and_then(|w| notes::locate(&v.parts, w)) {
             Some((p, r)) => (v.page, v.sel) = (p, r),
             None => v.first(),
         }
@@ -68,15 +71,68 @@ impl View {
         self.top = 0;
     }
 
-    /// Görünen satırlar: sayfanın kendisi ya da süzgece uyanlar, sayfa sırasıyla.
+    /// Ekranın satırları: sayfası ve o sayfadaki sırası; araya giren başlıkların sırası yoktur.
+    fn layout(&self) -> Vec<(usize, Option<usize>)> {
+        let s = self.screens.get(self.page).cloned().unwrap_or(0..0);
+        let (first, many) = (s.start, s.len() > 1);
+        let mut out = Vec::new();
+        for i in s {
+            // Birlikte gösterilen sayfaların adı kendi üstünde, aralarında boş satırla yazar.
+            out.extend((0..usize::from(many) + usize::from(i > first)).map(|_| (i, None)));
+            out.extend((0..self.parts[i].1.rows.len()).map(|r| (i, Some(r))));
+        }
+        out
+    }
+
+    /// Sayfaları `inside` satırlık pencereye göre birleştirir; seçili satır değişmez.
+    fn fit(&mut self, inside: usize) {
+        let mut all: Vec<std::ops::Range<usize>> = Vec::new();
+        for i in 0..self.parts.len() {
+            let tall = |s: &std::ops::Range<usize>| {
+                s.clone().chain([i]).map(|k| self.parts[k].1.rows.len() + 2).sum::<usize>() - 1
+            };
+            let same = |s: &std::ops::Range<usize>| self.owners[s.start].0 == self.owners[i].0;
+            match all.last_mut().filter(|s| same(s) && tall(s) <= inside) {
+                Some(s) => s.end = i + 1,
+                None => all.push(i..i + 1),
+            }
+        }
+        if all == self.screens {
+            return;
+        }
+        let at = self.layout().get(self.sel).copied().filter(|_| self.query.is_empty());
+        let part = at.map_or_else(|| self.screens.get(self.page).map_or(0, |s| s.start), |a| a.0);
+        self.screens = all;
+        self.page = self.screens.iter().position(|s| s.contains(&part)).unwrap_or(0);
+        if let Some(i) = at.and_then(|a| self.layout().iter().position(|x| *x == a)) {
+            self.sel = i;
+        }
+    }
+
+    /// Seçili satırın sayfası.
+    fn part(&self) -> usize {
+        let start = || self.screens.get(self.page).map_or(0, |s| s.start);
+        self.rows().get(self.sel).map_or_else(start, |r| r.0)
+    }
+
+    /// Görünen satırlar: ekrandaki sayfalar ya da süzgece uyanlar, sayfa sırasıyla.
     fn rows(&self) -> Vec<(usize, Row)> {
         let words: Vec<String> = self.query.split_whitespace().map(str::to_lowercase).collect();
         if words.is_empty() {
-            let p = self.pages.get(self.page).map(|p| p.1.rows.clone()).unwrap_or_default();
-            return p.into_iter().map(|r| (self.page, r)).collect();
+            let all = self.layout();
+            let next = |k: usize| all.get(k + 1).is_some_and(|n| n.1.is_none());
+            let one = |(k, (i, r)): (usize, &(usize, Option<usize>))| match r {
+                Some(r) => (*i, self.parts[*i].1.rows[*r].clone()),
+                None => {
+                    let title =
+                        if next(k) { String::new() } else { self.parts[*i].1.title.clone() };
+                    (*i, Row::Head(title))
+                }
+            };
+            return all.iter().enumerate().map(one).collect();
         }
         let mut out = Vec::new();
-        for (i, (_, p)) in self.pages.iter().enumerate() {
+        for (i, (_, p)) in self.parts.iter().enumerate() {
             let hit = |r: &&Row| {
                 let t = r.text().to_lowercase();
                 r.selectable() && words.iter().all(|w| t.contains(w.as_str()))
@@ -106,7 +162,7 @@ impl View {
 
     /// Sayfayı değiştirir; sondan sonra başa döner.
     pub fn turn(&mut self, by: isize) {
-        let n = self.pages.len() as isize;
+        let n = self.screens.len() as isize;
         if n > 0 {
             self.page = (self.page as isize + by).rem_euclid(n) as usize;
             self.query.clear();
@@ -168,7 +224,7 @@ impl App {
 
     /// Gömülü, kullanıcının ve projenin notları.
     fn notes_all(&self) -> Vec<Note> {
-        notes::all((!self.empty).then_some(self.root.as_path()), lang::en())
+        notes::all((!self.empty).then_some(self.root.as_path()), lang::get())
     }
 
     /// Bütün notların listesi.
@@ -194,10 +250,10 @@ impl App {
     /// Notu düzenlemeye açar. Gömülü not önce kullanıcının klasörüne kopyalanır.
     pub fn note_edit(&mut self) {
         let Some(Overlay::Note(v)) = self.overlay.take() else { return };
-        let Some((id, path, _)) = v.owners.get(v.page).cloned() else { return };
+        let Some((id, path, _)) = v.owners.get(v.part()).cloned() else { return };
         let p = path.unwrap_or_else(|| notes::dir().join(format!("{id}.md")));
         if !p.exists() {
-            let text = notes::text(&id, lang::en()).unwrap_or_default();
+            let text = notes::text(&id, lang::get()).unwrap_or_default();
             if let Err(e) = crate::config::write_atomic(&p, text.as_bytes()) {
                 return self.say(Level::Bad, crate::document::io_text(&e));
             }
@@ -208,7 +264,7 @@ impl App {
     /// Notun dayandığı resmî belgeyi tarayıcıda açar.
     pub fn note_docs(&mut self) {
         let Some(Overlay::Note(v)) = &self.overlay else { return };
-        let Some(l) = v.links.get(v.page).filter(|l| !l.is_empty()).cloned() else { return };
+        let Some(l) = v.links.get(v.part()).filter(|l| !l.is_empty()).cloned() else { return };
         self.overlay = None;
         self.open_url(&l);
     }
@@ -278,32 +334,44 @@ impl App {
     /// Not penceresini çizer.
     pub fn draw_note(&mut self, c: &mut Cells, area: Rect, v: &mut View) {
         let t = self.theme;
+        v.fit(area.height.saturating_sub(4) as usize);
         let rows = v.rows();
         let search = !v.query.is_empty();
-        // Sayfadan sayfaya pencerenin boyu oynamasın diye en uzun sayfaya göre açılır.
-        let tall = v.pages.iter().map(|p| p.1.rows.len()).max().unwrap_or(1).max(3);
-        let w = area.width.saturating_sub(2).min(notes::MAX_WIDTH as u16 + 4);
+        // Sayfadan sayfaya pencerenin boyu oynamasın diye en uzun ekrana göre açılır.
+        let tall = v.screens.iter().map(|s| {
+            let own: usize = v.parts[s.clone()].iter().map(|p| p.1.rows.len()).sum();
+            own + if s.len() > 1 { s.len() * 2 - 1 } else { 0 }
+        });
+        let tall = tall.max().unwrap_or(1).max(3);
+        let wide = v.parts.iter().map(|p| notes::row_width(&p.1.rows)).max().unwrap_or(0);
+        let wide = wide.max(notes::MAX_WIDTH) as u16 + 4;
+        let w = area.width.saturating_sub(2).min(wide);
         let h = (tall as u16 + 2).min(area.height.saturating_sub(2));
         if w < 10 || h < 3 {
             return;
         }
         let r = Rect { x: area.x + (area.width - w) / 2, y: area.y + 1, width: w, height: h };
         self.hits.push((r, Hit::Overlay));
-        let title = match (search, v.pages.get(v.page)) {
+        let screen = v.screens.get(v.page).cloned().unwrap_or(0..0);
+        let title = match (search, v.parts.get(screen.start)) {
             (true, _) => format!("⌕ {}", v.query),
             (_, Some((n, p))) => {
-                let n = match v.version(v.page) {
+                let name = match v.version(screen.start) {
                     Some(x) => format!("{n} {x}"),
                     None => n.clone(),
                 };
-                if v.pages[v.page].0 == p.title { n } else { format!("{n} · {}", p.title) }
+                if screen.len() > 1 || *n == p.title {
+                    name
+                } else {
+                    format!("{name} · {}", p.title)
+                }
             }
             _ => String::new(),
         };
         super::view::frame_box(c, r, &title, &t);
         let st = Style::new().bg(t.panel);
-        if v.pages.len() > 1 && !search {
-            let n = format!("{}/{}", v.page + 1, v.pages.len());
+        if v.screens.len() > 1 && !search {
+            let n = format!("{}/{}", v.page + 1, v.screens.len());
             let mut x = r.right() - n.width() as u16 - 9;
             for (s, a) in [
                 (" ‹ ", Some(Act::NoteTurn(-1))),
@@ -361,7 +429,7 @@ impl App {
             (s!("F3 belge", "F3 docs"), Act::NoteDocs),
             (s!("yaz: süz", "type to filter"), Act::None),
         ] {
-            if a == Act::NoteDocs && v.links.get(v.page).is_none_or(String::is_empty) {
+            if a == Act::NoteDocs && v.links.get(v.part()).is_none_or(String::is_empty) {
                 continue;
             }
             let text = format!(" {s} ");

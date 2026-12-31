@@ -173,8 +173,29 @@ const OWN: &[(&str, &str)] = notes![
     "godot",
 ];
 
-/// İki dilli satırdan arayüzün dilini alır. Tabloda her hücre kendi çevirisini taşır.
-fn pick(line: &str, english: bool) -> String {
+/// Notların Türkçe ve İngilizce dışındaki dillere çevirisi; sütunlar `lang::ALL` sırasındadır.
+const TABLE: &str = include_str!("notes/translations.tsv");
+
+/// İngilizce not metninin `lang` dilindeki karşılığı; tabloda yoksa kendisi.
+fn translate(en: &str, lang: usize) -> &str {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    /// Çözülmüş tablo.
+    static T: OnceLock<HashMap<&'static str, Vec<&'static str>>> = OnceLock::new();
+    let table = T.get_or_init(|| {
+        let rows = TABLE.lines().filter(|l| !l.is_empty() && !l.starts_with("//"));
+        let split = |l: &'static str| {
+            let mut c = l.split('\t');
+            (c.next().unwrap_or(""), c.collect())
+        };
+        rows.map(split).collect()
+    });
+    let found = lang.checked_sub(2).and_then(|i| table.get(en)?.get(i).copied());
+    found.unwrap_or(en)
+}
+
+/// İki dilli satırdan `lang` dilindekini alır (0 Türkçe, 1 İngilizce, sonrakiler tablodan). Tabloda her hücre kendi çevirisini taşır.
+fn pick(line: &str, lang: usize) -> String {
     if !line.contains('‖') {
         return line.into();
     }
@@ -187,7 +208,8 @@ fn pick(line: &str, english: bool) -> String {
             _ => String::new(),
         };
         let part = match c.split_once('‖') {
-            Some((tr, en)) => if english { en } else { tr }.trim(),
+            Some((tr, _)) if lang == 0 => tr.trim(),
+            Some((_, en)) => translate(en.trim(), lang),
             None => c.trim(),
         };
         format!("{part}{tag}")
@@ -218,7 +240,7 @@ fn list(v: &str) -> Vec<String> {
 }
 
 /// Not dosyasını okur.
-pub fn parse(id: &str, text: &str, english: bool) -> Note {
+pub fn parse(id: &str, text: &str, lang: usize) -> Note {
     let mut n = Note { id: id.into(), title: id.into(), ..Default::default() };
     let mut lines = text.trim_start_matches('\u{feff}').lines().peekable();
     if lines.peek().is_some_and(|l| l.trim() == "---") {
@@ -228,10 +250,10 @@ pub fn parse(id: &str, text: &str, english: bool) -> Note {
             // Satır sonundaki açıklama değere girmez.
             let v = v.split(" #").next().unwrap_or(v).trim();
             match k.trim() {
-                "title" => n.title = pick(v, english),
+                "title" => n.title = pick(v, lang),
                 "for" => n.langs = list(v),
                 "library" => n.libraries = list(v),
-                "source" => n.source = pick(v, english),
+                "source" => n.source = pick(v, lang),
                 "versions" => n.versions = v.into(),
                 // Yalnızca web adresi: projeden gelen not başka bir şey açtıramaz.
                 "link" if v.starts_with("https://") => n.link = v.into(),
@@ -246,7 +268,7 @@ pub fn parse(id: &str, text: &str, english: bool) -> Note {
             (code, table) = (!code, false);
             continue;
         }
-        let l = if code { l.to_string() } else { pick(l, english) };
+        let l = if code { l.to_string() } else { pick(l, lang) };
         let t = l.trim();
         if let Some(h) = t.strip_prefix("# ").filter(|_| !code) {
             n.pages.push(Page { title: h.trim().into(), rows: Vec::new() });
@@ -301,7 +323,7 @@ pub fn dir() -> PathBuf {
 }
 
 /// Klasördeki notlar. Projeden gelen dosyalar yalnızca metin olarak gösterilir.
-fn read(dir: &Path, english: bool) -> Vec<Note> {
+fn read(dir: &Path, lang: usize) -> Vec<Note> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -314,17 +336,17 @@ fn read(dir: &Path, english: bool) -> Vec<Note> {
     files.truncate(200);
     let one = |p: PathBuf| {
         let id = p.file_stem()?.to_string_lossy().into_owned();
-        let n = parse(&id, &std::fs::read_to_string(&p).ok()?, english);
+        let n = parse(&id, &std::fs::read_to_string(&p).ok()?, lang);
         Some(Note { path: Some(p), ..n })
     };
     files.into_iter().filter_map(one).collect()
 }
 
 /// Bütün notlar. Aynı adı taşıyanlardan projeninki, sonra kullanıcınınki öne geçer.
-pub fn all(root: Option<&Path>, english: bool) -> Vec<Note> {
-    let mut v: Vec<Note> = OWN.iter().map(|(id, t)| parse(id, t, english)).collect();
-    let own = root.map(|r| read(&r.join(".yont/notes"), english)).unwrap_or_default();
-    for mut n in read(&dir(), english).into_iter().chain(own) {
+pub fn all(root: Option<&Path>, lang: usize) -> Vec<Note> {
+    let mut v: Vec<Note> = OWN.iter().map(|(id, t)| parse(id, t, lang)).collect();
+    let own = root.map(|r| read(&r.join(".yont/notes"), lang)).unwrap_or_default();
+    for mut n in read(&dir(), lang).into_iter().chain(own) {
         // Baştan yazılan not, bilgi satırları silinmişse yerine geçtiğininkini kullanır.
         if let Some(i) = v.iter().position(|x| x.id == n.id) {
             let old = v.remove(i);
@@ -339,9 +361,9 @@ pub fn all(root: Option<&Path>, english: bool) -> Vec<Note> {
 }
 
 /// Gömülü notun arayüz dilindeki düz Markdown'ı; düzenlenmek üzere kopyalanır.
-pub fn text(id: &str, english: bool) -> Option<String> {
+pub fn text(id: &str, lang: usize) -> Option<String> {
     let t = OWN.iter().find(|n| n.0 == id)?.1;
-    Some(t.lines().map(|l| pick(l, english) + "\n").collect())
+    Some(t.lines().map(|l| pick(l, lang) + "\n").collect())
 }
 
 /// Metnin içe aktarma satırları.
@@ -529,6 +551,24 @@ pub fn locate(pages: &[(String, Page)], word: &str) -> Option<(usize, usize)> {
         }
     }
     (best.0 > 0).then_some(best.1)
+}
+
+/// Satırların en genişi, sürüm etiketiyle birlikte.
+pub fn row_width(rows: &[Row]) -> usize {
+    use unicode_width::UnicodeWidthStr;
+    let one = |(r, w): (&Row, Vec<usize>)| {
+        let tag = r.span().map_or(0, |s| s.label().width());
+        let body = match r {
+            Row::Cells(c, _) => {
+                let last = c.iter().rposition(|x| !x.is_empty()).unwrap_or(0);
+                let at = |i: usize| c[i].replace('`', "").width();
+                (0..last).map(|i| at(i).max(w[i]) + 2).sum::<usize>() + at(last)
+            }
+            _ => r.text().width(),
+        };
+        body + if tag > 0 { tag + 1 } else { 0 }
+    };
+    rows.iter().zip(widths(rows)).map(one).max().unwrap_or(0)
 }
 
 /// Hizayı belirleyen en geniş hücre; daha uzunu yalnızca kendi satırını iter.
