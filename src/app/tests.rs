@@ -357,7 +357,7 @@ fn durum_satiri_dugmeleri() {
     t.a.open(&t.path("a.rs"), None);
     t.draw();
     // Terminal, komut düğmesinin hemen solundadır.
-    assert!(last_line(&t).ends_with(" Terminal   >_"), "{}", last_line(&t));
+    assert!(last_line(&t).ends_with(" ▶   Terminal   >_"), "{}", last_line(&t));
     t.click_on(">_");
     assert!(matches!(t.a.overlay, Some(Overlay::Pick(_))));
     t.keys("esc");
@@ -1235,4 +1235,112 @@ fn panel_adlari_sigmazsa_toplanir() {
             assert!(head(&t).contains(super::panels::name(p)), "{w} {p:?}\n{}", head(&t));
         }
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn calistir() {
+    let mut t = T::new(
+        &[
+            (
+                "p/Makefile",
+                "run:\n\t@cat a.txt; sleep 0.1; echo bitti$$((40+2))\nkal:\n\t@echo basladi; sleep 60\nhata:\n\t@exit 3\n",
+            ),
+            ("p/a.txt", "eski\n"),
+            ("b.xyz", ""),
+        ],
+        140,
+        40,
+    );
+    let term = |t: &T| t.a.terms.first().map(|x| x.screen().contents()).unwrap_or_default();
+    // Tanınmayan dosyada öneri yoktur ama komut yazılabilir; hiçbir şey sormadan çalışmaz.
+    t.a.open(&t.path("b.xyz"), None);
+    t.keys("f4");
+    assert!(t.a.terms.is_empty() && t.screen().contains("Süz ya da komut yaz"), "{}", t.screen());
+    t.keys("esc");
+    // İlk basış seçtirir, komut tam görünür.
+    t.a.open(&t.path("p/a.txt"), None);
+    t.keys("f4");
+    assert!(t.a.terms.is_empty() && t.screen().contains("make run"), "{}", t.screen());
+    t.keys("enter");
+    t.until("çıktı", |t| term(t).contains("bitti42") && term(t).contains("Bitti ·"));
+    assert!(term(&t).contains("eski") && t.a.focus == Focus::Editor && !t.a.is_running());
+    // Hatırlanır: ikinci basış sormaz ve aynı sekmeyi yeniler. Kaydedilmemiş dosyayı sorar.
+    t.text("yeni ").keys("f4");
+    assert!(t.screen().contains("Kaydedilmemiş dosya var") && t.read("p/a.txt") == "eski\n");
+    t.keys("right enter");
+    t.until("kaydetmeden", |t| term(t).contains("Bitti ·"));
+    assert!(!term(&t).contains("yeni eski") && t.a.terms.len() == 1);
+    t.keys("f4 enter");
+    t.until("kaydederek", |t| term(t).contains("yeni eski") && term(t).contains("Bitti ·"));
+    assert_eq!(t.read("p/a.txt"), "yeni eski\n");
+    // Vazgeçince ne kaydeder ne çalıştırır.
+    t.text("x").keys("f4 esc");
+    assert!(!t.a.is_running() && t.read("p/a.txt") == "yeni eski\n");
+    t.keys("ctrl+z");
+    // Başka komut seçmek, durdurmak ve hata kodu.
+    t.a.run(Command::RunPick);
+    t.text("make kal").keys("enter");
+    t.until("başladı", |t| term(t).contains("basladi"));
+    assert!(t.a.is_running() && last_line(&t).contains("■"));
+    t.a.ask_quit();
+    assert!(!t.a.quit && matches!(t.a.overlay, Some(Overlay::Confirm(_))));
+    t.a.overlay = None;
+    t.click_on("■");
+    t.until("durdu", |t| !t.a.is_running());
+    assert!(term(&t).contains("Hata kodu"), "{}", term(&t));
+    t.a.run(Command::RunPick);
+    t.draw();
+    t.text("exit 7").keys("enter");
+    t.until("hata", |t| term(t).contains("Hata kodu 7"));
+    // Biten sekmede Enter yeniden çalıştırır; sekme kapanınca panel de kapanır.
+    t.a.focus = Focus::Terminal;
+    t.keys("enter");
+    t.until("yeniden", |t| !t.a.is_running() && term(t).contains("Hata kodu 7"));
+    t.a.act(Act::TermClose(0));
+    assert!(t.a.terms.is_empty() && !t.a.term_open);
+}
+
+#[cfg(unix)]
+#[test]
+fn dil_paketi_ve_program_yolu() {
+    let mut t = T::new(&[("x.blt", "tip A\n  islev b\n")], 140, 40);
+    // Araç kendi betiğimiz: aldığı dosyanın adını yazar.
+    let tool = t.path("benim balta.sh");
+    std::fs::write(&tool, "#!/bin/sh\necho calisti: \"$1\"\n").unwrap();
+    std::fs::set_permissions(&tool, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    t.a.run(Command::AddLanguage);
+    t.text("Balta").keys("enter");
+    let p = crate::packs::dir().join("balta.toml");
+    assert_eq!(t.a.current_path().unwrap(), p.canonicalize().map(strip_unc).unwrap());
+    let d = &mut t.a.current_doc().unwrap().d.buffer;
+    d.reload("ad = \"Balta\"\nuzantilar = [\"blt\"]\nyorum = \";\"\ntanimlar = '^\\s*(islev|tip)\\s+(\\w+)'\n[[calistir]]\nkomut = \"{program} {dosya}\"\n");
+    d.mark_unsaved();
+    t.keys("ctrl+s");
+    assert_eq!(t.a.packs.len(), 1, "{}", t.toast());
+    // Yorum ve özet paketten gelir.
+    t.a.open(&t.path("x.blt"), Some((0, 0)));
+    t.keys("ctrl+k");
+    let line = t.body().lines().next().unwrap().to_string();
+    t.a.run(Command::ToggleComment);
+    assert!(t.body().contains(";") || line.contains(';'), "{}", t.body());
+    t.a.run(Command::ToggleComment);
+    t.keys("ctrl+s alt+7");
+    t.until("özet", |t| t.a.current_doc().is_some_and(|d| !d.outline.is_empty()));
+    // Araç bulunamaz: yol sorulur, yanlış yol kabul edilmez, doğru yol hatırlanır.
+    t.keys("esc f4");
+    assert!(t.screen().contains("kurulu değil"), "{}", t.screen());
+    t.keys("enter").text("/yok/boyle").keys("enter");
+    assert!(t.toast().contains("Dosya bulunamadı") && t.a.terms.is_empty());
+    t.keys("ctrl+a").text(&tool.display().to_string()).keys("enter");
+    t.until("çalıştı", |t| {
+        t.a.terms.first().is_some_and(|x| x.screen().contents().contains("calisti: "))
+    });
+    let s = State::load();
+    assert_eq!(s.programs.values().next(), Some(&tool));
+    assert_eq!(s.runs.values().next().unwrap().program.as_ref(), Some(&tool));
+    // Bozuk paket bildirilir, açık dosyalar etkilenmez.
+    std::fs::write(&p, "ad = 3\n").unwrap();
+    t.a.reload_config();
+    assert!(t.toast().contains("balta.toml") && t.a.packs.is_empty());
 }

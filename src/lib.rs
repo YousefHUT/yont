@@ -11,8 +11,10 @@ pub mod lang;
 pub mod lsp;
 pub mod markdown;
 pub mod outline;
+pub mod packs;
 pub mod preview;
 pub mod project;
+pub mod run;
 pub mod sessions;
 pub mod setup;
 pub mod syntax;
@@ -45,6 +47,7 @@ pub enum Msg {
     },
     TermExit {
         id: u64,
+        code: u32,
     },
     /// `None`: sunucu kapandı.
     Lsp {

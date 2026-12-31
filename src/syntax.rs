@@ -11,11 +11,13 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use syntect::highlighting::{
     FontStyle, HighlightState, Highlighter as Hl, RangedHighlightIterator, Theme,
 };
-use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
+use syntect::parsing::{
+    ParseState, ScopeStack, SyntaxDefinition, SyntaxReference, SyntaxSet, SyntaxSetBuilder,
+};
 pub use two_face::theme::EmbeddedThemeName as ThemeName;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -36,12 +38,68 @@ pub fn set() -> &'static SyntaxSet {
     S.get_or_init(two_face::syntax::extra_newlines)
 }
 
+/// Dil paketlerinin renklendirmeleri: uzantılar ve kendi kümesi.
+type User = Vec<(Vec<String>, &'static SyntaxSet)>;
+static USER: RwLock<User> = RwLock::new(Vec::new());
+
+/// Paketlerin `.sublime-syntax` dosyalarını yükler; okunamayanları bildirir.
+/// Kümeler program sonuna kadar bellekte kalır, çünkü açık belgeler onlara bağlıdır.
+pub fn set_user(list: Vec<(Vec<String>, String, String)>) -> Vec<String> {
+    static KEPT: Mutex<Vec<(String, &'static SyntaxSet)>> = Mutex::new(Vec::new());
+    let (mut out, mut bad) = (User::new(), Vec::new());
+    for (exts, text, name) in list {
+        let mut kept = KEPT.lock().unwrap();
+        let old = kept.iter().find(|k| k.0 == text).map(|k| k.1);
+        let set = old.or_else(|| match SyntaxDefinition::load_from_str(&text, true, None) {
+            Ok(d) => {
+                let mut b = SyntaxSetBuilder::new();
+                b.add(d);
+                let s: &'static SyntaxSet = Box::leak(Box::new(b.build()));
+                kept.push((text.clone(), s));
+                Some(s)
+            }
+            Err(e) => {
+                bad.push(format!("{name}: {e}"));
+                None
+            }
+        });
+        out.extend(set.map(|s| (exts, s)));
+    }
+    *USER.write().unwrap() = out;
+    bad
+}
+
+/// Sözdiziminin ait olduğu küme.
+fn set_of(syn: &SyntaxReference) -> &'static SyntaxSet {
+    let user = USER.read().unwrap();
+    user.iter()
+        .map(|u| u.1)
+        .find(|s| s.syntaxes().iter().any(|x| std::ptr::eq(x, syn)))
+        .unwrap_or_else(set)
+}
+
+fn by_name(name: &str) -> Option<&'static SyntaxReference> {
+    let user = USER.read().unwrap();
+    user.iter()
+        .find_map(|u| u.1.find_syntax_by_name(name))
+        .or_else(|| set().find_syntax_by_name(name))
+}
+
 fn theme(name: ThemeName) -> &'static Theme {
     static T: OnceLock<two_face::theme::EmbeddedLazyThemeSet> = OnceLock::new();
     T.get_or_init(two_face::theme::extra).get(name)
 }
 
 pub fn syntax_for(path: Option<&Path>, first_line: &str) -> Option<&'static SyntaxReference> {
+    if let Some(e) = path.map(ext_of) {
+        let user = USER.read().unwrap();
+        let hit = user
+            .iter()
+            .find(|u| u.0.iter().any(|x| x.trim_start_matches('.').eq_ignore_ascii_case(&e)));
+        if let Some(s) = hit.and_then(|u| u.1.syntaxes().first()) {
+            return Some(s);
+        }
+    }
     let s = set();
     let by_ext = |e: &str| {
         let e = match e {
@@ -76,20 +134,25 @@ fn color(c: syntect::highlighting::Color) -> Color {
 
 #[derive(Clone)]
 struct St {
+    set: &'static SyntaxSet,
     parse: ParseState,
     hl: HighlightState,
 }
 
 impl St {
     fn new(syn: &SyntaxReference, h: &Hl) -> Self {
-        Self { parse: ParseState::new(syn), hl: HighlightState::new(h, ScopeStack::new()) }
+        Self {
+            set: set_of(syn),
+            parse: ParseState::new(syn),
+            hl: HighlightState::new(h, ScopeStack::new()),
+        }
     }
 
     fn line(&mut self, line: &str, h: &Hl) -> Spans {
         if line.len() > MAX_LINE {
             return Arc::from([]);
         }
-        let Ok(ops) = self.parse.parse_line(line, set()) else { return Arc::from([]) };
+        let Ok(ops) = self.parse.parse_line(line, self.set) else { return Arc::from([]) };
         let mut out: Vec<Span> = Vec::new();
         for (style, text, _) in RangedHighlightIterator::new(&mut self.hl, &ops, line, h) {
             let len = text.trim_end_matches(['\n', '\r']).chars().count();
@@ -181,7 +244,7 @@ fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
         while let Some(r) = next {
             match r {
                 Req::Update { doc, version, rope, syntax, from, view } => {
-                    let Some(syn) = set().find_syntax_by_name(syntax) else { continue 'main };
+                    let Some(syn) = by_name(syntax) else { continue 'main };
                     let j = jobs.entry(doc).or_insert_with(|| Job {
                         version,
                         rope: rope.clone(),
@@ -191,7 +254,7 @@ fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
                         view: 0..0,
                         guessed: 0..0,
                     });
-                    if j.syntax.name != syn.name {
+                    if !std::ptr::eq(j.syntax, syn) {
                         j.states.clear();
                         j.syntax = syn;
                     }

@@ -7,6 +7,7 @@ pub mod layout;
 pub mod menus;
 pub mod overlay;
 pub mod panels;
+pub mod run;
 pub mod shell;
 #[cfg(test)]
 mod tests;
@@ -99,6 +100,11 @@ pub enum Act {
     ShowCommit(String),
     /// Commit sayfasında dosya; `None` listeye döner.
     CommitFile(Option<usize>),
+    RunChoice(usize),
+    RunCustom(String),
+    RunProgram(usize),
+    /// Önce kaydet mi.
+    RunGo(bool),
     /// Açık dosyada satır (sıfırdan).
     Goto(usize),
     /// Başlığa sığmayan panellerin listesi.
@@ -435,6 +441,12 @@ pub struct App {
     pub drop: Option<(usize, usize)>,
     click: Option<(Instant, u16, u16, u8)>,
     next_id: u64,
+    pub packs: Arc<Vec<crate::packs::Pack>>,
+    pub running: Option<run::Running>,
+    pub run_target: Option<crate::run::Target>,
+    run_next: Option<run::Saved>,
+    /// Diğer çalışma alanlarında süren çalıştırmalar.
+    pub other_runs: usize,
     git_asked: bool,
     log_size: usize,
     git_running: bool,
@@ -560,6 +572,11 @@ impl App {
             drop: None,
             click: None,
             next_id: 1,
+            packs: Arc::default(),
+            running: None,
+            run_target: None,
+            run_next: None,
+            other_runs: 0,
             git_asked: false,
             log_size: 30,
             git_running: false,
@@ -567,6 +584,7 @@ impl App {
             tx,
             root,
         };
+        let warn = a.load_packs().or(warn);
         if let Some(w) = warn.or_else(|| {
             (!key_warn.is_empty())
                 .then(|| f!("Ayar dosyası: {}", "Settings file: {}", key_warn.join(", ")))
@@ -1109,14 +1127,9 @@ impl App {
                     self.copy(&c);
                 }
             }
-            Msg::TermExit { id } => {
-                self.terms.retain(|t| t.id != id);
-                self.term = self.term.min(self.terms.len().saturating_sub(1));
-                if self.terms.is_empty() {
-                    self.term_open = false;
-                    if self.focus == Focus::Terminal {
-                        self.focus = Focus::Editor;
-                    }
+            Msg::TermExit { id, code } => {
+                if !self.run_ended(id, code) {
+                    self.drop_term(id);
                 }
             }
             Msg::Graph(g) => {
@@ -1288,7 +1301,13 @@ impl App {
     // ---- zamanlayıcı ----
 
     pub fn deadline(&self) -> Option<Instant> {
-        let mut v: Vec<Instant> = self.toast.iter().map(|t| t.2).chain(self.recovery_due).collect();
+        let mut v: Vec<Instant> = self
+            .toast
+            .iter()
+            .map(|t| t.2)
+            .chain(self.recovery_due)
+            .chain(self.run_deadline())
+            .collect();
         if let Some(d) = self.outline_doc()
             && d.outline_at != d.d.buffer.version()
             && d.outline_at != u64::MAX
@@ -1353,6 +1372,7 @@ impl App {
             );
         }
         self.lsp_flush(false);
+        self.run_tick();
         self.update_outline();
     }
 
@@ -1370,6 +1390,7 @@ impl App {
             return;
         }
         let (rope, path) = (d.d.buffer.rope().clone(), d.d.path.clone().unwrap_or_default());
+        let rule = self.pack_for(&crate::document::ext_of(&path)).and_then(|p| p.tanimlar.clone());
         self.doc_mut(id).unwrap().outline_at = v;
         // Sunucu listesi geldiyse eski sürümü, kurallarınkinden iyidir.
         let server = self.ask_symbols();
@@ -1377,7 +1398,13 @@ impl App {
             return;
         }
         self.job(
-            move || crate::outline::scan(&path.to_string_lossy(), &rope.to_string()),
+            move || {
+                let (p, t) = (path.to_string_lossy(), rope.to_string());
+                match rule {
+                    Some(r) => crate::outline::by_rule(&r, &t),
+                    None => crate::outline::scan(&p, &t),
+                }
+            },
             move |a, o| {
                 if let Some(d) = a.doc_mut(id)
                     && (!server || d.outline.is_empty())
@@ -1503,6 +1530,7 @@ impl App {
         let (k, kw) = Keymap::new(&c.tuslar);
         let old = std::mem::replace(&mut self.cfg, c);
         self.keys = k;
+        let w = self.load_packs().or(w);
         if old.tema != self.cfg.tema {
             self.state.update(|s| s.theme = None);
             let t = self.cfg.tema.clone();
@@ -1537,7 +1565,7 @@ impl App {
 }
 
 fn p_config(paths: &[PathBuf]) -> bool {
-    paths.contains(&crate::config::config_path())
+    paths.iter().any(|p| *p == crate::config::config_path() || crate::packs::is_pack(p))
 }
 
 /// Windows'un `\\?\` önekini atar.

@@ -1,0 +1,751 @@
+//! ▶ Çalıştır: açık dosyanın projesini ve çalıştırma seçeneklerini bulur. Hiçbir şey çalıştırmaz.
+
+use crate::document::ext_of;
+use crate::packs::Pack;
+use crate::s;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Choice {
+    /// Ne yaptığı; boşsa komutun kendisi yeter.
+    pub label: String,
+    /// `{program}` ve `{dosya}` gibi yer tutucuları açılmamış komut.
+    pub cmd: String,
+    /// `{program}` yerine geçecek aracın adı.
+    pub tool: String,
+    /// Aracın bulunan yolu; yoksa kurulu değildir.
+    pub program: Option<PathBuf>,
+    pub dir: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Target {
+    /// Seçimin hatırlandığı anahtar: proje klasörü ya da tek dosyada `klasör/*.uzantı`.
+    pub key: PathBuf,
+    pub dir: PathBuf,
+    pub choices: Vec<Choice>,
+}
+
+/// Araç arama; testlerde sahte klasörlerle kurulur.
+#[derive(Debug, Clone, Default)]
+pub struct Env {
+    pub path: Vec<PathBuf>,
+    /// Uygulama menüsü kayıtlarının bulunduğu klasörler.
+    pub apps: Vec<PathBuf>,
+}
+
+impl Env {
+    pub fn system() -> Self {
+        let home = crate::config::home();
+        let mut path: Vec<PathBuf> = std::env::var_os("PATH")
+            .map(|p| std::env::split_paths(&p).collect())
+            .unwrap_or_default();
+        // Masaüstünden açılan yont'un PATH'inde bunlar olmayabilir.
+        path.extend(
+            [".cargo/bin", ".local/bin", "go/bin", ".bun/bin", ".deno/bin"].map(|d| home.join(d)),
+        );
+        let apps = if cfg!(all(unix, not(target_os = "macos"))) {
+            vec![home.join(".local/share/applications"), "/usr/share/applications".into()]
+        } else {
+            Vec::new()
+        };
+        Self { path, apps }
+    }
+
+    pub fn which(&self, name: &str) -> Option<PathBuf> {
+        let p = Path::new(name);
+        if p.components().count() > 1 {
+            return p.is_file().then(|| p.into());
+        }
+        let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat", ""] } else { &[""] };
+        self.path
+            .iter()
+            .flat_map(|d| exts.iter().map(move |e| d.join(format!("{name}{e}"))))
+            .find(|p| p.is_file())
+    }
+
+    /// Uygulama menüsünde kayıtlı programlar; PATH'te olmayan AppImage ve benzerleri böyle bulunur.
+    pub fn from_menu(&self, tool: &str) -> Vec<PathBuf> {
+        let mut out: Vec<PathBuf> = Vec::new();
+        for e in self.apps.iter().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten() {
+            if e.path().extension().is_none_or(|x| x != "desktop") {
+                continue;
+            }
+            let Ok(t) = std::fs::read_to_string(e.path()) else { continue };
+            let Some(x) = t.lines().find_map(|l| l.strip_prefix("Exec=")) else { continue };
+            let bin = match x.strip_prefix('"') {
+                Some(q) => q.split('"').next().unwrap_or(""),
+                None => x.split_whitespace().next().unwrap_or(""),
+            };
+            let p = PathBuf::from(bin);
+            let name = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+            // `GodotHub` gibi yöneticiler aracın kendisi değildir.
+            let rest = name.strip_prefix(tool);
+            let ok = rest.is_some_and(|r| !r.starts_with(char::is_alphabetic));
+            if ok && p.is_file() && !out.contains(&p) {
+                out.push(p);
+            }
+        }
+        out.sort();
+        out
+    }
+}
+
+struct Find<'a> {
+    env: &'a Env,
+    dir: PathBuf,
+    out: Vec<Choice>,
+}
+
+impl Find<'_> {
+    fn add(&mut self, tool: &str, label: &str, cmd: &str) {
+        let program = self.env.which(tool);
+        self.put(tool, program, label, cmd);
+    }
+
+    fn put(&mut self, tool: &str, program: Option<PathBuf>, label: &str, cmd: &str) {
+        let c = Choice {
+            label: label.into(),
+            cmd: cmd.into(),
+            tool: tool.into(),
+            program,
+            dir: self.dir.clone(),
+        };
+        if !self.out.iter().any(|o| o.cmd == c.cmd && o.program == c.program) {
+            self.out.push(c);
+        }
+    }
+
+    fn read(&self, n: &str) -> String {
+        std::fs::read_to_string(self.dir.join(n)).unwrap_or_default()
+    }
+
+    fn cargo(&mut self, file: Option<&Path>) {
+        let t: toml::Table = self.read("Cargo.toml").parse().unwrap_or_default();
+        let mut bins: Vec<String> = t
+            .get("bin")
+            .and_then(|b| b.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|b| b.get("name")?.as_str().map(String::from))
+            .collect();
+        for e in std::fs::read_dir(self.dir.join("src/bin")).into_iter().flatten().flatten() {
+            bins.extend(e.path().file_stem().map(|s| s.to_string_lossy().into_owned()));
+        }
+        if self.dir.join("src/main.rs").is_file() {
+            let name = t.get("package").and_then(|p| p.get("name")?.as_str());
+            bins.extend(name.map(String::from));
+        }
+        bins.sort();
+        bins.dedup();
+        if let Some(n) =
+            file.filter(|p| p.starts_with(self.dir.join("examples"))).and_then(|p| p.file_stem())
+        {
+            self.add("cargo", "", &format!("{{program}} run --example {}", n.to_string_lossy()));
+        }
+        // Açık dosya programlardan biriyse o başa gelir.
+        if let Some(n) = file.and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned())
+            && let Some(i) = bins.iter().position(|b| *b == n)
+        {
+            let b = bins.remove(i);
+            bins.insert(0, b);
+        }
+        let lib = bins.is_empty() && t.contains_key("package");
+        match bins.as_slice() {
+            _ if lib => {}
+            [] | [_] => self.add("cargo", "", "{program} run"),
+            many => {
+                for b in many {
+                    self.add("cargo", "", &format!("{{program}} run --bin {b}"));
+                }
+            }
+        }
+        self.add("cargo", "", "{program} test");
+    }
+
+    fn node(&mut self) {
+        let v: serde_json::Value =
+            serde_json::from_str(&self.read("package.json")).unwrap_or_default();
+        let has = |f: &str| self.dir.ancestors().take(4).any(|d| d.join(f).is_file());
+        let pm = if has("pnpm-lock.yaml") {
+            "pnpm"
+        } else if has("yarn.lock") {
+            "yarn"
+        } else if has("bun.lock") || has("bun.lockb") {
+            "bun"
+        } else {
+            "npm"
+        };
+        let mut names: Vec<&String> =
+            v["scripts"].as_object().map(|o| o.keys().collect()).unwrap_or_default();
+        names.sort_by_key(|n| match n.as_str() {
+            "dev" => 0,
+            "start" => 1,
+            _ => 2,
+        });
+        for n in names.into_iter().take(20) {
+            self.add(pm, v["scripts"][n].as_str().unwrap_or(""), &format!("{{program}} run {n}"));
+        }
+    }
+
+    fn godot(&mut self) {
+        let t = self.read("project.godot");
+        // config/features=PackedStringArray("4.7", "Mobile")
+        let want: Option<&str> =
+            t.lines().find(|l| l.starts_with("config/features")).and_then(|l| {
+                l.split('"')
+                    .skip(1)
+                    .step_by(2)
+                    .find(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+            });
+        let mut all: Vec<PathBuf> =
+            ["godot", "godot4"].iter().filter_map(|n| self.env.which(n)).collect();
+        all.extend(self.env.from_menu("godot"));
+        let mono = std::fs::read_dir(&self.dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|e| e.path().extension().is_some_and(|x| x == "csproj"));
+        // Sürümü tutan önce; C# projesinde mono derlemesi, değilse düz olanı.
+        all.sort_by_key(|p| {
+            let n = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+            let version = want.is_some_and(|w| n.contains(&format!("v{w}")));
+            (!version, n.contains("mono") != mono, std::cmp::Reverse(n))
+        });
+        let mut list: Vec<Option<PathBuf>> = all.into_iter().map(Some).collect();
+        if list.is_empty() {
+            list.push(None);
+        }
+        for (label, cmd) in [
+            (s!("Oyunu çalıştır", "Run the game"), "{program} --path {proje}"),
+            (s!("Düzenleyicide aç", "Open in the editor"), "{program} -e --path {proje}"),
+        ] {
+            for p in &list {
+                self.put("godot", p.clone(), label, cmd);
+            }
+        }
+    }
+
+    fn gradle(&mut self) {
+        let mut t = self.read("build.gradle") + &self.read("build.gradle.kts");
+        for e in std::fs::read_dir(&self.dir).into_iter().flatten().flatten().take(200) {
+            for n in ["build.gradle", "build.gradle.kts"] {
+                t += &std::fs::read_to_string(e.path().join(n)).unwrap_or_default();
+            }
+        }
+        let wrap = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
+        let w = self.dir.join(wrap);
+        let p = if w.is_file() { Some(w) } else { self.env.which("gradle") };
+        let has = |v: &[&str]| v.iter().any(|x| t.contains(x));
+        let mut tasks: Vec<(&str, &str)> = Vec::new();
+        if has(&["com.android.application", "libs.plugins.android.application"]) {
+            tasks.push((s!("Telefona kur", "Install on the device"), "installDebug"));
+        } else if has(&["fabric-loom", "net.minecraftforge", "net.neoforged", "loom"]) {
+            tasks.push((s!("Oyunu modla aç", "Start the game with the mod"), "runClient"));
+        } else {
+            tasks.push(("", "run"));
+        }
+        tasks.push(("", "build"));
+        for (l, k) in tasks {
+            self.put("gradle", p.clone(), l, &format!("{{program}} {k}"));
+        }
+    }
+
+    fn cmake(&mut self) {
+        let build = "{program} -B build && {program} --build build";
+        for l in self.read("CMakeLists.txt").lines() {
+            let Some(r) = l.trim().strip_prefix("add_executable(") else { continue };
+            let n = r.split(|c: char| c.is_whitespace() || c == ')').next().unwrap_or("");
+            if !n.is_empty() && !n.contains('$') {
+                let run =
+                    if cfg!(windows) { format!("build\\{n}.exe") } else { format!("./build/{n}") };
+                self.add(
+                    "cmake",
+                    s!("Derle ve çalıştır", "Build and run"),
+                    &format!("{build} && {run}"),
+                );
+            }
+        }
+        self.add("cmake", s!("Derle", "Build"), build);
+    }
+
+    fn make(&mut self) {
+        let t = self.read("Makefile") + &self.read("makefile");
+        let mut names: Vec<&str> = t
+            .lines()
+            .filter(|l| !l.starts_with(['\t', ' ', '#', '.']))
+            .filter_map(|l| l.split_once(':').filter(|x| !x.1.starts_with('=')).map(|x| x.0.trim()))
+            .filter(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || "-_".contains(c)))
+            .collect();
+        names.sort_by_key(|n| *n != "run");
+        names.dedup();
+        if names.first() == Some(&"run") {
+            self.add("make", "", "{program} run");
+        }
+        self.add("make", "", "{program}");
+        for n in names.into_iter().filter(|n| *n != "run").take(12) {
+            self.add("make", "", &format!("{{program}} {n}"));
+        }
+    }
+
+    fn python(&mut self) -> (String, Option<PathBuf>) {
+        let venv = [".venv", "venv"].iter().find_map(|v| {
+            let p = self.dir.join(v).join(if cfg!(windows) {
+                "Scripts/python.exe"
+            } else {
+                "bin/python"
+            });
+            p.is_file().then_some(p)
+        });
+        (
+            "python".into(),
+            venv.or_else(|| self.env.which("python3")).or_else(|| self.env.which("python")),
+        )
+    }
+
+    /// Klasördeki işaretlere göre seçenekler; işaret yoksa hiçbir şey eklemez.
+    fn project(&mut self, file: Option<&Path>, root: &Path) {
+        let names: Vec<String> = std::fs::read_dir(&self.dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        let has = |n: &str| names.iter().any(|x| x == n);
+        let ext = |e: &str| names.iter().find(|x| x.ends_with(e)).cloned();
+        if has("project.godot") {
+            self.godot();
+        }
+        if has("package.xml") && has("CMakeLists.txt") || has("package.xml") && has("setup.py") {
+            // ROS paketi çalışma alanının kökünde derlenir.
+            let ws = self.dir.ancestors().find(|d| d.file_name().is_some_and(|n| n == "src"));
+            let ws =
+                ws.and_then(Path::parent).filter(|w| w.starts_with(root)).map(Path::to_path_buf);
+            let keep = self.dir.clone();
+            let pkg = keep.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            self.dir = ws.unwrap_or(keep.clone());
+            self.add("colcon", "", &format!("{{program}} build --packages-select {pkg}"));
+            self.add("colcon", "", "{program} build");
+            self.dir = keep;
+        }
+        if has("Cargo.toml") {
+            self.cargo(file);
+        }
+        if has("package.json") {
+            self.node();
+        }
+        if has("pubspec.yaml") {
+            if self.read("pubspec.yaml").contains("sdk: flutter") {
+                self.add("flutter", "", "{program} run");
+            } else {
+                self.add("dart", "", "{program} run");
+            }
+        }
+        if has("platformio.ini") {
+            self.add(
+                "pio",
+                s!("Derle ve karta yükle", "Build and upload"),
+                "{program} run -t upload",
+            );
+            self.add("pio", s!("Derle", "Build"), "{program} run");
+            self.add("pio", s!("Seri monitör", "Serial monitor"), "{program} device monitor");
+        }
+        if has("build.gradle")
+            || has("build.gradle.kts")
+            || has("settings.gradle")
+            || has("settings.gradle.kts")
+        {
+            self.gradle();
+        }
+        // Unity projesi kendi düzenleyicisinden çalışır; csproj dosyalarını o üretir.
+        let unity = self.dir.join("ProjectSettings/ProjectVersion.txt").is_file();
+        if !unity && !has("project.godot") {
+            if let Some(p) = ext(".csproj").or_else(|| ext(".fsproj")) {
+                self.add("dotnet", "", &format!("{{program}} run --project {}", quote(&p)));
+            } else if ext(".sln").or_else(|| ext(".slnx")).is_some() {
+                self.add("dotnet", "", "{program} build");
+            }
+        }
+        if has("go.mod") {
+            self.add("go", "", "{program} run .");
+            self.add("go", "", "{program} test ./...");
+        }
+        if has("CMakeLists.txt") && !has("package.xml") {
+            if self.read("CMakeLists.txt").contains("IDF_PATH") {
+                let l = s!("Derle ve karta yükle", "Build and upload");
+                self.add("idf.py", l, "{program} build flash monitor");
+                self.add("idf.py", s!("Derle", "Build"), "{program} build");
+            } else {
+                self.cmake();
+            }
+        }
+        if has("Makefile") || has("makefile") {
+            self.make();
+        }
+        if has("manage.py") {
+            let (t, p) = self.python();
+            self.put(&t, p, "Django", "{program} manage.py runserver");
+        }
+        if has("pyproject.toml") || has("requirements.txt") {
+            for n in ["main.py", "app.py", "run.py"].iter().filter(|n| has(n)) {
+                let (t, p) = self.python();
+                self.put(&t, p, "", &format!("{{program}} {n}"));
+            }
+        }
+        if ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"]
+            .iter()
+            .any(|n| has(n))
+        {
+            self.add("docker", "", "{program} compose up");
+        }
+    }
+
+    /// Proje işareti yoksa dosyanın kendisi.
+    fn single(&mut self, file: &Path) {
+        let e = ext_of(file);
+        let name = if cfg!(windows) { "calistir.exe" } else { "calistir" };
+        let out = crate::config::cache_dir().join(name).to_string_lossy().into_owned();
+        let compile = format!("{{program}} {{dosya}} -o {} && {}", quote(&out), quote(&out));
+        let (tool, cmd): (&str, &str) = match e.as_str() {
+            "py" | "pyw" => {
+                let (t, p) = self.python();
+                return self.put(&t, p, "", "{program} {dosya}");
+            }
+            "sh" | "bash" => ("bash", "{program} {dosya}"),
+            "fish" => ("fish", "{program} {dosya}"),
+            "zsh" => ("zsh", "{program} {dosya}"),
+            "js" | "mjs" | "cjs" => ("node", "{program} {dosya}"),
+            "ts" | "mts" => ("bun", "{program} {dosya}"),
+            "lua" => ("lua", "{program} {dosya}"),
+            "rb" => ("ruby", "{program} {dosya}"),
+            "php" => ("php", "{program} {dosya}"),
+            "pl" => ("perl", "{program} {dosya}"),
+            "r" => ("Rscript", "{program} {dosya}"),
+            "jl" => ("julia", "{program} {dosya}"),
+            "go" => ("go", "{program} run {dosya}"),
+            "java" => ("java", "{program} {dosya}"),
+            "dart" => ("dart", "{program} run {dosya}"),
+            "swift" => ("swift", "{program} {dosya}"),
+            "zig" => ("zig", "{program} run {dosya}"),
+            "ps1" => ("pwsh", "{program} -File {dosya}"),
+            "c" => ("cc", &compile),
+            "cpp" | "cc" | "cxx" => ("c++", &compile),
+            "rs" => ("rustc", &compile),
+            _ => return,
+        };
+        self.add(tool, "", cmd);
+    }
+}
+
+/// Kabuk için tek sözcük; bash, zsh ve fish'te aynı anlama gelir.
+pub fn quote(s: &str) -> String {
+    if !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || "/._-+:@%=,".contains(c)) {
+        return s.into();
+    }
+    if cfg!(windows) {
+        return format!("\"{s}\"");
+    }
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+/// Yer tutucuları doldurur. `{dosya}` gereken komutta dosya yoksa `None`.
+pub fn expand(
+    cmd: &str,
+    program: Option<&Path>,
+    tool: &str,
+    file: Option<&Path>,
+    dir: &Path,
+) -> Option<String> {
+    let path = |p: &Path| quote(&p.to_string_lossy());
+    let prog = program.map_or_else(|| quote(tool), path);
+    let mut out = String::new();
+    let mut rest = cmd;
+    while let Some(i) = rest.find('{') {
+        out += &rest[..i];
+        rest = &rest[i..];
+        let end = rest.find('}').map_or(rest.len(), |e| e + 1);
+        match &rest[..end] {
+            "{program}" => out += &prog,
+            "{dosya}" | "{file}" => out += &path(file?),
+            "{ad}" | "{name}" => out += &quote(&file?.file_stem()?.to_string_lossy()),
+            "{klasor}" | "{folder}" => out += &path(file?.parent()?),
+            "{proje}" | "{project}" => out += &path(dir),
+            other => out += other,
+        }
+        rest = &rest[end..];
+    }
+    Some(out + rest)
+}
+
+fn marker(names: &[String], m: &str) -> bool {
+    match m.strip_prefix('*') {
+        Some(e) => names.iter().any(|n| n.ends_with(e)),
+        None => names.iter().any(|n| n == m),
+    }
+}
+
+/// Dosyadan köke doğru en yakın projeyi bulur. `root` yoksa (tek dosya penceresi) Git kökünde ya da evde durur.
+pub fn find(file: Option<&Path>, root: Option<&Path>, packs: &[Pack], env: &Env) -> Option<Target> {
+    let start = file.and_then(Path::parent).or(root)?.to_path_buf();
+    let home = crate::config::home();
+    let top = root.filter(|r| start.starts_with(r)).map(Path::to_path_buf).unwrap_or_else(|| {
+        let git = start.ancestors().find(|a| a.join(".git").exists());
+        git.unwrap_or(&start).to_path_buf()
+    });
+    let ext = file.map(ext_of).unwrap_or_default();
+    let pack = |f: &mut Find, p: &Pack| {
+        let tool = p.program.clone().unwrap_or_else(|| p.ad.to_lowercase());
+        for s in &p.calistir {
+            f.add(&tool, if s.ad.is_empty() { &p.ad } else { &s.ad }, &s.komut);
+        }
+    };
+    for d in start.ancestors().take_while(|d| d.starts_with(&top) && **d != home) {
+        let names: Vec<String> = std::fs::read_dir(d)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        let mut f = Find { env, dir: d.into(), out: Vec::new() };
+        for p in packs.iter().filter(|p| p.isaretler.iter().any(|m| marker(&names, m))) {
+            pack(&mut f, p);
+        }
+        f.project(file, &top);
+        if !f.out.is_empty() {
+            // Projenin yanında açık dosyayı tek başına çalıştırmak da seçenektir.
+            if let Some(p) =
+                file.filter(|_| matches!(ext.as_str(), "py" | "sh" | "bash" | "js" | "mjs" | "lua"))
+            {
+                f.single(p);
+            }
+            return Some(Target { key: d.into(), dir: d.into(), choices: f.out });
+        }
+    }
+    let file = file?;
+    let mut f = Find { env, dir: start.clone(), out: Vec::new() };
+    for p in packs.iter().filter(|p| p.has_ext(&ext)) {
+        pack(&mut f, p);
+    }
+    f.single(file);
+    Some(Target { key: start.join(format!("*.{ext}")), dir: start, choices: f.out })
+}
+
+/// Listede görünen satır: dosya ve proje adları yerine konmuş.
+pub fn label(c: &Choice, file: Option<&Path>) -> String {
+    let name = |p: Option<&Path>| {
+        p.and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    };
+    let mut s = show(c);
+    for (k, v) in [
+        ("{dosya}", name(file)),
+        ("{file}", name(file)),
+        ("{proje}", name(Some(&c.dir))),
+        ("{project}", name(Some(&c.dir))),
+    ] {
+        s = s.replace(k, &v);
+    }
+    s
+}
+
+/// Komut, araç adıyla ve tam yol olmadan.
+pub fn show(c: &Choice) -> String {
+    let tool = match &c.program {
+        // Birden çok kurulumdan hangisi olduğu görünsün.
+        Some(p) if c.tool == "godot" => {
+            p.file_name().unwrap_or_default().to_string_lossy().into_owned()
+        }
+        _ => c.tool.rsplit('/').next().unwrap_or(&c.tool).to_string(),
+    };
+    let cmd = c.cmd.replace("{program}", &tool);
+    if c.label.is_empty() { cmd } else { format!("{}: {cmd}", c.label) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct D(tempfile::TempDir, Env);
+
+    fn d(files: &[(&str, &str)], tools: &[&str]) -> D {
+        let t = tempfile::tempdir().unwrap();
+        for (p, s) in files {
+            let p = t.path().join("p").join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, s).unwrap();
+        }
+        let bin = t.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        for n in tools {
+            std::fs::write(
+                bin.join(if cfg!(windows) { format!("{n}.exe") } else { n.to_string() }),
+                "",
+            )
+            .unwrap();
+        }
+        let env = Env { path: vec![bin], apps: vec![t.path().join("apps")] };
+        D(t, env)
+    }
+
+    impl D {
+        fn root(&self) -> PathBuf {
+            self.0.path().join("p")
+        }
+        fn at(&self, f: &str, packs: &[Pack]) -> Vec<String> {
+            let r = self.root();
+            let file = (!f.is_empty()).then(|| r.join(f));
+            find(file.as_deref(), Some(&r), packs, &self.1)
+                .map(|t| t.choices.iter().map(show).collect())
+                .unwrap_or_default()
+        }
+    }
+
+    #[test]
+    fn projeler() {
+        let t = d(
+            &[
+                ("rs/Cargo.toml", "[package]\nname = \"ana\"\n"),
+                ("rs/src/main.rs", ""),
+                ("rs/src/bin/yan.rs", ""),
+                ("lib/Cargo.toml", "[package]\nname = \"k\"\n"),
+                ("lib/src/lib.rs", ""),
+                (
+                    "web/package.json",
+                    r#"{"scripts":{"build":"vite build","dev":"vite","test":"x"}}"#,
+                ),
+                ("web/pnpm-lock.yaml", ""),
+                ("web/src/a.ts", ""),
+                ("cs/A.csproj", ""),
+                ("cs/A.cs", ""),
+                ("unity/U.csproj", ""),
+                ("unity/ProjectSettings/ProjectVersion.txt", ""),
+                ("unity/Assets/O.cs", ""),
+                ("mod/build.gradle", "plugins { id 'fabric-loom' }"),
+                ("mod/src/M.java", ""),
+                ("app/settings.gradle.kts", ""),
+                ("app/app/build.gradle.kts", "plugins { id(\"com.android.application\") }"),
+                ("fl/pubspec.yaml", "dependencies:\n  flutter:\n    sdk: flutter\n"),
+                ("pio/platformio.ini", ""),
+                ("ros/src/paket/package.xml", ""),
+                ("ros/src/paket/CMakeLists.txt", ""),
+                ("ros/src/paket/src/d.cpp", ""),
+                ("cm/CMakeLists.txt", "project(x)\nadd_executable(oyun main.cpp)\n"),
+                ("mk/Makefile", "CC := gcc\nall: x\n\tcc\nrun: all\n\t./x\n.PHONY: all\n"),
+                ("go/go.mod", ""),
+                ("dj/manage.py", ""),
+                ("dj/.venv/bin/python", ""),
+                ("dc/compose.yaml", ""),
+                ("esp/CMakeLists.txt", "include($ENV{IDF_PATH}/tools/cmake/project.cmake)"),
+                ("pp/pyproject.toml", ""),
+                ("pp/main.py", ""),
+                ("pp/src/z.txt", ""),
+                ("tek/a.py", ""),
+                ("tek/b.cpp", ""),
+                ("tek/c.txt", ""),
+            ],
+            &["cargo", "python3", "make"],
+        );
+        assert_eq!(
+            t.at("rs/src/main.rs", &[]),
+            ["cargo run --bin ana", "cargo run --bin yan", "cargo test"]
+        );
+        assert_eq!(t.at("rs/src/bin/yan.rs", &[])[0], "cargo run --bin yan");
+        assert_eq!(t.at("lib/src/lib.rs", &[]), ["cargo test"]);
+        assert_eq!(
+            t.at("web/src/a.ts", &[]),
+            ["vite: pnpm run dev", "vite build: pnpm run build", "x: pnpm run test"]
+        );
+        assert_eq!(t.at("cs/A.cs", &[]), ["dotnet run --project A.csproj"]);
+        assert!(t.at("unity/Assets/O.cs", &[]).is_empty());
+        assert_eq!(t.at("mod/src/M.java", &[])[0], "Oyunu modla aç: gradle runClient");
+        assert_eq!(t.at("app/settings.gradle.kts", &[])[0], "Telefona kur: gradle installDebug");
+        assert_eq!(t.at("fl/pubspec.yaml", &[]), ["flutter run"]);
+        assert_eq!(t.at("pio/platformio.ini", &[]).len(), 3);
+        assert_eq!(t.at("cm/CMakeLists.txt", &[]).len(), 2);
+        assert_eq!(t.at("mk/Makefile", &[]), ["make run", "make", "make all"]);
+        assert_eq!(t.at("go/go.mod", &[])[0], "go run .");
+        assert_eq!(t.at("dc/compose.yaml", &[]), ["docker compose up"]);
+        assert_eq!(t.at("esp/CMakeLists.txt", &[])[1], "Derle: idf.py build");
+        assert_eq!(t.at("pp/src/z.txt", &[]), ["python main.py"]);
+        assert_eq!(t.at("tek/a.py", &[]), ["python {dosya}"]);
+        assert_eq!(t.at("tek/b.cpp", &[]).len(), 1);
+        assert!(t.at("tek/c.txt", &[]).is_empty());
+        // ROS paketi çalışma alanının kökünde derlenir.
+        let r = t.root();
+        let x = find(Some(&r.join("ros/src/paket/src/d.cpp")), Some(&r), &[], &t.1).unwrap();
+        assert_eq!((x.key, x.choices[0].dir.clone()), (r.join("ros/src/paket"), r.join("ros")));
+        assert_eq!(show(&x.choices[0]), "colcon build --packages-select paket");
+        // Kurulu olmayan araç işaretlenir; sanal ortamdaki Python seçilir.
+        assert!(x.choices[0].program.is_none());
+        if !cfg!(windows) {
+            let x = find(Some(&r.join("dj/manage.py")), Some(&r), &[], &t.1).unwrap();
+            assert!(x.choices[0].program.as_ref().unwrap().ends_with(".venv/bin/python"));
+        }
+        // Kökte işaret yoksa ve dosya açık değilse öneri olmaz.
+        assert!(find(None, Some(&r), &[], &t.1).is_none_or(|t| t.choices.is_empty()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn godot_surumu() {
+        let t = d(
+            &[
+                ("o/project.godot", "config/features=PackedStringArray(\"4.7\", \"Mobile\")\n"),
+                ("o/a.gd", ""),
+            ],
+            &[],
+        );
+        let apps = t.0.path().join("apps");
+        std::fs::create_dir_all(&apps).unwrap();
+        for (i, n) in
+            ["Godot_v4.3-stable", "Godot_v4.7.1-stable", "Godot_v4.7.1-stable_mono", "GodotHub-1.5"]
+                .iter()
+                .enumerate()
+        {
+            let p = t.0.path().join(n);
+            std::fs::write(&p, "").unwrap();
+            std::fs::write(
+                apps.join(format!("{i}.desktop")),
+                format!("[Desktop Entry]\nExec={} %f\n", p.display()),
+            )
+            .unwrap();
+        }
+        let v = t.at("o/a.gd", &[]);
+        assert_eq!(v[0], "Oyunu çalıştır: Godot_v4.7.1-stable --path {proje}");
+        assert_eq!(v.len(), 6);
+        assert!(v.iter().all(|x| !x.contains("Hub")));
+    }
+
+    #[test]
+    fn paketler_ve_komut() {
+        let p = Pack {
+            ad: "Balta".into(),
+            uzantilar: vec!["blt".into()],
+            isaretler: vec!["*.proje".into()],
+            program: Some("balta".into()),
+            calistir: vec![crate::packs::Step {
+                ad: "Yont".into(),
+                komut: "{program} {dosya}".into(),
+            }],
+            ..Default::default()
+        };
+        let t = d(&[("x/a.proje", ""), ("x/src/b.blt", ""), ("tek/c.blt", "")], &["balta"]);
+        let packs = std::slice::from_ref(&p);
+        assert_eq!(t.at("x/src/b.blt", packs), ["Yont: balta {dosya}"]);
+        assert_eq!(t.at("tek/c.blt", packs), ["Yont: balta {dosya}"]);
+        let r = t.root();
+        let x = find(Some(&r.join("tek/c.blt")), Some(&r), packs, &t.1).unwrap();
+        assert!(x.key.ends_with("*.blt") && x.choices[0].program.is_some());
+        // Yer tutucular kaçışla açılır.
+        let e = |c: &str, f: Option<&str>| {
+            expand(c, Some(Path::new("/o p/b")), "b", f.map(Path::new), Path::new("/pr"))
+        };
+        if !cfg!(windows) {
+            assert_eq!(
+                e("{program} {dosya} {ad} {klasor} {proje} ${X}", Some("/a b/c'd.x")).unwrap(),
+                r"'/o p/b' '/a b/c'\''d.x' 'c'\''d' '/a b' /pr ${X}"
+            );
+        }
+        assert_eq!(e("{file}", None), None);
+        assert_eq!(e("make", None).unwrap(), "make");
+    }
+}

@@ -86,6 +86,11 @@ pub fn scan(path: &str, text: &str) -> Vec<Entry> {
         }
         found.sort_by_key(|f| f.2);
     }
+    nest(found, &lines, path)
+}
+
+/// Tanımları girintilerine göre iç içe dizer.
+fn nest(found: Vec<(String, String, usize)>, lines: &[&str], path: &str) -> Vec<Entry> {
     // Açık kapların girintileri; satır daha soldaysa kap bitmiştir.
     let mut stack: Vec<usize> = Vec::new();
     found
@@ -111,6 +116,17 @@ pub fn scan(path: &str, text: &str) -> Vec<Entry> {
             Entry { name, kind: kind(&sig), line, depth: depth.min(4) }
         })
         .collect()
+}
+
+/// Dil paketinin kuralıyla: son dolu grup tanımın adıdır.
+pub fn by_rule(rule: &str, text: &str) -> Vec<Entry> {
+    let Ok(re) = regex::Regex::new(rule) else { return Vec::new() };
+    let found = text.lines().enumerate().filter(|(_, l)| l.len() < 2000).filter_map(|(i, l)| {
+        let c = re.captures(l)?;
+        let name = c.iter().skip(1).flatten().last().or(c.get(0))?.as_str().trim().to_string();
+        (!name.is_empty()).then(|| (name, l.trim().to_string(), i))
+    });
+    nest(found.collect(), &text.lines().collect::<Vec<_>>(), "")
 }
 
 /// `textDocument/documentSymbol` yanıtı; iç içe ya da düz liste olabilir.
@@ -190,6 +206,9 @@ mod tests {
             show("a.md", "# A\n## B\n```\n# yok\n```\n### C\n# D\n"),
             ["#A:0", " #B:1", "  #C:5", "#D:6"]
         );
+        let own = by_rule(r"^\s*(islev|tip)\s+(\w+)", "tip A\n  islev b\nislev c\n");
+        let own: Vec<_> = own.iter().map(|e| (e.name.as_str(), e.line, e.depth)).collect();
+        assert_eq!(own, [("A", 0, 0), ("b", 1, 1), ("c", 2, 0)]);
         assert!(scan("a.txt", "fn x() {}").is_empty() && scan("a.rs", "").is_empty());
     }
 

@@ -124,10 +124,12 @@ impl Shell {
             .collect();
         let dirty: Vec<(u64, Vec<String>)> =
             self.apps.iter().map(|(i, a)| (*i, a.dirty_names())).collect();
+        let runs = self.apps.iter().filter(|x| x.1.is_running()).count();
         let (theme, rev) = (self.apps[self.active].1.theme.id, self.apps[self.active].1.cfg_rev);
         for (i, a) in &mut self.apps {
             a.spaces.clone_from(&spaces);
             a.session.clone_from(&self.session);
+            a.other_runs = runs - usize::from(a.is_running());
             a.other_dirty =
                 dirty.iter().filter(|(k, _)| k != i).flat_map(|(_, v)| v.clone()).collect();
             if a.theme.id != theme {

@@ -10,10 +10,12 @@
 - line {}: `{}`\n	- Zeile {}: `{}`\n	- línea {}: `{}`\n	- ligne {} : `{}`\n	- linha {}: `{}`\n	- строка {}: `{}`\n	- 第 {} 行:`{}`\n	- {} 行目: `{}`\n
 -c and -s cannot be used together	-c und -s lassen sich nicht zusammen verwenden	-c y -s no se pueden usar a la vez	-c et -s ne peuvent pas être utilisés ensemble	-c e -s não podem ser usados juntos	-c и -s нельзя использовать вместе	-c 和 -s 不能同时使用	-c と -s は同時に使えません
 -s, --session NAME [FOLDER…]	-s, --session NAME [ORDNER…]	-s, --session NOMBRE [CARPETA…]	-s, --session NOM [DOSSIER…]	-s, --session NOME [PASTA…]	-s, --session ИМЯ [ПАПКА…]	-s, --session 名称 [文件夹…]	-s, --session 名前 [フォルダー…]
+.	,	,	,	,	,	.	.
 \n Binary file, no line differences.	\n Binärdatei, keine Zeilenunterschiede.	\n Archivo binario, sin diferencias por línea.	\n Fichier binaire, pas de différences par ligne.	\n Arquivo binário, sem diferenças por linha.	\n Двоичный файл, построчных различий нет.	\n 二进制文件,无逐行差异。	\n バイナリファイルのため行の差分はありません。
 A file with this name already exists	Eine Datei mit diesem Namen existiert bereits	Ya existe un archivo con este nombre	Un fichier porte déjà ce nom	Já existe um arquivo com este nome	Файл с таким именем уже есть	已存在同名文件	同じ名前のファイルがあります
 Add / remove the launcher, right-click menu and Tab completion	Starter, Kontextmenü und Tab-Vervollständigung hinzufügen / entfernen	Añade / quita el lanzador, el menú contextual y el autocompletado con Tab	Ajoute / retire le lanceur, le menu contextuel et la complétion par Tab	Adiciona / remove o atalho, o menu de contexto e o autocompletar com Tab	Добавить / убрать ярлык, контекстное меню и дополнение по Tab	添加 / 移除启动器、右键菜单和 Tab 补全	ランチャー、右クリックメニュー、Tab 補完を追加 / 削除
 Add a cursor	Cursor hinzufügen	Añadir un cursor	Ajouter un curseur	Adicionar um cursor	Добавить курсор	添加光标	カーソルを追加
+Add a language or tool…	Sprache oder Werkzeug hinzufügen…	Añadir un lenguaje o herramienta…	Ajouter un langage ou un outil…	Adicionar uma linguagem ou ferramenta…	Добавить язык или инструмент…	添加语言或工具…	言語やツールを追加…
 Add above	Darüber hinzufügen	Añadir arriba	Ajouter au-dessus	Adicionar acima	Добавить выше	在上方添加	上に追加
 Add below	Darunter hinzufügen	Añadir abajo	Ajouter en dessous	Adicionar abaixo	Добавить ниже	在下方添加	下に追加
 Add workspace	Arbeitsbereich hinzufügen	Añadir espacio de trabajo	Ajouter un espace de travail	Adicionar espaço de trabalho	Добавить рабочую область	添加工作区	ワークスペースを追加
@@ -25,18 +27,24 @@ All	Alle	Todo	Tout	Tudo	Все	全部	すべて
 Already installed with the package	Bereits mit dem Paket installiert	Ya instalado con el paquete	Déjà installé avec le paquet	Já instalado com o pacote	Уже установлено вместе с пакетом	已随软件包安装	パッケージと一緒にインストール済みです
 Already tidy, or the brackets do not balance; nothing changed	Bereits ordentlich oder Klammern unausgeglichen; nichts geändert	Ya está ordenado o los paréntesis no cuadran; sin cambios	Déjà en ordre, ou parenthèses non équilibrées ; rien n'a changé	Já está organizado ou os parênteses não fecham; nada mudou	Уже в порядке, либо скобки не сходятся; изменений нет	已经整齐,或括号不匹配;未作更改	すでに整っているか、括弧が対応していません。変更なし
 Alt+click	Alt+Klick	Alt+clic	Alt+clic	Alt+clique	Alt+щелчок	Alt+单击	Alt+クリック
+An example pack file is created and opened	Eine Beispieldatei wird erstellt und geöffnet	Se crea y abre un archivo de ejemplo	Un fichier d'exemple est créé et ouvert	Um arquivo de exemplo é criado e aberto	Будет создан и открыт пример файла	将创建并打开示例文件	サンプルファイルを作成して開きます
 Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	Спросить позже	稍后询问	後で確認
 binary	binär	binario	binaire	binário	двоичный	二进制	バイナリ
 Branch name	Branch-Name	Nombre de la rama	Nom de la branche	Nome da branch	Имя ветки	分支名称	ブランチ名
 Branch: {n}	Branch: {n}	Rama: {n}	Branche : {n}	Branch: {n}	Ветка: {n}	分支:{n}	ブランチ: {n}
+Build	Bauen	Compilar	Compiler	Compilar	Собрать	构建	ビルド
+Build and run	Bauen und ausführen	Compilar y ejecutar	Compiler et exécuter	Compilar e executar	Собрать и запустить	构建并运行	ビルドして実行
+Build and upload	Bauen und hochladen	Compilar y subir	Compiler et téléverser	Compilar e enviar	Собрать и загрузить	构建并上传	ビルドして書き込み
 Build the graph	Graph erstellen	Crear el grafo	Construire le graphe	Montar o grafo	Построить граф	构建关系图	グラフを作成
 Building the graph…	Graph wird erstellt…	Creando el grafo…	Construction du graphe…	Montando o grafo…	Построение графа…	正在构建关系图…	グラフを作成中…
 Cancel	Abbrechen	Cancelar	Annuler	Cancelar	Отмена	取消	キャンセル
 Changed ({})	Geändert ({})	Modificados ({})	Modifiés ({})	Alterados ({})	Изменено ({})	已更改 ({})	変更 ({})
 Changes discarded	Änderungen verworfen	Cambios descartados	Modifications abandonnées	Alterações descartadas	Изменения отменены	已放弃更改	変更を破棄しました
 Changes every use in the project	Ändert jede Verwendung im Projekt	Cambia todos los usos en el proyecto	Modifie toutes les utilisations du projet	Altera todos os usos no projeto	Меняет все вхождения в проекте	更改项目中的所有用法	プロジェクト内のすべての使用箇所を変更します
+Choose a command…	Befehl wählen…	Elegir un comando…	Choisir une commande…	Escolher um comando…	Выбрать команду…	选择命令…	コマンドを選択…
 Clear selection and extra cursors	Auswahl und zusätzliche Cursor entfernen	Quitar selección y cursores extra	Effacer la sélection et les curseurs en plus	Limpar seleção e cursores extras	Снять выделение и лишние курсоры	清除选择和多余光标	選択と追加カーソルを解除
 Click	Klick	Clic	Clic	Clique	Щелчок	单击	クリック
+Close it and quit	Schließen und beenden	Cerrarlo y salir	Le fermer et quitter	Fechar e sair	Закрыть и выйти	关闭并退出	閉じて終了
 Close tab	Tab schließen	Cerrar pestaña	Fermer l'onglet	Fechar aba	Закрыть вкладку	关闭标签页	タブを閉じる
 Close the tab	Tab schließen	Cerrar la pestaña	Fermer l'onglet	Fechar a aba	Закрыть вкладку	关闭标签页	タブを閉じる
 Close the workspace {n}?	Arbeitsbereich {n} schließen?	¿Cerrar el espacio de trabajo {n}?	Fermer l'espace de travail {n} ?	Fechar o espaço de trabalho {n}?	Закрыть рабочую область {n}?	关闭工作区 {n}?	ワークスペース {n} を閉じますか?
@@ -70,6 +78,7 @@ Could not read the settings file, using defaults: {}	Einstellungsdatei nicht les
 Could not rename: {}	Umbenennen fehlgeschlagen: {}	No se pudo renombrar: {}	Impossible de renommer : {}	Não foi possível renomear: {}	Не удалось переименовать: {}	无法重命名:{}	名前を変更できません: {}
 Could not revert: the file changed or its encoding does not fit	Zurücksetzen fehlgeschlagen: Datei geändert oder Kodierung passt nicht	No se pudo revertir: el archivo cambió o su codificación no sirve	Annulation impossible : le fichier a changé ou son encodage ne convient pas	Não foi possível reverter: o arquivo mudou ou a codificação não serve	Не удалось вернуть: файл изменился или кодировка не подходит	无法还原:文件已更改或编码不适用	元に戻せません: ファイルが変更されたか、文字コードが合いません
 Could not revert: {}	Zurücksetzen fehlgeschlagen: {}	No se pudo revertir: {}	Annulation impossible : {}	Não foi possível reverter: {}	Не удалось вернуть: {}	无法还原:{}	元に戻せません: {}
+Could not run: {e}	Konnte nicht ausgeführt werden: {e}	No se pudo ejecutar: {e}	Exécution impossible : {e}	Não foi possível executar: {e}	Не удалось запустить: {e}	无法运行:{e}	実行できませんでした: {e}
 Could not save the session: {}	Sitzung konnte nicht gespeichert werden: {}	No se pudo guardar la sesión: {}	Impossible d'enregistrer la session : {}	Não foi possível salvar a sessão: {}	Не удалось сохранить сеанс: {}	无法保存会话:{}	セッションを保存できませんでした: {}
 Could not save {name}: {}	{name} konnte nicht gespeichert werden: {}	No se pudo guardar {name}: {}	Impossible d'enregistrer {name} : {}	Não foi possível salvar {name}: {}	Не удалось сохранить {name}: {}	无法保存 {name}:{}	{name} を保存できません: {}
 Could not start the default program	Standardprogramm konnte nicht gestartet werden	No se pudo iniciar el programa predeterminado	Impossible de lancer le programme par défaut	Não foi possível iniciar o programa padrão	Не удалось запустить программу по умолчанию	无法启动默认程序	既定のプログラムを起動できません
@@ -101,11 +110,16 @@ Enter center · Space open	Enter zentrieren · Leertaste öffnen	Enter centrar �
 Enter confirms · Esc cancels	Enter bestätigt · Esc bricht ab	Enter confirma · Esc cancela	Entrée valide · Échap annule	Enter confirma · Esc cancela	Enter — да · Esc — отмена	Enter 确认 · Esc 取消	Enter 確定 · Esc 取消
 Enter diff · Space seen	Enter Diff · Leertaste gesehen	Enter diff · Espacio visto	Entrée diff · Espace vu	Enter diff · Espaço visto	Enter различия · Пробел просмотрено	Enter 差异 · 空格 已阅	Enter 差分 · Space 確認済み
 Enter open · Right click menu	Enter öffnen · Rechtsklick Menü	Enter abrir · Clic derecho menú	Entrée ouvrir · Clic droit menu	Enter abrir · Clique direito menu	Enter открыть · ПКМ меню	Enter 打开 · 右键 菜单	Enter 開く · 右クリック メニュー
+Enter runs it again	Enter startet erneut	Enter lo ejecuta de nuevo	Entrée relance	Enter executa de novo	Enter запустит снова	按 Enter 重新运行	Enter で再実行
 Everything is up to date	Alles ist aktuell	Todo está actualizado	Tout est à jour	Tudo está atualizado	Всё уже обновлено	全部已是最新	すべて最新です
+Exit code {code} · {time}	Exit-Code {code} · {time}	Código de salida {code} · {time}	Code de sortie {code} · {time}	Código de saída {code} · {time}	Код выхода {code} · {time}	退出代码 {code} · {time}	終了コード {code} · {time}
+File not found: {}	Datei nicht gefunden: {}	Archivo no encontrado: {}	Fichier introuvable : {}	Arquivo não encontrado: {}	Файл не найден: {}	找不到文件:{}	ファイルが見つかりません: {}
 FILE[:LINE[:COLUMN]]	DATEI[:ZEILE[:SPALTE]]	ARCHIVO[:LÍNEA[:COLUMNA]]	FICHIER[:LIGNE[:COLONNE]]	ARQUIVO[:LINHA[:COLUNA]]	ФАЙЛ[:СТРОКА[:СТОЛБЕЦ]]	文件[:行[:列]]	ファイル[:行[:列]]
 Files to scan: {}	Zu durchsuchende Dateien: {}	Archivos por analizar: {}	Fichiers à analyser : {}	Arquivos para analisar: {}	Файлов для анализа: {}	待扫描文件:{}	調べるファイル: {}
 Files: {}	Dateien: {}	Archivos: {}	Fichiers : {}	Arquivos: {}	Файлов: {}	文件:{}	ファイル: {}
+Filter or type a command	Filtern oder Befehl eingeben	Filtra o escribe un comando	Filtrez ou tapez une commande	Filtre ou digite um comando	Фильтр или команда	筛选或输入命令	絞り込みまたはコマンドを入力
 Filter · Delete removes	Filtern · Entf löscht	Filtrar · Supr elimina	Filtrer · Suppr supprime	Filtrar · Delete exclui	Фильтр · Delete удаляет	筛选 · Delete 删除	絞り込み · Delete で削除
+Finished · {time}	Fertig · {time}	Terminado · {time}	Terminé · {time}	Concluído · {time}	Готово · {time}	已完成 · {time}	完了 · {time}
 FOLDER	ORDNER	CARPETA	DOSSIER	PASTA	ПАПКА	文件夹	フォルダー
 Fetch	Fetch	Fetch	Fetch	Fetch	Fetch	Fetch	Fetch
 File changed on disk	Datei auf der Festplatte geändert	El archivo cambió en el disco	Fichier modifié sur le disque	O arquivo mudou no disco	Файл изменён на диске	文件在磁盘上已更改	ディスク上のファイルが変更されました
@@ -129,6 +143,7 @@ Find	Suche	Buscar	Chercher	Buscar	Поиск	查找	検索
 Fix structure (reindent)	Struktur korrigieren (neu einrücken)	Corregir estructura (sangría)	Corriger la structure (réindenter)	Corrigir estrutura (reindentar)	Исправить структуру (отступы)	修复结构(重新缩进)	構造を整える(再インデント)
 Fix structure	Struktur korrigieren	Corregir estructura	Corriger la structure	Corrigir estrutura	Исправить структуру	修复结构	構造を整える
 Folder not found: {}	Ordner nicht gefunden: {}	Carpeta no encontrada: {}	Dossier introuvable : {}	Pasta não encontrada: {}	Папка не найдена: {}	找不到文件夹:{}	フォルダーが見つかりません: {}
+Full path of the executable. Remembered for this project.	Vollständiger Pfad der ausführbaren Datei. Wird für dieses Projekt gemerkt.	Ruta completa del ejecutable. Se recuerda para este proyecto.	Chemin complet de l'exécutable. Mémorisé pour ce projet.	Caminho completo do executável. Lembrado para este projeto.	Полный путь к программе. Запоминается для этого проекта.	可执行文件的完整路径。会为此项目记住。	実行ファイルのフルパス。このプロジェクト用に記憶します。
 Full-screen menu (tall window)	Vollbildmenü (hohes Fenster)	Menú a pantalla completa (ventana vertical)	Menu plein écran (fenêtre verticale)	Menu em tela cheia (janela vertical)	Меню на весь экран (высокое окно)	全屏菜单(竖向窗口)	全画面メニュー (縦長ウィンドウ)
 Git	Git	Git	Git	Git	Git	Git	Git
 Go back	Zurück	Volver	Revenir	Voltar	Назад	返回	戻る
@@ -149,6 +164,7 @@ Indentation of this file	Einrückung dieser Datei	Sangría de este archivo	Inden
 Indentation type and width…	Art und Breite der Einrückung…	Tipo y ancho de sangría…	Type et largeur d'indentation…	Tipo e largura do recuo…	Тип и ширина отступа…	缩进类型和宽度…	インデントの種類と幅…
 Indent	Einrücken	Aumentar sangría	Augmenter le retrait	Aumentar recuo	Увеличить отступ	增加缩进	インデント
 Inside the program, F1 lists every shortcut.	Im Programm zeigt F1 alle Tastenkürzel.	Dentro del programa, F1 muestra todos los atajos.	Dans le programme, F1 liste tous les raccourcis.	Dentro do programa, F1 lista todos os atalhos.	В программе F1 показывает все сочетания клавиш.	在程序中按 F1 可查看全部快捷键。	プログラム内で F1 を押すと全ショートカットを表示します。
+Install on the device	Auf dem Gerät installieren	Instalar en el dispositivo	Installer sur l'appareil	Instalar no dispositivo	Установить на устройство	安装到设备	端末にインストール
 Invalid regular expression	Ungültiger regulärer Ausdruck	Expresión regular no válida	Expression régulière invalide	Expressão regular inválida	Неверное регулярное выражение	正则表达式无效	正規表現が正しくありません
 JSON error, line {}, column {}:\n{e}	JSON-Fehler, Zeile {}, Spalte {}:\n{e}	Error de JSON, línea {}, columna {}:\n{e}	Erreur JSON, ligne {}, colonne {} :\n{e}	Erro de JSON, linha {}, coluna {}:\n{e}	Ошибка JSON, строка {}, столбец {}:\n{e}	JSON 错误,第 {} 行第 {} 列:\n{e}	JSON エラー、{} 行 {} 列:\n{e}
 Keeping your text. Saving will overwrite the version on disk.	Dein Text bleibt. Speichern überschreibt die Version auf der Festplatte.	Se conserva tu texto. Al guardar se sobrescribirá la versión del disco.	Votre texte est gardé. Enregistrer écrasera la version du disque.	Seu texto foi mantido. Salvar vai sobrescrever a versão do disco.	Ваш текст сохранён в редакторе. Запись заменит версию на диске.	保留你的文本。保存时会覆盖磁盘上的版本。	あなたの文章を残します。保存するとディスク上の版を上書きします。
@@ -183,6 +199,7 @@ Move right	Nach rechts verschieben	Mover a la derecha	Déplacer à droite	Mover 
 Move the cursor; double click selects a word, triple click a line	Cursor setzen; Doppelklick wählt ein Wort, Dreifachklick eine Zeile	Mueve el cursor; doble clic selecciona palabra, triple clic línea	Placer le curseur ; double clic : mot, triple clic : ligne	Move o cursor; duplo clique seleciona palavra, triplo a linha	Поставить курсор; двойной щелчок — слово, тройной — строка	移动光标;双击选中单词,三击选中整行	カーソル移動。ダブルクリックで単語、トリプルで行を選択
 Move to the other pane	In den anderen Bereich verschieben	Mover al otro panel	Déplacer vers l'autre volet	Mover para o outro painel	Переместить в другую область	移到另一窗格	もう一方のペインへ移動
 Multi-cursor	Mehrfachcursor	Multicursor	Multicurseur	Multicursor	Мультикурсор	多光标	マルチカーソル
+Name of the language or tool	Name der Sprache oder des Werkzeugs	Nombre del lenguaje o herramienta	Nom du langage ou de l'outil	Nome da linguagem ou ferramenta	Название языка или инструмента	语言或工具的名称	言語またはツールの名前
 New file	Neue Datei	Archivo nuevo	Nouveau fichier	Novo arquivo	Новый файл	新建文件	新規ファイル
 New file…	Neue Datei…	Archivo nuevo…	Nouveau fichier…	Novo arquivo…	Новый файл…	新建文件…	新規ファイル…
 New folder	Neuer Ordner	Carpeta nueva	Nouveau dossier	Nova pasta	Новая папка	新建文件夹	新規フォルダー
@@ -214,6 +231,7 @@ No results	Keine Ergebnisse	Sin resultados	Aucun résultat	Sem resultados	Нич
 No saved sessions. Create one with File > Save session.	Keine gespeicherten Sitzungen. Erstelle eine mit Datei > Sitzung speichern.	No hay sesiones guardadas. Crea una con Archivo > Guardar sesión.	Aucune session enregistrée. Créez-en une avec Fichier > Enregistrer la session.	Nenhuma sessão salva. Crie uma em Arquivo > Salvar sessão.	Нет сохранённых сеансов. Создайте через Файл > Сохранить сеанс.	没有已保存的会话。可通过 文件 > 保存会话 创建。	保存済みセッションはありません。ファイル > セッションを保存 で作成できます。
 No saved sessions\n	Keine gespeicherten Sitzungen\n	No hay sesiones guardadas\n	Aucune session enregistrée\n	Nenhuma sessão salva\n	Нет сохранённых сеансов\n	没有已保存的会话\n	保存済みセッションはありません\n
 No uses found	Keine Verwendungen gefunden	No se encontraron usos	Aucune utilisation trouvée	Nenhum uso encontrado	Использования не найдены	未找到用法	使用箇所が見つかりません
+not installed	nicht installiert	no instalado	non installé	não instalado	не установлено	未安装	未インストール
 not supported on this system	auf diesem System nicht unterstützt	no compatible con este sistema	non pris en charge sur ce système	não compatível com este sistema	не поддерживается в этой системе	此系统不支持	このシステムでは使えません
 Nothing staged. Use the + next to a changed file.	Nichts vorgemerkt. Nutze das + neben einer geänderten Datei.	Nada preparado. Usa el + junto a un archivo modificado.	Rien d'indexé. Utilisez le + à côté d'un fichier modifié.	Nada preparado. Use o + ao lado de um arquivo alterado.	Ничего не подготовлено. Нажмите + рядом с изменённым файлом.	没有暂存内容。请点击已更改文件旁的 +。	ステージ済みのファイルがありません。変更ファイル横の + を使ってください。
 No	Nein	No	Non	Não	Нет	否	いいえ
@@ -223,6 +241,7 @@ On disk	Festplatte	La del disco	Sur disque	No disco	На диске	磁盘上的
 Open a file	Öffne eine Datei	Abre un archivo	Ouvrez un fichier	Abra um arquivo	Откройте файл	打开一个文件	ファイルを開いてください
 Open a file from the project first	Öffne zuerst eine Datei aus dem Projekt	Primero abre un archivo del proyecto	Ouvrez d'abord un fichier du projet	Primeiro abra um arquivo do projeto	Сначала откройте файл проекта	请先打开项目中的文件	先にプロジェクトのファイルを開いてください
 Open a file from the project	Öffne eine Datei aus dem Projekt	Abre un archivo del proyecto	Ouvrez un fichier du projet	Abra um arquivo do projeto	Откройте файл проекта	请打开项目中的文件	プロジェクトのファイルを開いてください
+Open a file or folder first	Öffne zuerst eine Datei oder einen Ordner	Abre primero un archivo o carpeta	Ouvrez d'abord un fichier ou un dossier	Abra primeiro um arquivo ou pasta	Сначала откройте файл или папку	请先打开文件或文件夹	先にファイルかフォルダーを開いてください
 Open a menu	Menü öffnen	Abrir un menú	Ouvrir un menu	Abrir um menu	Открыть меню	打开菜单	メニューを開く
 Open a named session, or create it from the given folders	Benannte Sitzung öffnen oder aus den angegebenen Ordnern erstellen	Abre una sesión con nombre o la crea con las carpetas indicadas	Ouvre une session nommée ou la crée avec les dossiers donnés	Abre uma sessão nomeada ou a cria com as pastas informadas	Открыть именованный сеанс или создать его из указанных папок	打开指定名称的会话,或用给定文件夹创建	名前付きセッションを開く。なければ指定フォルダーで作成
 Open a workspace first	Öffne zuerst einen Arbeitsbereich	Abre primero un espacio de trabajo	Ouvrez d'abord un espace de travail	Abra primeiro um espaço de trabalho	Сначала откройте рабочую область	请先打开一个工作区	先にワークスペースを開いてください
@@ -232,6 +251,7 @@ Open folders as workspaces	Ordner als Arbeitsbereiche öffnen	Abre carpetas como
 Open folder	Ordner öffnen	Abrir carpeta	Ouvrir un dossier	Abrir pasta	Открыть папку	打开文件夹	フォルダーを開く
 Open in browser	Im Browser öffnen	Abrir en el navegador	Ouvrir dans le navigateur	Abrir no navegador	Открыть в браузере	在浏览器中打开	ブラウザーで開く
 Open in default program	Mit Standardprogramm öffnen	Abrir con el programa predeterminado	Ouvrir avec le programme par défaut	Abrir no programa padrão	Открыть в программе по умолчанию	用默认程序打开	既定のプログラムで開く
+Open in the editor	Im Editor öffnen	Abrir en el editor	Ouvrir dans l'éditeur	Abrir no editor	Открыть в редакторе	在编辑器中打开	エディターで開く
 Open just this file	Nur diese Datei öffnen	Abre solo este archivo	Ouvre uniquement ce fichier	Abre somente este arquivo	Открыть только этот файл	仅打开此文件	このファイルだけを開く
 Open session	Sitzung öffnen	Abrir sesión	Ouvrir une session	Abrir sessão	Открыть сеанс	打开会话	セッションを開く
 Open session…	Sitzung öffnen…	Abrir sesión…	Ouvrir une session…	Abrir sessão…	Открыть сеанс…	打开会话…	セッションを開く…
@@ -251,6 +271,7 @@ Panel	Panel	Panel	Panneau	Painel	Панель	面板	パネル
 Paste AI context into terminal	KI-Kontext ins Terminal einfügen	Pegar contexto para IA en la terminal	Coller le contexte IA dans le terminal	Colar contexto para IA no terminal	Вставить контекст для ИИ в терминал	将 AI 上下文粘贴到终端	AI 用コンテキストをターミナルに貼り付け
 Paste into terminal	Ins Terminal einfügen	Pegar en la terminal	Coller dans le terminal	Colar no terminal	Вставить в терминал	粘贴到终端	ターミナルに貼り付け
 Paste	Einfügen	Pegar	Coller	Colar	Вставить	粘贴	貼り付け
+Path to {}	Pfad zu {}	Ruta de {}	Chemin de {}	Caminho de {}	Путь к {}	{} 的路径	{} のパス
 Pick a branch or type a new name	Branch wählen oder neuen Namen eingeben	Elige una rama o escribe un nombre nuevo	Choisissez une branche ou tapez un nouveau nom	Escolha uma branch ou digite um novo nome	Выберите ветку или введите новое имя	选择分支或输入新名称	ブランチを選ぶか新しい名前を入力
 Plain text	Klartext	Texto sin formato	Texte brut	Texto simples	Простой текст	纯文本	プレーンテキスト
 Preview works for Markdown, HTML, CSV, JSON and images	Die Vorschau unterstützt Markdown, HTML, CSV, JSON und Bilder	La vista previa admite Markdown, HTML, CSV, JSON e imágenes	L'aperçu prend en charge Markdown, HTML, CSV, JSON et les images	A visualização funciona com Markdown, HTML, CSV, JSON e imagens	Просмотр работает для Markdown, HTML, CSV, JSON и изображений	预览支持 Markdown、HTML、CSV、JSON 和图片	プレビューは Markdown、HTML、CSV、JSON、画像に対応しています
@@ -282,10 +303,16 @@ Restore	Wiederherstellen	Restaurar	Restaurer	Restaurar	Восстановить	
 Revert (g)	Zurücksetzen (g)	Revertir (g)	Annuler (g)	Reverter (g)	Вернуть (g)	还原 (g)	元に戻す (g)
 Right click	Rechtsklick	Clic derecho	Clic droit	Clique direito	Правая кнопка	右键单击	右クリック
 Right	Rechts	Derecha	Droite	Direita	Вправо	右	右
+Run	Ausführen	Ejecutar	Exécuter	Executar	Запуск	运行	実行
 Run in terminal	Im Terminal ausführen	Ejecutar en la terminal	Exécuter dans le terminal	Executar no terminal	Выполнить в терминале	在终端中运行	ターミナルで実行
+Run the game	Spiel starten	Ejecutar el juego	Lancer le jeu	Executar o jogo	Запустить игру	运行游戏	ゲームを実行
+Run this command: {t}	Diesen Befehl ausführen: {t}	Ejecutar este comando: {t}	Exécuter cette commande : {t}	Executar este comando: {t}	Выполнить команду: {t}	运行此命令:{t}	このコマンドを実行: {t}
+Run without saving	Ohne Speichern ausführen	Ejecutar sin guardar	Exécuter sans enregistrer	Executar sem salvar	Запустить без сохранения	不保存直接运行	保存せずに実行
+Run: {}	Ausführen: {}	Ejecutar: {}	Exécuter : {}	Executar: {}	Запуск: {}	运行:{}	実行: {}
 Save all	Alles speichern	Guardar todo	Tout enregistrer	Salvar tudo	Сохранить всё	全部保存	すべて保存
 Save and close	Speichern und schließen	Guardar y cerrar	Enregistrer et fermer	Salvar e fechar	Сохранить и закрыть	保存并关闭	保存して閉じる
 Save and quit	Speichern und beenden	Guardar y salir	Enregistrer et quitter	Salvar e sair	Сохранить и выйти	保存并退出	保存して終了
+Save and run	Speichern und ausführen	Guardar y ejecutar	Enregistrer et exécuter	Salvar e executar	Сохранить и запустить	保存并运行	保存して実行
 Save and switch	Speichern und wechseln	Guardar y cambiar	Enregistrer et changer	Salvar e trocar	Сохранить и перейти	保存并切换	保存して切り替え
 Save as UTF-8	Als UTF-8 speichern	Guardar como UTF-8	Enregistrer en UTF-8	Salvar como UTF-8	Сохранить в UTF-8	保存为 UTF-8	UTF-8 で保存
 Save as	Speichern unter	Guardar como	Enregistrer sous	Salvar como	Сохранить как	另存为	名前を付けて保存
@@ -300,9 +327,11 @@ Search	Suche	Búsqueda	Recherche	Busca	Поиск	搜索	検索
 Select all	Alles auswählen	Seleccionar todo	Tout sélectionner	Selecionar tudo	Выделить всё	全选	すべて選択
 Select and copy text in the terminal	Text im Terminal auswählen und kopieren	Seleccionar y copiar texto en la terminal	Sélectionner et copier du texte dans le terminal	Selecionar e copiar texto no terminal	Выделить и скопировать текст в терминале	在终端中选择并复制文本	ターミナルの文字列を選択してコピー
 Select	Auswahl	Selección	Sélection	Seleção	Выделение	选择	選択
+Serial monitor	Serieller Monitor	Monitor serie	Moniteur série	Monitor serial	Монитор порта	串口监视器	シリアルモニター
 Session name	Name der Sitzung	Nombre de la sesión	Nom de la session	Nome da sessão	Имя сеанса	会话名称	セッション名
 Session: {name}	Sitzung: {name}	Sesión: {name}	Session : {name}	Sessão: {name}	Сеанс: {name}	会话:{name}	セッション: {name}
 Sessions	Sitzungen	Sesiones	Sessions	Sessões	Сеансы	会话	セッション
+Set the program path: {}…	Programmpfad angeben: {}…	Indicar la ruta del programa: {}…	Indiquer le chemin du programme : {}…	Informar o caminho do programa: {}…	Указать путь к программе: {}…	设置程序路径:{}…	プログラムのパスを指定: {}…
 Settings applied	Einstellungen übernommen	Ajustes aplicados	Réglages appliqués	Configurações aplicadas	Настройки применены	设置已应用	設定を適用しました
 Settings file: {}	Einstellungsdatei: {}	Archivo de ajustes: {}	Fichier de réglages : {}	Arquivo de configurações: {}	Файл настроек: {}	设置文件:{}	設定ファイル: {}
 Shift+drag	Umschalt+Ziehen	Mayús+arrastrar	Maj+glisser	Shift+arrastar	Shift+перетаскивание	Shift+拖动	Shift+ドラッグ
@@ -320,6 +349,8 @@ Spaces	Leerzeichen	Espacios	Espaces	Espaços	Пробелы	空格	スペース
 Split / join	Teilen / zusammenführen	Dividir / unir	Diviser / réunir	Dividir / unir	Разделить / объединить	拆分 / 合并	分割 / 結合
 Stage (h)	Vormerken (h)	Preparar (h)	Indexer (h)	Preparar (h)	Подготовить (h)	暂存 (h)	ステージ (h)
 Staged ({})	Vorgemerkt ({})	Preparados ({})	Indexés ({})	Preparados ({})	Подготовлено ({})	已暂存 ({})	ステージ済み ({})
+Start / stop the project	Projekt starten / stoppen	Iniciar / detener el proyecto	Lancer / arrêter le projet	Iniciar / parar o projeto	Запустить / остановить проект	启动 / 停止项目	プロジェクトを実行 / 停止
+Start the game with the mod	Spiel mit der Mod starten	Iniciar el juego con el mod	Lancer le jeu avec le mod	Iniciar o jogo com o mod	Запустить игру с модом	带模组启动游戏	MOD 入りでゲームを起動
 Structure fixed	Struktur korrigiert	Estructura corregida	Structure corrigée	Estrutura corrigida	Структура исправлена	结构已修复	構造を整えました
 Structure is already tidy	Struktur ist bereits ordentlich	La estructura ya está ordenada	La structure est déjà en ordre	A estrutura já está organizada	Структура уже в порядке	结构已经整齐	構造はすでに整っています
 Subfolders are fine: src/new.rs	Unterordner sind möglich: src/neu.rs	Se admiten subcarpetas: src/nuevo.rs	Sous-dossiers acceptés : src/nouveau.rs	Subpastas são aceitas: src/novo.rs	Можно с подпапками: src/new.rs	可包含子文件夹:src/new.rs	サブフォルダーも可: src/new.rs
@@ -341,14 +372,17 @@ The old version could not be decoded, so this hunk cannot be reverted	Die alte V
 The previous Git action is still running	Die vorherige Git-Aktion läuft noch	La acción de Git anterior sigue en curso	L'action Git précédente est encore en cours	A ação anterior do Git ainda está em andamento	Предыдущее действие Git ещё выполняется	上一个 Git 操作仍在运行	前の Git 操作がまだ実行中です
 The previous session ended with unsaved text:\n{}	Die letzte Sitzung endete mit ungespeichertem Text:\n{}	La sesión anterior terminó con texto sin guardar:\n{}	La session précédente s'est terminée avec du texte non enregistré :\n{}	A sessão anterior terminou com texto não salvo:\n{}	Прошлый сеанс завершился с несохранённым текстом:\n{}	上次会话结束时有未保存的文本:\n{}	前回のセッションに未保存の文章があります:\n{}
 The program in the terminal does not support bracketed paste.\n{n} lines will run one by one.	Das Programm im Terminal unterstützt kein Einfügen als Block.\n{n} Zeilen werden einzeln ausgeführt.	El programa de la terminal no admite pegado en bloque.\nSe ejecutarán {n} líneas una por una.	Le programme du terminal n'accepte pas le collage en bloc.\n{n} lignes seront exécutées une à une.	O programa no terminal não aceita colagem em bloco.\n{n} linhas serão executadas uma a uma.	Программа в терминале не поддерживает блочную вставку.\nСтроки ({n}) выполнятся по одной.	终端中的程序不支持整段粘贴。\n{n} 行将逐行执行。	ターミナルのプログラムは一括貼り付けに対応していません。\n{n} 行が 1 行ずつ実行されます。
+The program started with ▶ is still running. Quitting closes it too.	Das mit ▶ gestartete Programm läuft noch. Beim Beenden wird es geschlossen.	El programa iniciado con ▶ sigue en marcha. Al salir se cerrará.	Le programme lancé avec ▶ tourne encore. Quitter le fermera aussi.	O programa iniciado com ▶ ainda está rodando. Sair também o fecha.	Программа, запущенная через ▶, ещё работает. При выходе она закроется.	用 ▶ 启动的程序仍在运行。退出时也会关闭它。	▶ で起動したプログラムが実行中です。終了すると一緒に閉じます。
 The second table line must be a separator: |---|---|	Die zweite Tabellenzeile muss ein Trenner sein: |---|---|	La segunda línea de la tabla debe ser un separador: |---|---|	La deuxième ligne du tableau doit être un séparateur : |---|---|	A segunda linha da tabela deve ser um separador: |---|---|	Вторая строка таблицы должна быть разделителем: |---|---|	表格第二行必须是分隔行:|---|---|	表の 2 行目は区切り行にしてください: |---|---|
 the session name is missing	der Name der Sitzung fehlt	falta el nombre de la sesión	le nom de la session manque	falta o nome da sessão	не указано имя сеанса	缺少会话名称	セッション名がありません
 The terminal program does not support bracketed paste. Context is on the clipboard (~{n} tokens).	Das Terminalprogramm unterstützt kein Einfügen als Block. Der Kontext ist in der Zwischenablage (~{n} Tokens).	El programa de la terminal no admite pegado en bloque. El contexto está en el portapapeles (~{n} tokens).	Le programme du terminal n'accepte pas le collage en bloc. Le contexte est dans le presse-papiers (~{n} tokens).	O programa do terminal não aceita colagem em bloco. O contexto está na área de transferência (~{n} tokens).	Программа в терминале не поддерживает блочную вставку. Контекст в буфере обмена (~{n} токенов).	终端程序不支持整段粘贴。上下文已在剪贴板中(约 {n} 个 token)。	ターミナルのプログラムは一括貼り付けに対応していません。コンテキストはクリップボードにあります(約 {n} トークン)。
 Theme	Design	Tema	Thème	Tema	Тема	主题	テーマ
 Theme…	Design…	Tema…	Thème…	Tema…	Тема…	主题…	テーマ…
+There are unsaved files:\n{}	Es gibt ungespeicherte Dateien:\n{}	Hay archivos sin guardar:\n{}	Des fichiers ne sont pas enregistrés :\n{}	Há arquivos não salvos:\n{}	Есть несохранённые файлы:\n{}	有未保存的文件:\n{}	未保存のファイルがあります:\n{}
 There is already a session named {name}.	Es gibt bereits eine Sitzung namens {name}.	Ya existe una sesión llamada {name}.	Une session nommée {name} existe déjà.	Já existe uma sessão chamada {name}.	Сеанс с именем {name} уже есть.	已存在名为 {name} 的会话。	{name} という名前のセッションは既にあります。
 There is no saved window	Es gibt kein gespeichertes Fenster	No hay ninguna ventana guardada	Aucune fenêtre enregistrée	Não há janela salva	Нет сохранённого окна	没有已保存的窗口	保存済みのウィンドウはありません
 There is no session named {n}	Es gibt keine Sitzung namens {n}	No hay ninguna sesión llamada {n}	Aucune session nommée {n}	Não há sessão chamada {n}	Нет сеанса с именем {n}	没有名为 {n} 的会话	{n} という名前のセッションはありません
+This command needs an open file	Dieser Befehl braucht eine offene Datei	Este comando necesita un archivo abierto	Cette commande nécessite un fichier ouvert	Este comando precisa de um arquivo aberto	Этой команде нужен открытый файл	此命令需要打开一个文件	このコマンドには開いたファイルが必要です
 This file is open read-only	Diese Datei ist schreibgeschützt geöffnet	Este archivo está abierto en solo lectura	Ce fichier est ouvert en lecture seule	Este arquivo está aberto somente para leitura	Файл открыт только для чтения	此文件以只读方式打开	このファイルは読み取り専用です
 This is not a Git repository.	Dies ist kein Git-Repository.	Esto no es un repositorio Git.	Ce n'est pas un dépôt Git.	Isto não é um repositório Git.	Это не репозиторий Git.	这不是 Git 仓库。	Git リポジトリではありません。
 This is not a Git repository	Dies ist kein Git-Repository	Esto no es un repositorio Git	Ce n'est pas un dépôt Git	Isto não é um repositório Git	Это не репозиторий Git	这不是 Git 仓库	Git リポジトリではありません
@@ -449,6 +483,7 @@ yont	yont	yont	yont	yont	yont	yont	yont
 {name} is already open	{name} ist bereits geöffnet	{name} ya está abierta	{name} est déjà ouverte	{name} já está aberta	{name} уже открыт	{name} 已打开	{name} は既に開いています
 {name} is not saved.	{name} ist nicht gespeichert.	{name} no está guardado.	{name} n'est pas enregistré.	{name} não foi salvo.	{name} не сохранён.	{name} 未保存。	{name} は保存されていません。
 {name} saved	{name} gespeichert	{name} guardado	{name} enregistré	{name} salvo	{name} сохранён	已保存 {name}	{name} を保存しました
+{name}: `name` is missing	{name}: `name` fehlt	{name}: falta `name`	{name} : `name` manque	{name}: falta `name`	{name}: не указано `name`	{name}:缺少 `name`	{name}: `name` がありません
 {name}: not saved because its encoding could not be read exactly. Use "Save as" instead.	{name}: nicht gespeichert, da die Kodierung nicht exakt lesbar war. Nutze „Speichern unter“.	{name}: no se guardó porque su codificación no se leyó con exactitud. Usa «Guardar como».	{name} : non enregistré, son encodage n'a pas pu être lu exactement. Utilisez « Enregistrer sous ».	{name}: não foi salvo porque a codificação não pôde ser lida com exatidão. Use "Salvar como".	{name}: не сохранён, кодировка прочитана неточно. Используйте «Сохранить как».	{name}:编码无法准确读取,因此未保存。请使用“另存为”。	{name}: 文字コードを正確に読めなかったため保存していません。「名前を付けて保存」を使ってください。
 {n} changes in {k} files	{n} Änderungen in {k} Dateien	{n} cambios en {k} archivos	{n} modifications dans {k} fichiers	{n} alterações em {k} arquivos	Изменений: {n}, файлов: {k}	{k} 个文件中有 {n} 处更改	{k} 個のファイルで {n} 件変更
 {n} cursors{s}	{n} Cursor{s}	{n} cursores{s}	{n} curseurs{s}	{n} cursores{s}	курсоров: {n}{s}	{n} 个光标{s}	カーソル {n}{s}
@@ -471,6 +506,7 @@ Changed files: {}	{} Dateien geändert	{} archivos cambiados	{} fichiers modifi�
 {} min	{} min	{} min	{} min	{} min	{} мин	{} 分钟	{} 分
 {} months	{} Monate	{} meses	{} mois	{} meses	{} мес.	{} 个月	{} か月
 {} results in {n} files{limit}	{} Ergebnisse in {n} Dateien{limit}	{} resultados en {n} archivos{limit}	{} résultats dans {n} fichiers{limit}	{} resultados em {n} arquivos{limit}	Результатов: {}, файлов: {n}{limit}	{n} 个文件中有 {} 个结果{limit}	{n} 個のファイルに {} 件{limit}
+{} s	{} s	{} s	{} s	{} s	{} с	{} 秒	{} 秒
 {} stopped 3 times and will not be restarted	{} wurde 3-mal beendet und wird nicht neu gestartet	{} se detuvo 3 veces y no se reiniciará	{} s'est arrêté 3 fois et ne sera pas relancé	{} parou 3 vezes e não será reiniciado	{} остановился 3 раза и больше не запустится	{} 已停止 3 次,不会再重启	{} が 3 回停止したため、再起動しません
 {} unsaved files:\n{}	{} ungespeicherte Dateien:\n{}	{} archivos sin guardar:\n{}	{} fichiers non enregistrés :\n{}	{} arquivos não salvos:\n{}	Несохранённых файлов: {}\n{}	{} 个未保存的文件:\n{}	未保存のファイル {} 個:\n{}
 {} years	{} Jahre	{} años	{} ans	{} anos	{} г.	{} 年	{} 年

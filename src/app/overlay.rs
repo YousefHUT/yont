@@ -32,6 +32,8 @@ pub enum Kind {
     Folders,
     /// Delete tuşu seçili oturumu siler.
     Sessions,
+    /// Listede olmayan metin komut olarak çalıştırılır.
+    Run,
 }
 
 pub struct Picker {
@@ -58,6 +60,9 @@ pub enum Ask {
     RenamePath(PathBuf),
     RenameSymbol,
     SessionName,
+    /// Aracın yolu; seçenek sırasıyla.
+    Program(usize),
+    PackName,
 }
 
 pub struct Prompt {
@@ -139,6 +144,19 @@ impl Picker {
                 &q,
             ),
             Kind::Folders => pick(&self.items, &q),
+            Kind::Run => {
+                let mut v = pick(&self.items, &q);
+                let t = q.trim();
+                if !t.is_empty() && !self.items.iter().any(|i| i.label == t) {
+                    let row = Item::new(
+                        f!("Bu komutu çalıştır: {t}", "Run this command: {t}"; t),
+                        "",
+                        Act::RunCustom(t.into()),
+                    );
+                    v.push((row, Vec::new()));
+                }
+                v
+            }
             Kind::Branches => {
                 let mut v = pick(&self.items, &q);
                 let name = q.trim().replace(' ', "-");

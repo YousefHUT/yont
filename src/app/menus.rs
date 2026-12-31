@@ -120,7 +120,7 @@ impl App {
                 if !self.empty {
                     v.push(e(C::SaveSession));
                 }
-                v.extend([sep(), e(C::OpenConfig), e(C::CloseTab), e(C::Quit)]);
+                v.extend([sep(), e(C::AddLanguage), e(C::OpenConfig), e(C::CloseTab), e(C::Quit)]);
                 v
             }
             1 => vec![

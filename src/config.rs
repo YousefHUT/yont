@@ -261,6 +261,10 @@ pub struct State {
     /// Dikey pencerede editörün altındaki panelin boyu.
     pub panel_height: Option<u16>,
     pub full_menu: Option<bool>,
+    /// Çalıştır düğmesinin proje başına hatırladığı komut.
+    pub runs: BTreeMap<PathBuf, crate::app::run::Saved>,
+    /// Araçların elle girilmiş yolları.
+    pub programs: BTreeMap<String, PathBuf>,
     /// Masaüstü kurulumunun yapıldığı sürüm; 0 ise hiç yapılmadı.
     pub setup: u32,
     pub theme: Option<String>,

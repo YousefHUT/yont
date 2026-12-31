@@ -179,6 +179,17 @@ impl App {
             }
             C::Quit => self.ask_quit(),
             C::Help => self.help(),
+            C::Run => self.run_button(),
+            C::RunPick => self.run_choose_again(),
+            C::AddLanguage => self.prompt(
+                s!("Dilin veya aracın adı", "Name of the language or tool"),
+                "",
+                Ask::PackName,
+                s!(
+                    "Örnek bir paket dosyası oluşturulup açılır",
+                    "An example pack file is created and opened"
+                ),
+            ),
             C::OpenConfig => {
                 let p = crate::config::config_path();
                 if !p.exists()
@@ -291,9 +302,12 @@ impl App {
                 self.paste(&s);
             }
             C::ToggleComment => {
+                let ext =
+                    self.current_path().map(|p| crate::document::ext_of(&p)).unwrap_or_default();
+                let own = self.pack_for(&ext).and_then(|p| p.yorum.clone());
+                let token = own.unwrap_or_else(|| comment_token(&ext).into());
                 if let Some(d) = self.editable() {
-                    let t = comment_token(&d.d.ext());
-                    d.d.buffer.toggle_comment(t);
+                    d.d.buffer.toggle_comment(&token);
                     self.edited();
                 }
             }
@@ -792,7 +806,7 @@ impl App {
                     for c in self.lsp.values_mut() {
                         c.saved(&p);
                     }
-                    if p == crate::config::config_path() {
+                    if p == crate::config::config_path() || crate::packs::is_pack(&p) {
                         self.reload_config();
                     } else {
                         self.say(Level::Good, f!("{name} kaydedildi", "{name} saved"; name));
@@ -867,9 +881,22 @@ impl App {
     pub fn ask_quit(&mut self) {
         let mut v = self.dirty_names();
         v.extend(self.other_dirty.iter().cloned());
-        if v.is_empty() {
+        let runs = usize::from(self.is_running()) + self.other_runs;
+        if v.is_empty() && runs == 0 {
             self.quit = true;
             return;
+        }
+        if v.is_empty() {
+            return self.confirm(
+                s!(
+                    "▶ ile başlatılan program hâlâ çalışıyor. Çıkarsan o da kapanır.",
+                    "The program started with ▶ is still running. Quitting closes it too."
+                ),
+                vec![
+                    (s!("Vazgeç", "Cancel"), Act::None),
+                    (s!("Kapat ve çık", "Close it and quit"), Act::ForceQuit),
+                ],
+            );
         }
         self.confirm(
             f!(
@@ -2559,6 +2586,10 @@ impl App {
                     },
                 );
             }
+            Act::RunChoice(i) => self.run_choice(i),
+            Act::RunCustom(c) => self.run_custom(c),
+            Act::RunProgram(i) => self.run_ask_program(i),
+            Act::RunGo(save) => self.run_go(save),
             Act::CommitFile(i) => self.commit_file(i),
             Act::Goto(l) => {
                 // Önizleme önündeyken kaynağı açılır.
@@ -2645,8 +2676,7 @@ impl App {
             }
             Act::TermClose(i) => {
                 if i < self.terms.len() {
-                    let id = self.terms[i].id;
-                    self.handle(Msg::TermExit { id });
+                    self.drop_term(self.terms[i].id);
                 }
             }
             Act::ToggleCase | Act::ToggleRegex => {
@@ -2874,6 +2904,11 @@ impl App {
                 let p = full(self, &self.root.clone());
                 self.open(&p, None);
             }
+            Ask::PackName => self.new_pack(t),
+            Ask::Program(i) => {
+                let p = full(self, &self.root.clone());
+                self.run_set_program(i, p);
+            }
             Ask::SessionName => self.act(Act::SaveSession(t.into(), false)),
             Ask::Line => {
                 let mut v = t.split([':', ',']).map(|n| n.trim().parse::<usize>());
@@ -2984,10 +3019,21 @@ impl App {
             }
         }
         d.d.path = Some(p);
-        let first = d.d.buffer.line(0);
-        d.syntax = syntax::syntax_for(d.d.path.as_deref(), &first).map(|s| s.name.as_str());
         d.lsp_at = 0;
         let id = d.d.id;
+        self.refresh_syntax(id);
+        self.load_base(id);
+        self.lsp_open(id);
+    }
+
+    /// Sözdizimini yoldan yeniden bulur ve belgeyi baştan renklendirir.
+    pub fn refresh_syntax(&mut self, id: u64) {
+        let Some(d) = self.docs.iter_mut().find(|d| d.d.id == id) else { return };
+        if d.d.buffer.rope().len_bytes() > syntax::MAX_BYTES {
+            return;
+        }
+        let first = d.d.buffer.line(0);
+        d.syntax = syntax::syntax_for(d.d.path.as_deref(), &first).map(|s| s.name.as_str());
         if let Some(s) = d.syntax {
             let view = 0..d.hl_view.end.max(80);
             self.high.send(Req::Update {
@@ -2999,8 +3045,6 @@ impl App {
                 view,
             });
         }
-        self.load_base(id);
-        self.lsp_open(id);
     }
 
     fn save_as(&mut self, id: u64, p: PathBuf, close: bool) {

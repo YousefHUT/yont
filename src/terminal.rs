@@ -116,6 +116,8 @@ pub struct Terminal {
     size: (u16, u16),
     pub title: String,
     pub exited: bool,
+    /// Programın değiştiremediği sekme adı.
+    pub fixed: Option<String>,
     /// Fareyle seçim: (satır, sütun) uçları, ekran koordinatında.
     pub selection: Option<((u16, u16), (u16, u16))>,
 }
@@ -173,8 +175,8 @@ impl Terminal {
                     break;
                 }
             }
-            let _ = child.wait();
-            let _ = out.send(Msg::TermExit { id });
+            let code = child.wait().map_or(1, |s| s.exit_code());
+            let _ = out.send(Msg::TermExit { id, code });
         });
         let (input, rx) = channel::<Vec<u8>>();
         std::thread::spawn(move || {
@@ -201,6 +203,7 @@ impl Terminal {
             size: (rows, cols),
             title,
             exited: false,
+            fixed: None,
             selection: None,
         })
     }
@@ -222,6 +225,23 @@ impl Terminal {
             self.write(reply);
         }
         clip.map(|b| String::from_utf8_lossy(&b).into_owned())
+    }
+
+    /// yont'un kendi satırını ekrana yazar; programa gitmez.
+    pub fn note(&mut self, s: &str) {
+        self.parser.process(s.as_bytes());
+    }
+
+    /// Ön plandaki süreçleri de kapsayarak zorla kapatır.
+    pub fn force_kill(&mut self) {
+        #[cfg(unix)]
+        if let Some(g) = self.master.process_group_leader().filter(|g| *g > 1) {
+            // SAFETY: yalnızca bu terminalin ön plan grubuna sinyal gönderir.
+            unsafe {
+                libc::killpg(g, libc::SIGKILL);
+            }
+        }
+        let _ = self.killer.kill();
     }
 
     pub fn set_colors(&mut self, fg: ratatui::style::Color, bg: ratatui::style::Color) {

@@ -57,6 +57,12 @@ impl App {
                 // Terminalde yalnızca paneli kapatma ve odak tuşu yont'undur.
                 return match cmd {
                     Some(c @ (Command::Terminal | Command::FocusNext)) => self.run(c),
+                    // Biten çalıştırmada Enter yeniden başlatır, Esc editöre döner.
+                    _ if self.terms[self.term].exited => match k.code {
+                        KeyCode::Enter => self.run_button(),
+                        KeyCode::Esc => self.focus = Focus::Editor,
+                        _ => {}
+                    },
                     _ => self.terms[self.term].key(&k),
                 };
             }
@@ -633,6 +639,7 @@ impl App {
         };
         match h {
             Hit::Act(a) => match (b, &a) {
+                (MouseButton::Right, Act::Cmd(Command::Run)) => self.run(Command::RunPick),
                 (MouseButton::Middle, Act::SelectTab(p, i)) => self.close_tab(*p, *i),
                 // Grafta ilk tık merkezi taşır, ikincisi merkezdeki dosyayı açar.
                 (MouseButton::Left, Act::GraphCenter(_)) if n == 2 => {

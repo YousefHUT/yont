@@ -365,7 +365,7 @@ impl App {
         // Terminal ve komut paleti (`>_`) düğmeleri her genişlikte sağdadır.
         let mut term = s!(" Terminal ", " Terminal ");
         let cmds = " >_ ";
-        let size = |t: &str| (t.width() + cmds.width()) as u16 + 2;
+        let size = |t: &str| (t.width() + cmds.width()) as u16 + 6;
         if size(term) + 8 > r.width {
             term = s!(" Trm ", " Term ");
         }
@@ -374,7 +374,10 @@ impl App {
         let btn = Style::new().bg(t.raised).fg(t.sub);
         let on = Style::new().bg(t.raised).fg(t.accent).add_modifier(Modifier::BOLD);
         let open = self.layout.as_ref().is_some_and(|l| l.terminal.is_some());
+        let busy = self.is_running();
+        let (mark, col) = if busy { (" ■ ", t.red) } else { (" ▶ ", t.green) };
         let v = vec![
+            (mark.into(), btn.fg(col), Act::Cmd(Command::Run)),
             (term.into(), if open { on } else { btn }, Act::Cmd(Command::Terminal)),
             (
                 cmds.into(),
@@ -1647,7 +1650,9 @@ impl App {
         let mut x = r.x;
         for i in 0..self.terms.len() {
             let on = i == self.term;
-            let title: String = self.terms[i].title.chars().take(22).collect();
+            let term = &self.terms[i];
+            let title: String =
+                term.fixed.as_ref().unwrap_or(&term.title).chars().take(22).collect();
             let st = if on {
                 Style::new()
                     .bg(t.raised)
@@ -1893,6 +1898,7 @@ impl App {
                             s!("Dosya adı · > komut · : satır", "File name · > command · : line")
                         }
                         Kind::Branches => s!("Dal adı", "Branch name"),
+                        Kind::Run => s!("Süz ya da komut yaz", "Filter or type a command"),
                         Kind::Sessions => {
                             s!("Süz · Delete siler", "Filter · Delete removes")
                         }

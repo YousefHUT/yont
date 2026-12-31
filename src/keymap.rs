@@ -115,6 +115,9 @@ commands! {
     ShowChanges, "degisiklikler", "Panel: Dosya değişimleri", "Panel: File changes", ["alt+5"];
     ShowProblems, "sorunlar", "Panel: Sorunlar", "Panel: Problems", ["alt+6"];
     ShowOutline, "ozet", "Panel: Özet", "Panel: Outline", ["alt+7"];
+    Run, "calistir", "Çalıştır: Projeyi çalıştır / durdur", "Run: Start / stop the project", ["f4"];
+    RunPick, "calistir-sec", "Çalıştır: Komut seç…", "Run: Choose a command…", [];
+    AddLanguage, "dil-ekle", "Dosya: Dil veya araç ekle…", "File: Add a language or tool…", [];
     Terminal, "terminal", "Terminal: Aç / kapat", "Terminal: Show / hide", ["alt+t"];
     NewTerminal, "yeni-terminal", "Terminal: Yeni sekme", "Terminal: New tab", [];
     CloseTerminal, "terminali-kapat", "Terminal: Sekmeyi kapat", "Terminal: Close tab", [];

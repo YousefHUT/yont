@@ -1,0 +1,253 @@
+//! Dil paketleri: kullanıcının kendi dilini ya da aracını tanıttığı `diller/*.toml` dosyaları.
+//!
+//! Paket yalnızca veridir. İçindeki komut, kullanıcı Çalıştır listesinden seçmeden çalışmaz; paketler açılan
+//! projeden değil yalnızca kullanıcının ayar klasöründen okunur.
+
+use crate::config::{self, LangConfig};
+use crate::{f, syntax};
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Pack {
+    #[serde(alias = "name")]
+    pub ad: String,
+    #[serde(alias = "extensions")]
+    pub uzantilar: Vec<String>,
+    /// Proje klasörünü tanıtan dosya adları; `*.uzanti` da olur.
+    #[serde(alias = "markers")]
+    pub isaretler: Vec<String>,
+    pub program: Option<String>,
+    #[serde(alias = "comment")]
+    pub yorum: Option<String>,
+    #[serde(alias = "indent")]
+    pub girinti: Option<usize>,
+    #[serde(alias = "tabs")]
+    pub sekme: Option<bool>,
+    #[serde(alias = "server")]
+    pub sunucu: Vec<String>,
+    #[serde(alias = "syntax")]
+    pub sozdizimi: Option<String>,
+    #[serde(alias = "symbols")]
+    pub tanimlar: Option<String>,
+    #[serde(alias = "run")]
+    pub calistir: Vec<Step>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    #[serde(alias = "name", default)]
+    pub ad: String,
+    #[serde(alias = "command")]
+    pub komut: String,
+}
+
+impl Pack {
+    pub fn has_ext(&self, ext: &str) -> bool {
+        self.uzantilar.iter().any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
+    }
+}
+
+pub fn dir() -> PathBuf {
+    config::config_path().with_file_name("diller")
+}
+
+pub fn is_pack(p: &Path) -> bool {
+    p.parent() == Some(&dir())
+        && p.extension().is_some_and(|e| e == "toml" || e == "sublime-syntax")
+}
+
+/// Paketleri okur; hatalı dosya atlanır ve bildirilir.
+pub fn load(dir: &Path) -> (Vec<Pack>, Vec<String>) {
+    let (mut packs, mut bad, mut colors) = (Vec::new(), Vec::new(), Vec::new());
+    let Ok(rd) = std::fs::read_dir(dir) else { return (packs, bad) };
+    let mut files: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .collect();
+    files.sort();
+    for p in files {
+        let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let read = std::fs::read_to_string(&p).map_err(|e| e.to_string());
+        let pack =
+            read.and_then(|s| toml::from_str::<Pack>(&s).map_err(|e| e.message().to_string()));
+        let pack = match pack {
+            Ok(k) if k.ad.trim().is_empty() => {
+                bad.push(f!("{name}: `ad` eksik", "{name}: `name` is missing"; name));
+                continue;
+            }
+            Ok(k) => k,
+            Err(e) => {
+                bad.push(format!("{name}: {e}"));
+                continue;
+            }
+        };
+        if let Some(r) = &pack.tanimlar
+            && let Err(e) = regex::Regex::new(r)
+        {
+            bad.push(format!("{name}: {}", e.to_string().lines().last().unwrap_or("")));
+        }
+        if let Some(s) = &pack.sozdizimi {
+            match std::fs::read_to_string(dir.join(s)) {
+                Ok(t) => colors.push((pack.uzantilar.clone(), t, s.clone())),
+                Err(e) => bad.push(format!("{s}: {}", crate::document::io_text(&e))),
+            }
+        }
+        packs.push(pack);
+    }
+    bad.extend(syntax::set_user(colors));
+    (packs, bad)
+}
+
+/// Paketlerin girinti ve sunucu ayarlarını, kullanıcının ayar dosyasındakileri ezmeden ekler.
+pub fn apply(packs: &[Pack], cfg: &mut config::Config) {
+    for p in packs {
+        for e in p.uzantilar.iter().map(|e| e.trim_start_matches('.').to_lowercase()) {
+            if p.girinti.is_some() || p.sekme.is_some() {
+                cfg.diller
+                    .entry(e.clone())
+                    .or_insert(LangConfig { girinti: p.girinti, sekme: p.sekme });
+            }
+            if !p.sunucu.is_empty() {
+                cfg.sunucular.entry(e).or_insert_with(|| p.sunucu.clone());
+            }
+        }
+    }
+}
+
+/// Yeni paketin açıklamalı örneği.
+pub fn template(name: &str, turkish: bool) -> String {
+    let id: String = name.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+    let q = toml::Value::String(name.into()).to_string();
+    if turkish {
+        format!(
+            r##"# yont dil paketi. Yalnızca `ad` zorunludur; kullanmadığın satırları sil. Kaydedince uygulanır.
+
+ad = {q}
+uzantilar = ["{id}"]
+
+# Proje klasörünü tanıtan dosyalar ("*.uzanti" da olur):
+# isaretler = ["{id}.toml"]
+
+# Derleyici ya da yorumlayıcı. Komutlarda {{program}} yerine geçer. PATH'teyse yalnızca adı yeter.
+# program = "/tam/yol/{id}"
+
+# Yorum satırı, girinti ve dil sunucusu:
+# yorum = "#"
+# girinti = 4
+# sekme = false
+# sunucu = ["{id}-lsp"]
+
+# Renklendirme: bu klasördeki bir .sublime-syntax dosyası.
+# sozdizimi = "{id}.sublime-syntax"
+
+# Özet paneli için kural; son parantez tanımın adıdır:
+# tanimlar = '^\s*(islev|tip)\s+(\w+)'
+
+# F4 ile çalışan komutlar. Yer tutucular: {{program}} {{dosya}} {{ad}} {{klasor}} {{proje}}
+# [[calistir]]
+# ad = "Çalıştır"
+# komut = "{{program}} {{dosya}}"
+"##
+        )
+    } else {
+        format!(
+            r##"# yont language pack. Only `name` is required; delete the lines you do not need. Applied when you save.
+
+name = {q}
+extensions = ["{id}"]
+
+# Files that mark a project folder ("*.ext" works too):
+# markers = ["{id}.toml"]
+
+# Compiler or interpreter. Replaces {{program}} in commands. The bare name is enough when it is in PATH.
+# program = "/full/path/{id}"
+
+# Line comment, indentation and language server:
+# comment = "#"
+# indent = 4
+# tabs = false
+# server = ["{id}-lsp"]
+
+# Highlighting: a .sublime-syntax file in this folder.
+# syntax = "{id}.sublime-syntax"
+
+# Rule for the Outline panel; the last group is the name:
+# symbols = '^\s*(func|type)\s+(\w+)'
+
+# Commands for F4. Placeholders: {{program}} {{file}} {{name}} {{folder}} {{project}}
+# [[run]]
+# name = "Run"
+# command = "{{program}} {{file}}"
+"##
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paket_okunur() {
+        let d = tempfile::tempdir().unwrap();
+        let w = |n: &str, s: &str| std::fs::write(d.path().join(n), s).unwrap();
+        w(
+            "balta.toml",
+            "ad = \"Balta\"\nuzantilar = [\".blt\"]\nyorum = \";\"\ngirinti = 3\nsunucu = [\"b-lsp\"]\nsozdizimi = \"b.sublime-syntax\"\n[[calistir]]\nkomut = \"{program} {dosya}\"\n",
+        );
+        w(
+            "b.sublime-syntax",
+            "%YAML 1.2\n---\nname: Balta\nfile_extensions: [blt]\nscope: source.balta\ncontexts:\n  main:\n    - match: '\\b(islev|don)\\b'\n      scope: keyword.control.balta\n",
+        );
+        w(
+            "english.toml",
+            "name = \"Axe\"\nextensions = [\"axe\"]\n[[run]]\nname = \"Go\"\ncommand = \"axe {file}\"\n",
+        );
+        w("bozuk.toml", "ad = \"x\"\nyanlis = 1\n");
+        w("adsiz.toml", "uzantilar = [\"q\"]\n");
+        w("kural.toml", "ad = \"K\"\ntanimlar = \"(\"\nsozdizimi = \"yok.sublime-syntax\"\n");
+        let (p, bad) = load(d.path());
+        assert_eq!(p.iter().map(|p| p.ad.as_str()).collect::<Vec<_>>(), ["Balta", "Axe", "K"]);
+        assert_eq!(bad.len(), 4, "{bad:?}");
+        assert!(p[0].has_ext("BLT") && !p[0].has_ext("b"));
+        assert_eq!(p[1].calistir[0].komut, "axe {file}");
+        // Girinti ve sunucu eklenir; kullanıcının kendi ayarı ezilmez.
+        let mut c = config::Config::default();
+        c.sunucular.insert("axe".into(), vec!["benim".into()]);
+        apply(&p, &mut c);
+        assert_eq!(
+            (c.indent_for("blt").unwrap().width, c.sunucular["blt"][0].as_str()),
+            (3, "b-lsp")
+        );
+        assert_eq!(c.sunucular["axe"], ["benim"]);
+        // Renklendirme uzantıdan bulunur ve sözcüğü renklendirir.
+        let s = syntax::syntax_for(Some(Path::new("a.blt")), "").unwrap();
+        assert_eq!(s.name, "Balta");
+        let h = syntax::highlight_text("islev x\n", s, crate::theme::DARK.syntax);
+        assert!(h[0].len() >= 2 && h[0][0].len == 5, "{h:?}");
+    }
+
+    #[test]
+    fn ornek_gecerli() {
+        for tr in [true, false] {
+            let t = template("Be \"n\" im", tr);
+            assert_eq!(toml::from_str::<Pack>(&t).unwrap().ad, "Be \"n\" im");
+            // Açıklama satırları açıldığında da geçerli olmalı.
+            let open: String = t
+                .lines()
+                .map(|l| {
+                    l.strip_prefix("# ")
+                        .filter(|r| r.contains(" = ") || r.starts_with("[["))
+                        .unwrap_or(l)
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            let p = toml::from_str::<Pack>(&open).unwrap_or_else(|e| panic!("{e}\n{open}"));
+            assert!(p.calistir.len() == 1 && p.program.is_some() && p.tanimlar.is_some());
+        }
+    }
+}

@@ -1,0 +1,388 @@
+//! ▶ Çalıştır düğmesinin arayüzü: seçim, kaydetme sorusu, program yolu ve çalışan süreç.
+
+use super::layout;
+use super::overlay::{Ask, Item, Kind, Overlay, Picker};
+use super::{Act, App, Focus, Level};
+use crate::config;
+use crate::run::{self, Choice, Target};
+use crate::terminal::{self, Terminal};
+use crate::{f, s};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// Proje için hatırlanan komut.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Saved {
+    pub cmd: String,
+    pub tool: String,
+    pub program: Option<PathBuf>,
+    pub dir: PathBuf,
+}
+
+/// Çalıştır'ın terminaldeki süreci.
+pub struct Running {
+    pub term: u64,
+    start: Instant,
+    /// Bittiyse çıkış kodu.
+    pub code: Option<u32>,
+    /// Durdurma istendiyse zorla kapatma zamanı.
+    kill_at: Option<Instant>,
+}
+
+impl App {
+    pub fn is_running(&self) -> bool {
+        self.running.as_ref().is_some_and(|r| r.code.is_none())
+    }
+
+    /// Çalışıyorsa durdurur; değilse hatırlanan komutu çalıştırır ya da seçtirir.
+    pub fn run_button(&mut self) {
+        if self.is_running() {
+            return self.run_stop();
+        }
+        let Some(t) = self.run_find() else { return };
+        if let Some(s) = self.state.runs.get(&t.key).cloned() {
+            return self.run_ask(s);
+        }
+        // HTML dosyası çalışmaz, tarayıcıda açılır.
+        if t.choices.is_empty()
+            && let Some(p) = self.current_path()
+            && matches!(crate::document::ext_of(&p).as_str(), "html" | "htm" | "svg")
+        {
+            return self.open_external(&p);
+        }
+        self.run_pick(t);
+    }
+
+    /// Seçim listesini her durumda açar.
+    pub fn run_choose_again(&mut self) {
+        if let Some(t) = self.run_find() {
+            self.run_pick(t);
+        }
+    }
+
+    fn run_find(&mut self) -> Option<Target> {
+        let file = self.current_path();
+        let root = (!self.empty).then(|| self.root.clone());
+        let env = run::Env::system();
+        let t = run::find(file.as_deref(), root.as_deref(), &self.packs, &env);
+        let Some(mut t) = t.or_else(|| {
+            let dir = root.or_else(|| file.as_deref()?.parent().map(Path::to_path_buf))?;
+            Some(Target { key: dir.clone(), dir, choices: Vec::new() })
+        }) else {
+            self.say(
+                Level::Info,
+                s!("Önce bir dosya veya klasör aç", "Open a file or folder first"),
+            );
+            return None;
+        };
+        // Elle girilmiş program yolu, aynı aracı kullanan projelerde ilk seçenektir.
+        let mut own = Vec::new();
+        for c in &mut t.choices {
+            match self.state.programs.get(&c.tool).filter(|p| p.is_file()) {
+                Some(p) if c.program.is_none() => c.program = Some(p.clone()),
+                Some(p) if c.program.as_ref() != Some(p) => {
+                    let c = Choice { program: Some(p.clone()), ..c.clone() };
+                    if !own.contains(&c) {
+                        own.push(c);
+                    }
+                }
+                _ => {}
+            }
+        }
+        t.choices.splice(0..0, own);
+        t.choices.dedup();
+        Some(t)
+    }
+
+    fn run_pick(&mut self, t: Target) {
+        let needs = |c: &Choice| c.cmd.contains("{program}");
+        let file = self.current_path();
+        let mut items: Vec<Item> = t
+            .choices
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let note = match &c.program {
+                    Some(p) => super::menus::short(p),
+                    None if needs(c) => s!("kurulu değil", "not installed").into(),
+                    None => String::new(),
+                };
+                Item::new(run::label(c, file.as_deref()), note, Act::RunChoice(i))
+            })
+            .collect();
+        let mut seen: Vec<&str> = Vec::new();
+        for (i, c) in t.choices.iter().enumerate().filter(|(_, c)| needs(c)) {
+            if !seen.contains(&c.tool.as_str()) {
+                seen.push(&c.tool);
+                items.push(Item::new(
+                    f!("Program yolunu gir: {}…", "Set the program path: {}…", c.tool),
+                    "",
+                    Act::RunProgram(i),
+                ));
+            }
+        }
+        let title = f!("Çalıştır: {}", "Run: {}", super::shell::name(&t.dir));
+        self.run_target = Some(t);
+        let mut p = Picker::list(&title, items);
+        p.kind = Kind::Run;
+        self.overlay = Some(Overlay::Pick(p));
+    }
+
+    pub fn run_choice(&mut self, i: usize) {
+        let Some(t) = &self.run_target else { return };
+        let Some(c) = t.choices.get(i).cloned() else { return };
+        if c.program.is_none() && c.cmd.contains("{program}") {
+            return self.run_ask_program(i);
+        }
+        let key = t.key.clone();
+        self.run_remember(key, Saved { cmd: c.cmd, tool: c.tool, program: c.program, dir: c.dir });
+    }
+
+    /// Listeye elle yazılmış komut.
+    pub fn run_custom(&mut self, cmd: String) {
+        let Some(t) = &self.run_target else { return };
+        let (key, dir) = (t.key.clone(), t.dir.clone());
+        self.run_remember(key, Saved { cmd, dir, ..Default::default() });
+    }
+
+    fn run_remember(&mut self, key: PathBuf, s: Saved) {
+        let v = s.clone();
+        self.state.update(|x| {
+            x.runs.insert(key, v);
+        });
+        self.run_ask(s);
+    }
+
+    pub fn run_ask_program(&mut self, i: usize) {
+        let Some(c) = self.run_target.as_ref().and_then(|t| t.choices.get(i)) else { return };
+        let old = c.program.as_ref().or(self.state.programs.get(&c.tool));
+        let old = old.map(|p| p.display().to_string()).unwrap_or_default();
+        let title = f!("{} programının yolu", "Path to {}", c.tool);
+        self.prompt(
+            &title,
+            &old,
+            Ask::Program(i),
+            s!(
+                "Çalıştırılacak dosyanın tam yolu. Bu proje için hatırlanır.",
+                "Full path of the executable. Remembered for this project."
+            ),
+        );
+    }
+
+    pub fn run_set_program(&mut self, i: usize, path: PathBuf) {
+        if !path.is_file() {
+            self.say(
+                Level::Bad,
+                f!("Dosya bulunamadı: {}", "File not found: {}", super::menus::short(&path)),
+            );
+            return self.run_ask_program(i);
+        }
+        let Some(c) = self.run_target.as_mut().and_then(|t| t.choices.get_mut(i)) else { return };
+        c.program = Some(path.clone());
+        let tool = c.tool.clone();
+        self.state.update(|s| {
+            s.programs.insert(tool, path);
+        });
+        self.run_choice(i);
+    }
+
+    /// Projede kaydedilmemiş dosya varsa sorar, yoksa hemen çalıştırır.
+    fn run_ask(&mut self, s: Saved) {
+        let cur = self.current();
+        let dirty: Vec<String> = self
+            .docs
+            .iter()
+            .filter(|d| d.d.is_dirty())
+            .filter(|d| {
+                Some(d.d.id) == cur || d.d.path.as_ref().is_some_and(|p| p.starts_with(&s.dir))
+            })
+            .map(|d| d.d.name())
+            .collect();
+        self.run_next = Some(s);
+        if dirty.is_empty() {
+            return self.run_go(false);
+        }
+        self.confirm(
+            f!("Kaydedilmemiş dosya var:\n{}", "There are unsaved files:\n{}", dirty.join("\n")),
+            vec![
+                (s!("Kaydet ve çalıştır", "Save and run"), Act::RunGo(true)),
+                (s!("Kaydetmeden çalıştır", "Run without saving"), Act::RunGo(false)),
+                (s!("Vazgeç", "Cancel"), Act::None),
+            ],
+        );
+    }
+
+    pub fn run_go(&mut self, save: bool) {
+        let Some(s) = self.run_next.take() else { return };
+        if save {
+            let cur = self.current();
+            let ids: Vec<u64> = self
+                .docs
+                .iter()
+                .filter(|d| d.d.is_dirty())
+                .filter(|d| {
+                    Some(d.d.id) == cur || d.d.path.as_ref().is_some_and(|p| p.starts_with(&s.dir))
+                })
+                .map(|d| d.d.id)
+                .collect();
+            // Kaydedilemeyen dosya varsa eski hâli çalıştırılmaz.
+            if !ids.into_iter().all(|i| self.save(i, false)) {
+                return;
+            }
+        }
+        let file = self.current_path();
+        match run::expand(&s.cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
+            Some(c) => self.run_start(&c, &s.dir),
+            None => self.say(
+                Level::Bad,
+                s!("Bu komut açık bir dosya ister", "This command needs an open file"),
+            ),
+        }
+    }
+
+    fn run_start(&mut self, cmd: &str, dir: &Path) {
+        // Önceki çalıştırmanın sekmesi yenilenir.
+        if let Some(r) = self.running.take() {
+            self.drop_term(r.term);
+        }
+        let shell = self.cfg.kabuk.clone().unwrap_or_else(terminal::default_shell);
+        let id = self.id();
+        let size = if self.term_area.width > 0 {
+            (self.term_area.height, self.term_area.width)
+        } else {
+            (10, 80)
+        };
+        let _ = std::fs::create_dir_all(config::cache_dir());
+        let r = if cfg!(windows) {
+            // cmd'nin tırnak kuralları iç içe komutta bozulur; betik dosyası bundan etkilenmez.
+            let bat = config::cache_dir().join("calistir.bat");
+            let text = format!("@echo off\r\nchcp 65001 >nul\r\n{}\r\n", cmd.replace('%', "%%"));
+            std::fs::write(&bat, text).map_err(|e| e.to_string()).and_then(|()| {
+                let b = bat.to_string_lossy().into_owned();
+                Terminal::spawn(id, "cmd.exe", &["/C", &b], dir, size, self.tx.clone())
+            })
+        } else {
+            Terminal::spawn(id, &shell, &["-c", cmd], dir, size, self.tx.clone())
+        };
+        match r {
+            Ok(mut t) => {
+                t.set_colors(self.theme.fg, self.theme.deep);
+                t.fixed = Some(format!("▶ {}", super::shell::name(dir)));
+                t.note(&format!("\x1b[2m$ {cmd}\x1b[0m\r\n"));
+                self.terms.push(t);
+                self.term = self.terms.len() - 1;
+                (self.term_open, self.drawer) = (true, false);
+                // Kısa pencerede terminal editörü örter ve yalnızca odaktayken görünür.
+                if self.vertical() && self.size.1 < layout::SHORT {
+                    self.focus = Focus::Terminal;
+                }
+                self.running =
+                    Some(Running { term: id, start: Instant::now(), code: None, kill_at: None });
+            }
+            Err(e) => self.say(Level::Bad, f!("Çalıştırılamadı: {e}", "Could not run: {e}"; e)),
+        }
+    }
+
+    /// Önce Ctrl+C; 3 saniyede bitmezse zorla kapatılır. İkinci basış beklemeden kapatır.
+    pub fn run_stop(&mut self) {
+        let Some(r) = self.running.as_mut().filter(|r| r.code.is_none()) else { return };
+        let Some(t) = self.terms.iter_mut().find(|t| t.id == r.term) else { return };
+        if r.kill_at.is_some() {
+            r.kill_at = None;
+            return t.force_kill();
+        }
+        t.write(vec![3]);
+        r.kill_at = Some(Instant::now() + Duration::from_secs(3));
+    }
+
+    pub fn run_deadline(&self) -> Option<Instant> {
+        self.running.as_ref()?.kill_at
+    }
+
+    pub fn run_tick(&mut self) {
+        if self.run_deadline().is_some_and(|t| t <= Instant::now()) {
+            let r = self.running.as_mut().unwrap();
+            r.kill_at = None;
+            if let Some(t) = self.terms.iter_mut().find(|t| t.id == r.term) {
+                t.force_kill();
+            }
+        }
+    }
+
+    /// Süreç bitti: sekme çıktısıyla kalır. Çalıştır'a ait değilse `false`.
+    pub fn run_ended(&mut self, id: u64, code: u32) -> bool {
+        let Some(r) = self.running.as_mut().filter(|r| r.term == id && r.code.is_none()) else {
+            return false;
+        };
+        (r.code, r.kill_at) = (Some(code), None);
+        let secs = r.start.elapsed().as_secs_f32();
+        let time = f!("{} sn", "{} s", format!("{secs:.1}").replace('.', s!(",", ".")));
+        let (text, color) = if code == 0 {
+            (f!("Bitti · {time}", "Finished · {time}"; time), 32)
+        } else {
+            (f!("Hata kodu {code} · {time}", "Exit code {code} · {time}"; code, time), 31)
+        };
+        let again = s!("Enter yeniden çalıştırır", "Enter runs it again");
+        if let Some(t) = self.terms.iter_mut().find(|t| t.id == id) {
+            t.exited = true;
+            t.note(&format!("\r\n\x1b[{color}m{text}\x1b[0m \x1b[2m· {again}\x1b[0m"));
+        }
+        true
+    }
+
+    /// Terminal sekmesini kaldırır.
+    pub fn drop_term(&mut self, id: u64) {
+        self.terms.retain(|t| t.id != id);
+        if self.running.as_ref().is_some_and(|r| r.term == id) {
+            self.running = None;
+        }
+        self.term = self.term.min(self.terms.len().saturating_sub(1));
+        if self.terms.is_empty() {
+            self.term_open = false;
+            if self.focus == Focus::Terminal {
+                self.focus = Focus::Editor;
+            }
+        }
+    }
+
+    // ---- dil paketleri ----
+
+    pub fn load_packs(&mut self) -> Option<String> {
+        let (p, bad) = crate::packs::load(&crate::packs::dir());
+        crate::packs::apply(&p, &mut self.cfg);
+        self.packs = p.into();
+        // Açık dosyaların renklendirmesi yeni pakete geçer.
+        for id in self.docs.iter().map(|d| d.d.id).collect::<Vec<_>>() {
+            self.refresh_syntax(id);
+        }
+        (!bad.is_empty()).then(|| bad.join(" · "))
+    }
+
+    pub fn pack_for(&self, ext: &str) -> Option<&crate::packs::Pack> {
+        self.packs.iter().find(|p| p.has_ext(ext))
+    }
+
+    /// Yeni paketin örnek dosyasını oluşturup açar.
+    pub fn new_pack(&mut self, name: &str) {
+        let slug: String = name
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '-' })
+            .collect();
+        let p = crate::packs::dir().join(format!("{}.toml", slug.trim_matches('-')));
+        if !p.exists()
+            && let Err(e) = config::write_atomic(
+                &p,
+                crate::packs::template(name, !crate::lang::en()).as_bytes(),
+            )
+        {
+            return self.say(
+                Level::Bad,
+                f!("Oluşturulamadı: {}", "Could not create: {}", crate::document::io_text(&e)),
+            );
+        }
+        self.open(&p, None);
+    }
+}
