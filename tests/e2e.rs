@@ -297,7 +297,7 @@ fn oturum_secenekleri() {
     assert!(code == 0 && out.contains("taş") && out.contains("iki"), "{out}");
     // Klasörsüz yont hiçbir çalışma alanı açmaz, oturumu listeler.
     let mut y = start_in(home, t.path(), &[], 120, 30);
-    y.wait("◈ taş");
+    y.wait("◈ taş  bir, iki");
     assert!(y.text().contains("Açık klasör yok") && !y.text().contains("ilk.txt"));
     y.click("◈ taş");
     y.wait("bir metni");

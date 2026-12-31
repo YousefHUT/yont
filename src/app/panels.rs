@@ -86,7 +86,14 @@ impl App {
         v.extend(self.saved.iter().take(8).map(|(n, dirs, _)| RowItem {
             left: vec![
                 (format!("◈ {n}"), Style::new().fg(t.teal)),
-                (format!("  {dirs}"), Style::new().fg(t.faint)),
+                (
+                    // Dar panele tam yol sığmaz; klasör adları yeter.
+                    dirs.split(", ").fold("  ".into(), |s: String, d| {
+                        let gap = if s.len() > 2 { ", " } else { "" };
+                        s + gap + &super::shell::name(Path::new(d))
+                    }),
+                    Style::new().fg(t.faint),
+                ),
             ],
             act: Some(Act::OpenSession(n.clone(), None)),
             del: Some(Act::AskDeleteSession(n.clone())),
