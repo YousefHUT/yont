@@ -380,6 +380,7 @@ pub fn project_version(lang: &str, file: &Path) -> Option<String> {
         r.captures(text).map(|c| c[1].to_string())
     };
     match lang {
+        "minecraft" => crate::mods::version(file),
         "rust" => first(&find("Cargo.toml")?, r#"(?m)^\s*rust-version\s*=\s*"([\d.]+)""#),
         "go" => first(&find("go.mod")?, r"(?m)^go\s+([\d.]+)"),
         "php" => first(&find("composer.json")?, r#""php"\s*:\s*"[^\d"]*(\d+(?:\.\d+)?)"#),

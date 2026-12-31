@@ -153,6 +153,16 @@ fn project_java(dir: &Path) -> Option<(u32, bool)> {
 
 /// Gradle'ı çalıştıracak kit. Varsayılan uygunsa `Ok(None)`; hiçbiri uymuyorsa nedeni.
 pub fn for_gradle(dir: &Path) -> Result<Option<Jdk>, String> {
+    // Projenin ya da kullanıcının yazdığı kit değiştirilmez.
+    let home =
+        std::env::var_os("GRADLE_USER_HOME").map_or(config::home().join(".gradle"), Into::into);
+    let set = |d: &Path| {
+        let t = std::fs::read_to_string(d.join("gradle.properties")).unwrap_or_default();
+        t.lines().any(|l| l.trim_start().starts_with("org.gradle.java.home"))
+    };
+    if set(dir) || set(&home) {
+        return Ok(None);
+    }
     pick(gradle_version(dir), project_java(dir), default_jdk(), jdks())
 }
 
@@ -285,8 +295,8 @@ pub fn library_dir() -> PathBuf {
     config::cache_dir().join("java/library")
 }
 
-/// Sunucunun verdiği kütüphane kaynağını dosyaya yazar; `uri` `jdt://` adresidir.
-pub fn library_file(uri: &str, text: &str) -> Option<PathBuf> {
+/// Kütüphane sınıfının kaynağının yazılacağı dosya; `uri` `jdt://` adresidir.
+pub fn library_path(uri: &str) -> Option<PathBuf> {
     use sha2::{Digest, Sha256};
     // jdt://contents/java.base/java.util/List.java?=proje/…
     let name = uri.split('?').next()?.rsplit('/').next()?.trim_end_matches(".class");
@@ -295,10 +305,22 @@ pub fn library_file(uri: &str, text: &str) -> Option<PathBuf> {
     let name: String = name.chars().map(safe).collect();
     let sum = Sha256::digest(uri.as_bytes());
     let id: String = sum.iter().take(8).map(|b| format!("{b:02x}")).collect();
-    let p = library_dir().join(id).join(format!("{name}.java"));
+    Some(library_dir().join(id).join(format!("{name}.java")))
+}
+
+/// Sunucunun verdiği kaynağı dosyaya, adresini de yanına yazar.
+pub fn library_file(uri: &str, text: &str) -> Option<PathBuf> {
+    let p = library_path(uri)?;
     std::fs::create_dir_all(p.parent()?).ok()?;
+    std::fs::write(p.with_file_name("uri"), uri).ok()?;
     std::fs::write(&p, text).ok()?;
     Some(p)
+}
+
+/// Kütüphane kaynağının sunucudaki adresi; başka dosyalarda `None`.
+pub fn library_uri(path: &Path) -> Option<String> {
+    let near = path.starts_with(library_dir()).then(|| path.with_file_name("uri"))?;
+    std::fs::read_to_string(near).ok()
 }
 
 /// Sunucunun bu bilgisayarda neden kurulamayacağı.
@@ -382,6 +404,11 @@ mod tests {
     fn library_names() {
         let p = library_file("jdt://contents/java.base/java.util/List.java?=p/x", "a").unwrap();
         assert!(p.ends_with("List.java") && p.starts_with(library_dir()));
+        assert_eq!(
+            library_uri(&p).as_deref(),
+            Some("jdt://contents/java.base/java.util/List.java?=p/x")
+        );
+        assert_eq!(library_uri(Path::new("/a/List.java")), None);
         let p = library_file("jdt://contents/a.jar/n.m/Tas$Alt.class?=p", "a").unwrap();
         assert!(p.ends_with("Tas$Alt.java"));
     }

@@ -44,6 +44,8 @@ struct Frame {
     path: Option<PathBuf>,
     /// Satır, sıfırdan başlar.
     line: usize,
+    /// Kütüphane sınıfının sunucudaki adresi.
+    library: Option<String>,
     /// Komutun adresi; bilinmiyorsa boş.
     pc: String,
 }
@@ -297,7 +299,10 @@ impl App {
             return;
         };
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let args = json!({"source": {"path": path, "name": name}, "breakpoints": lines});
+        // Kütüphane kaynağına konan breakpoint sınıfın adresiyle bildirilir.
+        let library = crate::java::library_uri(path);
+        let path_text = library.unwrap_or_else(|| path.to_string_lossy().into_owned());
+        let args = json!({"source": {"path": path_text, "name": name}, "breakpoints": lines});
         for c in d.others.iter_mut().filter(|_| all) {
             c.ask(Ask::Breakpoints(path.into()), "setBreakpoints", args.clone());
         }
@@ -707,10 +712,22 @@ impl App {
             }
             return;
         }
+        if let Kind::Java { args, gradle: true, .. } = &plan.kind {
+            self.mixin_warn(&plan.dir, &args.join(" "));
+        }
         let r = debug::java(&plan).and_then(|start| self.debug_program(&start, &plan.dir));
         match r {
             Ok(()) => self.debug.java = Some((plan, None)),
             Err(e) => self.say(Level::Bad, e),
+        }
+    }
+
+    /// Kütüphane kaynağı geldi: durulan satır o dosyada işaretlenir.
+    pub fn debug_library(&mut self, path: &Path) {
+        let uri = crate::java::library_uri(path);
+        let Some(d) = self.debug.session.as_mut().filter(|_| uri.is_some()) else { return };
+        for f in d.frames.iter_mut().filter(|f| f.library == uri) {
+            f.path = Some(path.to_path_buf());
         }
     }
 
@@ -1232,11 +1249,21 @@ impl App {
                 id: f["id"].as_i64().unwrap_or(0),
                 name: f["name"].as_str().unwrap_or("?").to_string(),
                 path: f["source"]["path"].as_str().map(PathBuf::from).filter(|p| p.is_file()),
+                library: f["source"]["path"]
+                    .as_str()
+                    .filter(|p| p.starts_with("jdt:"))
+                    .map(str::to_string),
                 line: (f["line"].as_u64().unwrap_or(1).max(1) - 1) as usize,
                 pc: f["instructionPointerReference"].as_str().unwrap_or("").to_string(),
             })
             .collect();
-        let first = d.frames.iter().position(|f| f.path.is_some()).unwrap_or(0);
+        // Kaynağı daha önce açılmış kütüphane sınıfları dosyasıyla gösterilir.
+        for f in d.frames.iter_mut().filter(|f| f.path.is_none()) {
+            let p = f.library.as_deref().and_then(crate::java::library_path);
+            f.path = p.filter(|p| p.is_file());
+        }
+        let first = d.frames.iter().position(|f| f.path.is_some() || f.library.is_some());
+        let first = first.unwrap_or(0);
         // Öykünücü ilk komutta bekler. Orada breakpoint yoksa program kendiliğinden sürdürülür.
         if std::mem::take(&mut d.machine.enter) && !d.machine.hold {
             let at = d.frames.first().and_then(|f| Some((f.path.clone()?, f.line)));
@@ -1269,6 +1296,14 @@ impl App {
         d.machine.pc = f.pc.clone();
         d.client.ask(Ask::Scopes, "scopes", json!({"frameId": f.id}));
         // Makine kodunda ilerlerken görünüm kaynağa atlamaz.
+        if let (None, Some(u)) = (&f.path, &f.library) {
+            // Minecraft gibi kütüphanelerin içinde durulunca kaynağı Java sunucusundan alınır.
+            let dir = d.plan.dir.clone();
+            let start = crate::lsp::Pos { line: f.line, utf16: 0 };
+            if let Some(c) = self.java_client(&dir) {
+                c.ask_library(u, start);
+            }
+        }
         if let Some(p) = f.path.filter(|_| !self.code_focused()) {
             let focus = self.focus;
             self.open(&p, Some((f.line, 0)));

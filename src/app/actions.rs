@@ -1987,10 +1987,44 @@ impl App {
         {
             return self.follow_link(&t);
         }
-        if self.lsp_ask(Req2::Definition, serde_json::Value::Null) {
+        if self.mod_definition(l, c) || self.lsp_ask(Req2::Definition, serde_json::Value::Null) {
             return;
         }
         self.guess_definition();
+    }
+
+    /// Mod ayarındaki sınıf ya da dosya adına gider: giriş noktası, mixin, erişim açma satırı.
+    fn mod_definition(&mut self, line: usize, col: usize) -> bool {
+        let Some(p) = self.current_path().filter(|p| crate::mods::is_config(p)) else {
+            return false;
+        };
+        let Some(d) = self.current_doc() else { return false };
+        let (text, row) = (d.d.buffer.text(), d.d.buffer.line(line));
+        let class = match crate::mods::target(&p, &text, &row, col) {
+            Some(crate::mods::Target::File(f)) => {
+                self.remember();
+                self.open(&f, None);
+                return true;
+            }
+            Some(crate::mods::Target::Class(c)) => c,
+            None => return false,
+        };
+        let root = crate::mods::root(&p, &self.root).unwrap_or_else(|| self.root.clone());
+        if let Some(f) = crate::mods::class_file(&root, &class) {
+            self.remember();
+            self.open(&f, None);
+            return true;
+        }
+        // Minecraft'ın ve kütüphanelerin sınıflarını Java sunucusu bilir.
+        let near = |c: &&mut lsp::Client| c.name == "jdtls" && c.loaded && p.starts_with(&c.root);
+        match self.lsp.values_mut().find(near) {
+            Some(c) => c.ask_class(&class),
+            None => self.say(
+                Level::Info,
+                f!("{class} bu projede yok; kütüphanede aramak için önce bir Java dosyası aç", "{class} is not in this project; open a Java file first to search the libraries"; class),
+            ),
+        }
+        true
     }
 
     /// Sunucu yoksa graftaki tanımlardan bulur.
@@ -2129,7 +2163,8 @@ impl App {
     /// Dosyanın sunucusu: (anahtar, dil, komut, proje kökü).
     pub fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
         // Kütüphane kaynağında, onu veren sunucuyla gezilir.
-        if let Some((k, c)) = self.lsp.iter().find(|(_, c)| c.library.contains_key(p)) {
+        if p.starts_with(crate::java::library_dir()) {
+            let (k, c) = self.lsp.iter().find(|(_, c)| c.name == "jdtls")?;
             return Some((k.clone(), "java".into(), c.cmd.clone(), c.root.clone()));
         }
         let ext = crate::document::ext_of(p);
@@ -2394,6 +2429,7 @@ impl App {
             Event::Locations(Req2::Definition, v) => match v.as_slice() {
                 [] => self.guess_definition(),
                 [l, ..] => {
+                    self.debug_library(&l.path.clone());
                     self.remember();
                     self.open_at(&l.path.clone(), l.start);
                 }

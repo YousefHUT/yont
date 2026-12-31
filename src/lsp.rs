@@ -158,6 +158,10 @@ pub enum Ask {
     Diagnostics,
     /// Kütüphane sınıfının kaynağı.
     Library,
+    /// Tam adı verilen sınıf.
+    Class,
+    /// Hata ayıklayıcının ayarları.
+    Settings,
     /// Hata ayıklayıcının kapısı.
     DebugPort,
 }
@@ -219,8 +223,6 @@ pub struct Client {
     _lock: Option<std::fs::File>,
     /// Java projesi içe aktarıldı.
     pub loaded: bool,
-    /// Kütüphane kaynağının yazıldığı dosya ve sunucudaki `jdt://` adresi.
-    pub library: HashMap<PathBuf, String>,
     /// Kaynağı istenen kütüphane sınıfı ve gidilecek yer.
     jump: Option<(String, Pos)>,
     /// Sıradaki istek numarası.
@@ -375,7 +377,6 @@ impl Client {
             since: std::time::Instant::now(),
             _lock: setup.lock,
             loaded: false,
-            library: HashMap::new(),
             jump: None,
             cmd: cmd.to_vec(),
             ready: false,
@@ -461,7 +462,7 @@ impl Client {
     /// Sunucu bu isteği destekliyor.
     pub fn supports(&self, a: Ask) -> bool {
         let k = match a {
-            Ask::Init | Ask::Library | Ask::DebugPort => return true,
+            Ask::Init | Ask::Library | Ask::Class | Ask::Settings | Ask::DebugPort => return true,
             Ask::Completion if !self.triggers.is_empty() => return true,
             Ask::Completion => "completionProvider",
             Ask::Hover => "hoverProvider",
@@ -553,8 +554,27 @@ impl Client {
         self.empty_since = self.empty_since.and_then(|t| t.checked_sub(by));
     }
 
+    /// Kütüphane sınıfının kaynağını ister; gelince `start` konumunda açılır.
+    pub fn ask_library(&mut self, uri: &str, start: Pos) {
+        self.jump = Some((uri.into(), start));
+        self.request(Ask::Library, "java/classFileContents", json!({"uri": uri}), None);
+    }
+
+    /// Tam adıyla sınıfı arar; bulununca tanımı açılır.
+    pub fn ask_class(&mut self, name: &str) {
+        self.request(Ask::Class, "workspace/symbol", json!({"query": name}), Some(name.into()));
+    }
+
     /// Java hata ayıklayıcısını açar; kapısı `Event::DebugPort` ile gelir.
     pub fn debug_port(&mut self) {
+        // Kaynağı olmayan kütüphanelerde de satırlar eşlenir, içlerine breakpoint konabilir.
+        let set = json!({
+            "debugSupportOnDecompiledSource": "on", "hotCodeReplace": "auto", "logLevel": "WARNING",
+        });
+        let params = json!({
+            "command": "vscode.java.updateDebugSettings", "arguments": [set.to_string()],
+        });
+        self.request(Ask::Settings, "workspace/executeCommand", params, None);
         let params = json!({"command": "vscode.java.startDebugSession", "arguments": []});
         self.request(Ask::DebugPort, "workspace/executeCommand", params, None);
     }
@@ -571,7 +591,7 @@ impl Client {
     /// Belge ve konum için istek gönderir.
     pub fn ask(&mut self, a: Ask, p: &Path, at: Pos, arg: Value) {
         // Kütüphane kaynağı sunucuda dosya değildir.
-        let at_server = self.library.get(p).cloned().unwrap_or_else(|| uri(p));
+        let at_server = crate::java::library_uri(p).unwrap_or_else(|| uri(p));
         let mut v = json!({"textDocument": {"uri": at_server}});
         if !matches!(a, Ask::Format | Ask::Symbols | Ask::Diagnostics) {
             v["position"] = json!({"line": at.line, "character": at.utf16});
@@ -594,7 +614,7 @@ impl Client {
             }
             Ask::Symbols => "documentSymbol",
             Ask::Diagnostics => "diagnostic",
-            Ask::Init | Ask::Library | Ask::DebugPort => return,
+            Ask::Init | Ask::Library | Ask::Class | Ask::Settings | Ask::DebugPort => return,
         };
         self.request(a, &format!("textDocument/{m}"), v, Some(p.into()));
     }
@@ -689,7 +709,7 @@ impl Client {
         };
         if !v["error"].is_null() {
             // Yazarken yarıda kesilen sorgu hata değildir; sonraki değişiklikte yeniden sorulur.
-            if a == Ask::Diagnostics {
+            if matches!(a, Ask::Diagnostics | Ask::Settings) {
                 return Vec::new();
             }
             return vec![Event::Failed(a, v["error"]["message"].as_str().unwrap_or("hata").into())];
@@ -751,24 +771,42 @@ impl Client {
                         if l["range"].is_null() { &l["targetSelectionRange"] } else { &l["range"] };
                     u.starts_with("jdt:").then(|| (u.to_string(), pos(&rg["start"])))
                 });
-                if let Some(j) = far.filter(|_| l.is_empty() && a == Ask::Definition) {
-                    let params = json!({"uri": j.0});
-                    self.jump = Some(j);
-                    self.request(Ask::Library, "java/classFileContents", params, None);
+                if let Some((u, start)) = far.filter(|_| l.is_empty() && a == Ask::Definition) {
+                    self.ask_library(&u, start);
                     return Vec::new();
                 }
                 vec![Event::Locations(a, l)]
+            }
+            Ask::Class => {
+                let want = path.unwrap_or_default().to_string_lossy().into_owned();
+                let full = |x: &Value| {
+                    let n = x["name"].as_str().unwrap_or("");
+                    match x["containerName"].as_str().filter(|c| !c.is_empty()) {
+                        Some(c) => format!("{c}.{n}"),
+                        None => n.to_string(),
+                    }
+                };
+                let all = r.as_array().into_iter().flatten();
+                let hit = all.clone().find(|x| full(x) == want.replace('$', "."));
+                let Some(l) = hit.map(|x| &x["location"]) else {
+                    return vec![Event::Locations(Ask::Definition, Vec::new())];
+                };
+                let (u, start) = (l["uri"].as_str().unwrap_or(""), pos(&l["range"]["start"]));
+                if u.starts_with("jdt:") {
+                    self.ask_library(u, start);
+                    return Vec::new();
+                }
+                let l = from_uri(u).map(|path| Location { path, start });
+                vec![Event::Locations(Ask::Definition, l.into_iter().collect())]
             }
             Ask::Library => {
                 let Some((u, start)) = self.jump.take() else { return Vec::new() };
                 let text = r.as_str().filter(|t| !t.is_empty());
                 let path = text.and_then(|t| crate::java::library_file(&u, t));
-                let l = path.map(|path| {
-                    self.library.insert(path.clone(), u);
-                    Location { path, start }
-                });
+                let l = path.map(|path| Location { path, start });
                 vec![Event::Locations(Ask::Definition, l.into_iter().collect())]
             }
+            Ask::Settings => Vec::new(),
             Ask::DebugPort => vec![Event::DebugPort(r.as_u64().map(|p| p as u16))],
             Ask::Rename => {
                 let mut out: Vec<(PathBuf, Vec<TextEdit>)> = Vec::new();

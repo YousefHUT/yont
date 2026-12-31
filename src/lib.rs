@@ -18,6 +18,7 @@ pub mod keymap;
 pub mod lang;
 pub mod lsp;
 pub mod markdown;
+pub mod mods;
 pub mod notes;
 pub mod outline;
 pub mod packs;

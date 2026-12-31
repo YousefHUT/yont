@@ -269,6 +269,28 @@ impl App {
         );
     }
 
+    /// Mod açılmadan önce mixin listesindeki uyuşmazlığı söyler.
+    pub fn mixin_warn(&mut self, dir: &Path, cmd: &str) {
+        if !cmd.contains("run") {
+            return;
+        }
+        let c = crate::mods::check(dir);
+        let list = |v: &[String]| v.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
+        if !c.missing.is_empty() {
+            let l = list(&c.missing);
+            self.say(
+                Level::Bad,
+                f!("Mixin listesinde yazan sınıf bulunamadı: {l}", "Listed mixin class not found: {l}"; l),
+            );
+        } else if !c.unlisted.is_empty() {
+            let l = list(&c.unlisted);
+            self.say(
+                Level::Bad,
+                f!("Mixin listeye eklenmemiş, uygulanmaz: {l}", "Mixin is not in the list and will not apply: {l}"; l),
+            );
+        }
+    }
+
     /// Bekleyen komutu başlatır; `save` ise önce kaydeder.
     pub fn run_go(&mut self, save: bool) {
         let Some(s) = self.run_next.take() else { return };
@@ -299,7 +321,17 @@ impl App {
         // Yükleme ve monitör, seri monitörde seçilen kapıyı kullanır.
         let cmd = s.cmd.replace("{port}", &self.serial_target());
         match run::expand(&cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
-            Some(c) => self.run_start(&c, &s.dir),
+            Some(c) => {
+                if s.tool == "gradle" {
+                    // Uygun kit yoksa Gradle anlaşılmaz bir hatayla düşerdi.
+                    match crate::java::for_gradle(&s.dir) {
+                        Ok(j) => self.java_home = j.map(|j| j.home),
+                        Err(e) => return self.say(Level::Bad, e),
+                    }
+                    self.mixin_warn(&s.dir, &s.cmd);
+                }
+                self.run_start(&c, &s.dir);
+            }
             None => self.say(
                 Level::Bad,
                 s!("Bu komut açık bir dosya ister", "This command needs an open file"),
@@ -310,7 +342,8 @@ impl App {
     /// Komutu Çalıştır'ın terminal sekmesinde başlatır.
     pub fn run_start(&mut self, cmd: &str, dir: &Path) {
         let _ = std::fs::create_dir_all(config::cache_dir());
-        let env = self.python_vars();
+        let mut env = self.python_vars();
+        env.extend(self.java_home.take().map(|h| ("JAVA_HOME".to_string(), h.into())));
         let title = format!("▶ {}", super::shell::name(dir));
         let r = if cfg!(windows) {
             // cmd'nin tırnak kuralları iç içe komutta bozulur; betik dosyası bundan etkilenmez.

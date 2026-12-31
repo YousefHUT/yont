@@ -3431,8 +3431,8 @@ fn complete_godot_old() {
 #[ignore]
 fn java_program() {
     let single = "import java.util.*;\n\npublic class Tek {\n    static int topla(List<Integer> v) {\n        int s = 0;\n        for (int x : v) s += x;\n        return s;\n    }\n    public static void main(String[] a) {\n        String ad = new Scanner(System.in).nextLine();\n        System.out.println(\"sonuc \" + topla(List.of(1, 2, 3)) + \" \" + ad);\n        System.exit(3);\n    }\n}\n";
-    let game = "package a;\n\npublic class Ana {\n    static int adim(int i) {\n        int s = i * 0 + 6;\n        return s;\n    }\n\n    public static void main(String[] args) throws Exception {\n        for (int i = 0; i < 600; i++) {\n            System.out.println(\"deger \" + adim(i));\n            Thread.sleep(100);\n        }\n    }\n}\n";
-    let gradle = "plugins { id 'java' }\ntasks.register('runClient', JavaExec) {\n    classpath = sourceSets.main.runtimeClasspath\n    mainClass = 'a.Ana'\n}\n// net.neoforged\n";
+    let game = "package a;\n\npublic class Ana {\n    static int adim(int i) {\n        int s = i * 0 + 6;\n        b.Kutu.ekle(i);\n        return s;\n    }\n\n    public static void main(String[] args) throws Exception {\n        for (int i = 0; i < 600; i++) {\n            System.out.println(\"deger \" + adim(i));\n            Thread.sleep(100);\n        }\n    }\n}\n";
+    let gradle = "plugins { id 'java' }\ndependencies { implementation files('lib/kutu.jar') }\ntasks.register('runClient', JavaExec) {\n    classpath = sourceSets.main.runtimeClasspath\n    mainClass = 'a.Ana'\n}\nif (false) apply plugin: 'net.neoforged.moddev'\n";
     let wrapper = "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
     let files = [
         ("tek/Tek.java", single),
@@ -3440,11 +3440,38 @@ fn java_program() {
         ("mod/settings.gradle", "rootProject.name = 'mod'\n"),
         ("mod/gradle/wrapper/gradle-wrapper.properties", wrapper),
         ("mod/src/main/java/a/Ana.java", game),
+        (
+            "mod/src/main/resources/fabric.mod.json",
+            "{\"entrypoints\": {\"main\": [\"a.Ana::init\"]}}\n",
+        ),
+        (
+            "mod/src/main/resources/META-INF/accesstransformer.cfg",
+            "public java.util.ArrayList size\n",
+        ),
     ];
     let mut t = T::new(&files, 140, 44);
     t.a.state.update(|s| {
         s.trusted.insert(t.a.root.clone(), true);
     });
+    // Minecraft gibi, kaynağı yanında olmayan kütüphane.
+    let lib = t.path("mod/lib");
+    std::fs::create_dir_all(lib.join("b")).unwrap();
+    let code = "package b;\npublic class Kutu {\n    static int n;\n    public static int ekle(int a) {\n        int once = n;\n        n = once + a;\n        return n;\n    }\n}\n";
+    std::fs::write(lib.join("b/Kutu.java"), code).unwrap();
+    for (tool, args) in
+        [("javac", ["-g", "b/Kutu.java"].as_slice()), ("jar", &["cf", "kutu.jar", "b/Kutu.class"])]
+    {
+        let exe = crate::java::server_jdk().unwrap().home.join("bin").join(tool);
+        assert!(
+            std::process::Command::new(exe)
+                .args(args)
+                .current_dir(&lib)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+    std::fs::remove_dir_all(lib.join("b")).unwrap();
     // Sarmalayıcı yerine kullanıcının indirmiş olduğu Gradle, ağsız.
     let w = t.path("mod/gradlew");
     let find = "$(ls -d \"${GRADLE_USER_HOME:-$HOME/.gradle}\"/wrapper/dists/gradle-9.9.4-bin/*/gradle-9.9.4/bin/gradle)";
@@ -3492,13 +3519,7 @@ fn java_program() {
         t.a.current_path().is_some_and(|p| p.ends_with("ImmutableCollections.java"))
     });
     // Tek dosya: girdi, breakpoint, değişken, çıkış kodu.
-    input_flow(
-        &mut t,
-        "tek/Tek.java",
-        7,
-        &["s = 6", "v = "],
-        &["sonuc 6 mermer", "Hata kodu 3"],
-    );
+    input_flow(&mut t, "tek/Tek.java", 7, &["s = 6", "v = "], &["sonuc 6 mermer", "Hata kodu 3"]);
     assert_eq!(std::fs::read_dir(t.path("tek")).unwrap().count(), 1);
     // Gradle görevi: hata ayıklarken kaydedilen değişiklik çalışan programa geçer.
     let p = t.path("mod/src/main/java/a/Ana.java");
@@ -3507,9 +3528,22 @@ fn java_program() {
     t.a.toggle_breakpoint(&p, 5);
     t.within(60, "içe aktarma", |t| t.a.client().is_some_and(|c| c.loaded));
     assert!(!t.path("mod/.project").exists() && !t.path("mod/.classpath").exists());
+    // Mod ayarındaki adlardan projenin ve kütüphanenin sınıfına gidilir.
+    for (f, line, at, want) in [
+        ("fabric.mod.json", 1, 30, "Ana.java"),
+        ("META-INF/accesstransformer.cfg", 1, 12, "ArrayList.java"),
+    ] {
+        t.a.open(&t.path(&format!("mod/src/main/resources/{f}")), None);
+        t.a.goto_line(line, at);
+        t.a.run(Command::GotoDefinition);
+        t.within(20, want, |t| t.a.current_path().is_some_and(|p| p.ends_with(want)));
+    }
+    t.a.open(&p, None);
     t.keys("ctrl+f5");
     t.settle();
     if t.a.overlay.is_some() {
+        t.draw();
+        assert!(t.screen().contains("Oyunu modla aç"), "{}", t.screen());
         t.keys("enter");
     }
     t.within(90, "oturum", |t| t.a.debugging());
@@ -3522,6 +3556,21 @@ fn java_program() {
     t.a.goto_line(5, 1);
     t.keys("home shift+end").text("        int s = 77;").keys("ctrl+s");
     t.within(30, "yeni değer", |t| out(t).contains("deger 77"));
+    // Kaynağı olmayan kütüphanenin içine adım atılır ve breakpoint konur.
+    t.a.toggle_breakpoint(&p, 5);
+    stopped_at(&mut t, 6);
+    t.keys("f11");
+    t.within(20, "kütüphane", |t| t.a.current_path().is_some_and(|p| p.ends_with("Kutu.java")));
+    let lib = t.a.current_path().unwrap();
+    assert!(!t.a.debug_signs(&lib).is_empty() && t.a.current_doc().unwrap().d.read_only);
+    let text = t.a.current_doc().unwrap().d.buffer.text();
+    let line = text.lines().position(|l| l.contains("return")).unwrap();
+    t.a.toggle_breakpoint(&p, 5);
+    t.a.toggle_breakpoint(&lib, line);
+    t.keys("f5");
+    t.within(20, "kütüphane breakpoint'i", |t| {
+        t.a.debug_stopped() && t.a.debug_signs(&lib).contains(&(line, 2))
+    });
     t.keys("shift+f5");
     t.within(30, "durdurma", |t| !t.a.debugging() && !t.a.is_running());
     t.a.lsp.clear();

@@ -272,12 +272,31 @@ impl Find<'_> {
         let w = self.dir.join(wrap);
         let p = if w.is_file() { Some(w) } else { self.env.which("gradle") };
         let has = |v: &[&str]| v.iter().any(|x| t.contains(x));
+        let mods = crate::mods::tasks(&self.dir);
+        for m in &mods {
+            let l = match m.run.as_str() {
+                "client" => s!("Oyunu modla aç", "Start the game with the mod"),
+                "server" => s!("Sunucuyu modla aç", "Start the server with the mod"),
+                "data" | "clientData" | "serverData" | "datagen" => {
+                    s!("Veri dosyalarını üret", "Generate the data files")
+                }
+                _ => "",
+            };
+            let l = match (l, m.part.as_str()) {
+                ("", _) | (_, "") => l.to_string(),
+                (l, part) => format!("{l} · {part}"),
+            };
+            self.put("gradle", p.clone(), &l, &format!("{{program}} {}", m.name));
+        }
+        if !mods.is_empty() && crate::mods::loom(&t) {
+            // Fabric'te Minecraft'ın kaynağı ancak bu görevden sonra okunur adlarla görünür.
+            let l = s!("Minecraft kaynaklarını hazırla", "Prepare the Minecraft sources");
+            self.put("gradle", p.clone(), l, "{program} genSources");
+        }
         let mut tasks: Vec<(&str, &str)> = Vec::new();
         if has(&["com.android.application", "libs.plugins.android.application"]) {
             tasks.push((s!("Telefona kur", "Install on the device"), "installDebug"));
-        } else if has(&["fabric-loom", "net.minecraftforge", "net.neoforged", "loom"]) {
-            tasks.push((s!("Oyunu modla aç", "Start the game with the mod"), "runClient"));
-        } else {
+        } else if mods.is_empty() {
             tasks.push(("", "run"));
         }
         tasks.push(("", "build"));
