@@ -1013,7 +1013,8 @@ mod tests {
         };
         assert_eq!(at("{program} run --project A.csproj -- x", "dotnet"), net("A.csproj", &["x"]));
         assert_eq!(at("{program} run {file}", "dotnet"), net("/p/iki söz/a.py", &[]));
-        assert_eq!(dotnet_build(exe, "iki söz/A.csproj"), "/b/x build 'iki söz/A.csproj'");
+        let target = "iki söz/A.csproj";
+        assert_eq!(dotnet_build(exe, target), format!("/b/x build {}", quote(target)));
         let make = |f: &str| plan("{program}", "make", Some(exe), d, Some(Path::new(f)));
         assert!(make("/p/a.c").is_some() && make("/p/a.s").is_some() && make("/p/a.py").is_none());
         for (c, t) in [

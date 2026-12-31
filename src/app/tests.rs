@@ -2854,7 +2854,8 @@ fn quick_notes() {
     // Düzenlenen gömülü not kullanıcının klasörüne kopyalanır ve öne geçer.
     t.keys("f2");
     let p = t.a.current_path().unwrap();
-    assert!(p.starts_with(crate::notes::dir()) && p.ends_with("rust.md"));
+    let own = crate::app::strip_unc(crate::notes::dir().canonicalize().unwrap());
+    assert!(p.starts_with(own) && p.ends_with("rust.md"));
     t.keys("ctrl+a").text("# Benim").keys("enter").text("kendi notum").keys("ctrl+s");
     t.a.open(&t.path("b.rs"), None);
     t.keys("shift+f1");

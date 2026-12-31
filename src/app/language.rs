@@ -10,8 +10,8 @@ impl App {
     /// Dosyanın sunucusu: (anahtar, dil, komut, proje kökü).
     pub fn lsp_key(&self, p: &Path) -> Option<(String, String, Vec<String>, PathBuf)> {
         // Kütüphane kaynağında, onu veren sunucuyla gezilir.
-        if p.starts_with(crate::java::library_dir()) {
-            let (k, c) = self.lsp.iter().find(|(_, c)| c.name == "jdtls")?;
+        let server = self.lsp.iter().find(|(_, c)| c.name == "jdtls");
+        if let Some((k, c)) = server.filter(|_| crate::java::library_uri(p).is_some()) {
             return Some((k.clone(), "java".into(), c.cmd.clone(), c.root.clone()));
         }
         let ext = crate::document::ext_of(p);

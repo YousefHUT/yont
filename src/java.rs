@@ -296,9 +296,16 @@ pub fn server_settings(root: &Path) -> (Value, Value) {
     (options, settings)
 }
 
-/// Kütüphane kaynaklarının okunmak için yazıldığı klasör.
+/// Kütüphane kaynaklarının okunmak için yazıldığı klasör. Açılan dosyaların yolu çözümlendiği için
+/// burası da çözümlenir; önbellek bağlantılı bir klasörde olabilir.
 pub fn library_dir() -> PathBuf {
-    config::cache_dir().join("java/library")
+    real_dir(config::cache_dir().join("java/library"))
+}
+
+/// Klasörü yoksa açar, bağlantıları çözülmüş yolunu verir.
+fn real_dir(dir: PathBuf) -> PathBuf {
+    let _ = std::fs::create_dir_all(&dir);
+    dir.canonicalize().map(crate::app::strip_unc).unwrap_or(dir)
 }
 
 /// Kütüphane sınıfının kaynağının yazılacağı dosya; `uri` `jdt://` adresidir.
@@ -403,6 +410,18 @@ mod tests {
         drop(lock);
         assert_eq!(workspace(Path::new("/p")).0, a);
         assert_ne!(workspace(Path::new("/q")).0.file_name(), a.file_name());
+    }
+
+    /// Bağlantılı klasör, açılan dosyaların yoluyla aynı biçimde verilir.
+    #[cfg(unix)]
+    #[test]
+    fn linked_library() {
+        let t = tempfile::tempdir().unwrap();
+        let own = t.path().canonicalize().unwrap().join("own");
+        std::fs::create_dir(&own).unwrap();
+        let link = t.path().join("link");
+        std::os::unix::fs::symlink(&own, &link).unwrap();
+        assert_eq!(real_dir(link.join("library")), own.join("library"));
     }
 
     /// Kütüphane kaynağının dosya adı sınıfın adıdır.

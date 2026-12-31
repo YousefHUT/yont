@@ -106,7 +106,9 @@ mod tests {
         assert_eq!(denied(Path::new("/dev/null")), None);
         // SAFETY: yalnızca kullanıcının kimliğini okur.
         if unsafe { libc::geteuid() } != 0 {
-            assert_eq!(denied(Path::new("/etc/shadow")).as_deref(), Some("root"));
+            // Dağıtıma göre dosyanın grubu değişir.
+            let group = denied(Path::new("/etc/shadow"));
+            assert!(group.as_deref().is_some_and(|g| ["root", "shadow"].contains(&g)), "{group:?}");
         }
     }
 }

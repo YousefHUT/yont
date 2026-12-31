@@ -883,10 +883,13 @@ mod tests {
             ["vite: pnpm run dev", "vite build: pnpm run build", "x: pnpm run test", "node {file}"]
         );
         assert_eq!(t.at("cs/A.cs", &[]), ["dotnet run --project A.csproj", "dotnet build"]);
-        assert_eq!(
-            t.at("net/readme.txt", &[]),
-            ["dotnet run --project src/Web/Web.csproj", "dotnet test", "dotnet build"]
-        );
+        // Pencere uygulaması yalnızca Windows'ta çalışır.
+        let mut net =
+            vec!["dotnet run --project src/Web/Web.csproj", "dotnet test", "dotnet build"];
+        if cfg!(windows) {
+            net.insert(1, "dotnet run --project Form.csproj");
+        }
+        assert_eq!(t.at("net/readme.txt", &[]), net);
         assert_eq!(t.at("tek/d.cs", &[]), ["dotnet run {file}"]);
         assert_eq!(
             t.at("zig/src/a.zig", &[]),
