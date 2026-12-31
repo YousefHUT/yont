@@ -568,6 +568,8 @@ impl App {
 
     fn mouse_down(&mut self, b: MouseButton, x: u16, y: u16, n: u8, mods: KeyModifiers) {
         self.hover = None;
+        // Düğmenin bırakıldığı görülmeyen eski sürükleme biter.
+        (self.drag, self.drop) = (None, None);
         let Some((r, h)) = self.hit(x, y) else { return };
         // Açık kutunun dışına basmak kutuyu kapatır.
         if self.overlay.is_some()

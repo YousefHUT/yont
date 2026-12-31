@@ -36,9 +36,12 @@ Güncellemek için klasörde `git pull` ve `makepkg -si`, kaldırmak için `sudo
 ## Kullanım
 
 ```bash
-yont                    # bulunduğun klasörü aç
+yont                    # başlangıç ekranı: oturumlar ve son klasörler
+yont .                  # bulunduğun klasörü aç
 yont project1 project2  # klasörleri çalışma alanı olarak aç
 yont src/main.rs:42     # dosyayı 42. satırda aç
+yont -c                 # son pencereyi yeniden aç
+yont -s work            # "work" adlı oturumu aç
 ```
 
 | Tuş | İş |
@@ -59,12 +62,13 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 
 - **Editör:** 221 sözdizimi, çoklu imleç, otomatik girinti ve parantez, bul/değiştir, projede arama, dosya bazında girinti, minimap. Kaydedilmemiş metin çökme sonrası geri yüklenir.
 - **Git:** durum, fark, parça hazırlama, commit, dal, pull ve push.
+- **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
 - **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
 - **Markdown:** yazarken biçim, tıklanan görev kutuları, `[[bağlantılar]]`, tablo hizalama.
 - **Dil sunucuları:** kuruluysa rust-analyzer, clangd, pyright, typescript-language-server, gopls ve lua-language-server ile tamamlama ve hata gösterme.
 - **AI uyumluluğu:** `claude` ve `opencode` gibi komut satırı araçları yerleşik terminalde çalışır. Başka bir programın değiştirdiği satırlar işaretlenir ve parça parça geri alınabilir. Kaydetmediğin metnin üzerine yazılmaz.
 - **Bağlam grafı:** dosyaların birbirine neden bağlı olduğunu gösterir. `Alt+B` açık dosyanın ve komşularının özetini kopyalar. Varsa [graphify](https://github.com/Graphify-Labs/graphify) çıktısı da okunur.
-- **Görünüm:** 14 tema ve 9 arayüz dili (**Görünüm → Dil**). Dar veya dikey pencerede düzen telefon uygulaması gibi alt çubuklu olur.
+- **Görünüm:** 14 tema ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede paneller editörün altında açılır. **Görünüm → Alt çubuk** düğmelerini panelin üstüne taşır.
 
 ## Güvenlik ve gizlilik
 

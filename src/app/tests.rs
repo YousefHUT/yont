@@ -377,6 +377,13 @@ fn sekme_tasima() {
     // Aynı dosya iki bölmedeyken taşımak kopya üretmez.
     t.keys("alt+v alt+w");
     assert_eq!((t.a.panes.len(), names(&t, 0).as_str()), (1, "acb"));
+    // Pencere dışında bırakılan sürükleme sonraki tıklamayı etkilemez.
+    let (a, end) = (tab(&t, 0, 0), t.a.layout.as_ref().unwrap().panes[0].tabs.right() - 1);
+    t.mouse(down, a.0, a.1, KeyModifiers::NONE);
+    t.mouse(drag, end, a.1, KeyModifiers::NONE);
+    assert!(t.a.drop.is_some());
+    t.click(a.0, a.1);
+    assert_eq!(names(&t, 0), "acb");
     // Yerinden oynamayan basış yalnızca seçer.
     let a = tab(&t, 0, 0);
     t.click(a.0, a.1);
@@ -940,6 +947,11 @@ fn oturumlar() {
     assert!(s.sh.app().toast.as_ref().unwrap().0.contains("Klasör bulunamadı"));
     // Bulunamayan klasör kayıtta kalır.
     assert_eq!(Sessions::load().named["öbür"].spaces.len(), 2);
+    // Klasör geri gelip açılınca kayıtta bir kez durur.
+    std::fs::create_dir(rc.join("yok")).unwrap();
+    s.act(Act::AddSpace(rc.join("yok")));
+    s.sh.persist();
+    assert_eq!(Sessions::load().named["öbür"].spaces.len(), 2);
 
     s.act(Act::OpenSession("iş".into(), None));
     s.pump();
@@ -973,4 +985,16 @@ fn eski_oturum_bicimi() {
     t.a.restore(&s);
     assert_eq!((t.a.panes[0].tabs.len(), t.a.panes[0].active), (2, 1));
     assert_eq!(t.a.current_doc().unwrap().d.buffer.primary().head, 1);
+    // Kısa dikey pencerede geri açılan dosyayı panel örtmez.
+    assert!(t.a.sidebar);
+    let mut t = T::new(&[("a.rs", "bir\n")], 45, 20);
+    let tab = SavedTab { kind: "dosya".into(), path: Some(t.path("a.rs")), pos: 0 };
+    let s = Session {
+        panes: vec![SavedPane { tabs: vec![tab], active: 0 }],
+        sidebar: Some(true),
+        ..Default::default()
+    };
+    t.a.restore(&s);
+    t.draw();
+    assert!(t.screen().contains("bir"), "{}", t.screen());
 }

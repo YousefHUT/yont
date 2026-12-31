@@ -36,9 +36,12 @@ Zum Aktualisieren im Ordner `git pull` und `makepkg -si` ausführen, zum Entfern
 ## Verwendung
 
 ```bash
-yont                    # aktuellen Ordner öffnen
+yont                    # Startbildschirm: Sitzungen und letzte Ordner
+yont .                  # aktuellen Ordner öffnen
 yont project1 project2  # Ordner als Arbeitsbereiche öffnen
 yont src/main.rs:42     # Datei in Zeile 42 öffnen
+yont -c                 # letztes Fenster wieder öffnen
+yont -s work            # Sitzung „work“ öffnen
 ```
 
 | Taste | Aktion |
@@ -59,12 +62,13 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 
 - **Editor:** 221 Syntaxen, mehrere Cursor, automatische Einrückung und Klammern, Suchen und Ersetzen, Projektsuche, Einrückung pro Datei, Minimap. Ungespeicherter Text wird nach einem Absturz wiederhergestellt.
 - **Git:** Status, Diff, einzelne Abschnitte vormerken, Commit, Branches, Pull und Push.
+- **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen.
 - **Vorschau:** Markdown, HTML, CSV und JSON; Bilder in PNG, JPEG, GIF, WebP und BMP.
 - **Markdown:** Formatierung beim Tippen, anklickbare Aufgaben, `[[Links]]`, Tabellenausrichtung.
 - **Sprachserver:** Vervollständigung und Fehler über rust-analyzer, clangd, pyright, typescript-language-server, gopls und lua-language-server, sofern installiert.
 - **KI-Kompatibilität:** Kommandozeilenwerkzeuge wie `claude` und `opencode` laufen im eingebauten Terminal. Von anderen Programmen geänderte Zeilen werden markiert und lassen sich abschnittsweise zurücksetzen. Ungespeicherter Text wird nie überschrieben.
 - **Kontextgraph:** zeigt, warum Dateien zusammenhängen. `Alt+B` kopiert eine Zusammenfassung der aktuellen Datei und ihrer Nachbarn. Vorhandene Ausgaben von [graphify](https://github.com/Graphify-Labs/graphify) werden gelesen.
-- **Aussehen:** 14 Designs und 9 Oberflächensprachen (**Ansicht → Sprache**). In schmalen oder hohen Fenstern wechselt das Layout zu einer Handy-Ansicht mit unterer Leiste.
+- **Aussehen:** 14 Designs und 9 Oberflächensprachen (**Ansicht → Sprache**). In hohen Fenstern öffnen sich die Panels unter dem Editor. **Ansicht → Untere Leiste** setzt ihre Schaltflächen über das Panel.
 
 ## Sicherheit und Datenschutz
 

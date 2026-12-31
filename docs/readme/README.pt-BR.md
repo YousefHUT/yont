@@ -36,9 +36,12 @@ Para atualizar, execute `git pull` e `makepkg -si` nessa pasta; para remover, `s
 ## Uso
 
 ```bash
-yont                    # abre a pasta atual
+yont                    # tela inicial: sessões e pastas recentes
+yont .                  # abre a pasta atual
 yont project1 project2  # abre pastas como espaços de trabalho
 yont src/main.rs:42     # abre um arquivo na linha 42
+yont -c                 # reabre a última janela
+yont -s work            # abre a sessão "work"
 ```
 
 | Tecla | Ação |
@@ -59,12 +62,13 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 
 - **Editor:** 221 sintaxes, vários cursores, recuo e parênteses automáticos, localizar e substituir, busca no projeto, recuo por arquivo e minimapa. Texto não salvo é restaurado após uma falha.
 - **Git:** status, diff, preparar trechos separados, commit, branches, pull e push.
+- **Sessões:** **Arquivo → Salvar sessão** guarda com um nome os espaços de trabalho, painéis e abas e os atualiza enquanto você trabalha. **Arquivo → Abrir sessão** (`Alt+L`) alterna entre elas.
 - **Visualização:** Markdown, HTML, CSV e JSON; imagens PNG, JPEG, GIF, WebP e BMP.
 - **Markdown:** formatação enquanto você digita, caixas de tarefa clicáveis, `[[links]]`, alinhamento de tabelas.
 - **Servidores de linguagem:** autocompletar e erros com rust-analyzer, clangd, pyright, typescript-language-server, gopls e lua-language-server, se instalados.
 - **Compatibilidade com IA:** ferramentas de linha de comando como `claude` e `opencode` rodam no terminal embutido. Linhas alteradas por outro programa são marcadas e podem ser revertidas por partes. Seu texto não salvo nunca é sobrescrito.
 - **Grafo de contexto:** mostra por que os arquivos se relacionam. `Alt+B` copia um resumo do arquivo atual e de seus vizinhos. A saída do [graphify](https://github.com/Graphify-Labs/graphify) é lida quando existe.
-- **Aparência:** 14 temas e 9 idiomas (**Exibir → Idioma**). Em janelas estreitas ou verticais, o layout muda para um formato de celular com barra inferior.
+- **Aparência:** 14 temas e 9 idiomas (**Exibir → Idioma**). Em janelas verticais, os painéis abrem abaixo do editor. **Exibir → Barra inferior** coloca os botões acima do painel.
 
 ## Segurança e privacidade
 

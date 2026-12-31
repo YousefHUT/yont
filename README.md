@@ -36,9 +36,12 @@ To update, run `git pull` and `makepkg -si` in that folder. To remove it, run `s
 ## Usage
 
 ```bash
-yont                    # open the current folder
+yont                    # start screen: sessions and recent folders
+yont .                  # open the current folder
 yont project1 project2  # open folders as workspaces
 yont src/main.rs:42     # open a file at line 42
+yont -c                 # reopen the last window
+yont -s work            # open the session named "work"
 ```
 
 | Key | Action |
@@ -59,12 +62,13 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 
 - **Editor:** 221 syntaxes, multiple cursors, automatic indentation and brackets, find and replace, project search, per-file indentation, a minimap. Unsaved text is restored after a crash.
 - **Git:** status, diff, staging single hunks, commit, branches, pull and push.
+- **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
 - **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images.
 - **Markdown:** formatting while you type, clickable task boxes, `[[links]]`, table alignment.
 - **Language servers:** completion and errors through rust-analyzer, clangd, pyright, typescript-language-server, gopls and lua-language-server when they are installed.
 - **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
 - **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
-- **Look:** 14 themes and 9 interface languages (**View → Language**). In narrow or tall windows the layout switches to a phone-like one with a bottom bar.
+- **Look:** 14 themes and 9 interface languages (**View → Language**). In tall windows, panels open below the editor. **View → Bottom bar** moves their buttons above the panel.
 
 ## Security and privacy
 

@@ -257,6 +257,8 @@ impl Shell {
         if spaces.is_empty() {
             return;
         }
+        // Sonradan bulunup açılan klasör iki kez yazılmaz.
+        self.missing.retain(|m| spaces.iter().all(|s| s.0 != m.0));
         spaces.extend(self.missing.iter().cloned());
         let v = Saved { spaces, active: self.active, used: sessions::now() };
         let name = self.session.clone();

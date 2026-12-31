@@ -36,9 +36,12 @@ Pour mettre à jour, lancez `git pull` et `makepkg -si` dans ce dossier ; pour l
 ## Utilisation
 
 ```bash
-yont                    # ouvre le dossier courant
+yont                    # écran d'accueil : sessions et dossiers récents
+yont .                  # ouvre le dossier courant
 yont project1 project2  # ouvre des dossiers comme espaces de travail
 yont src/main.rs:42     # ouvre un fichier à la ligne 42
+yont -c                 # rouvre la dernière fenêtre
+yont -s work            # ouvre la session « work »
 ```
 
 | Touche | Action |
@@ -59,12 +62,13 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 
 - **Éditeur :** 221 syntaxes, curseurs multiples, indentation et parenthèses automatiques, rechercher et remplacer, recherche dans le projet, indentation par fichier, minicarte. Le texte non enregistré est restauré après un plantage.
 - **Git :** état, diff, indexation bloc par bloc, commit, branches, pull et push.
+- **Sessions :** **Fichier → Enregistrer la session** conserve sous un nom les espaces de travail, volets et onglets, et les met à jour pendant le travail. **Fichier → Ouvrir une session** (`Alt+L`) passe de l'une à l'autre.
 - **Aperçus :** Markdown, HTML, CSV et JSON ; images PNG, JPEG, GIF, WebP et BMP.
 - **Markdown :** mise en forme pendant la frappe, cases à cocher cliquables, `[[liens]]`, alignement des tableaux.
 - **Serveurs de langage :** complétion et erreurs avec rust-analyzer, clangd, pyright, typescript-language-server, gopls et lua-language-server s'ils sont installés.
 - **Compatibilité IA :** les outils en ligne de commande comme `claude` et `opencode` fonctionnent dans le terminal intégré. Les lignes modifiées par un autre programme sont signalées et peuvent être annulées bloc par bloc. Votre texte non enregistré n'est jamais écrasé.
 - **Graphe de contexte :** montre pourquoi les fichiers sont liés. `Alt+B` copie un résumé du fichier courant et de ses voisins. La sortie de [graphify](https://github.com/Graphify-Labs/graphify) est lue si elle existe.
-- **Apparence :** 14 thèmes et 9 langues (**Affichage → Langue**). Dans une fenêtre étroite ou verticale, l'interface passe à une disposition de téléphone avec barre inférieure.
+- **Apparence :** 14 thèmes et 9 langues (**Affichage → Langue**). Dans une fenêtre verticale, les panneaux s'ouvrent sous l'éditeur. **Affichage → Barre du bas** place leurs boutons au-dessus du panneau.
 
 ## Sécurité et vie privée
 

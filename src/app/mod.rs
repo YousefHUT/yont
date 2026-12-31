@@ -1291,6 +1291,12 @@ impl App {
             self.panel = *p;
         }
         self.sidebar = s.sidebar.unwrap_or(self.sidebar);
+        // Kısa dikey pencerede panel açılan dosyayı örterdi.
+        let (w, h) = self.size;
+        let tall = matches!(layout::mode(w, h), layout::Mode::Tall | layout::Mode::Mobile);
+        if tall && h < layout::SHORT && self.tab().is_some() {
+            self.sidebar = false;
+        }
         if let Some(i) = self.current_path().and_then(|p| self.tree.reveal(&p)) {
             let l = self.lists.entry(Panel::Files).or_default();
             (l.sel, l.follow) = (i, true);

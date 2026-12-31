@@ -36,9 +36,12 @@ Para actualizar, ejecuta `git pull` y `makepkg -si` en esa carpeta; para quitarl
 ## Uso
 
 ```bash
-yont                    # abre la carpeta actual
+yont                    # pantalla de inicio: sesiones y carpetas recientes
+yont .                  # abre la carpeta actual
 yont project1 project2  # abre carpetas como espacios de trabajo
 yont src/main.rs:42     # abre un archivo en la línea 42
+yont -c                 # reabre la última ventana
+yont -s work            # abre la sesión «work»
 ```
 
 | Tecla | Acción |
@@ -59,12 +62,13 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 
 - **Editor:** 221 sintaxis, varios cursores, sangría y paréntesis automáticos, buscar y reemplazar, búsqueda en el proyecto, sangría por archivo y minimapa. El texto sin guardar se recupera tras un fallo.
 - **Git:** estado, diferencias, preparar fragmentos sueltos, commit, ramas, pull y push.
+- **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas.
 - **Vista previa:** Markdown, HTML, CSV y JSON; imágenes PNG, JPEG, GIF, WebP y BMP.
 - **Markdown:** formato mientras escribes, casillas de tareas con clic, `[[enlaces]]`, alineación de tablas.
 - **Servidores de lenguaje:** autocompletado y errores con rust-analyzer, clangd, pyright, typescript-language-server, gopls y lua-language-server si están instalados.
 - **Compatibilidad con IA:** herramientas de línea de comandos como `claude` y `opencode` funcionan en la terminal integrada. Las líneas cambiadas por otro programa se marcan y se pueden revertir por partes. Tu texto sin guardar nunca se sobrescribe.
 - **Grafo de contexto:** muestra por qué se relacionan los archivos. `Alt+B` copia un resumen del archivo actual y sus vecinos. También lee la salida de [graphify](https://github.com/Graphify-Labs/graphify) si existe.
-- **Aspecto:** 14 temas y 9 idiomas (**Ver → Idioma**). En ventanas estrechas o verticales pasa a un diseño de móvil con barra inferior.
+- **Aspecto:** 14 temas y 9 idiomas (**Ver → Idioma**). En ventanas verticales los paneles se abren debajo del editor. **Ver → Barra inferior** pasa sus botones encima del panel.
 
 ## Seguridad y privacidad
 
