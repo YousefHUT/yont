@@ -54,6 +54,7 @@ yont -s work            # "work" adlı oturumu aç
 | `Alt+F` | Projede ara |
 | `Alt+T` | Terminal |
 | `F5` | Önizleme |
+| `F4` | Çalıştır / durdur |
 | `F6` | Bölümler arasında geç |
 | `Ctrl+B` | Kenar panelini aç / kapat |
 | `F1` | Bütün kısayollar |
@@ -65,6 +66,9 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Editör:** 221 sözdizimi, çoklu imleç, otomatik girinti ve parantez, bul/değiştir, projede arama, dosya bazında girinti, minimap. Kaydedilmemiş metin çökme sonrası geri yüklenir.
 - **Git:** durum, fark, parça hazırlama, commit, dal, pull ve push.
 - **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
+- **Çalıştır:** `F4` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin.
+- **Dil paketleri:** **Dosya → Dil veya araç ekle** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
+- **Özet ve commit'ler:** `Alt+7` açık dosyanın tanımlarını veya başlıklarını listeler. Commit'e tıklayınca mesajı ve değişen dosyalar görünür; her dosya renkli fark olarak açılır.
 - **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
 - **Markdown:** yazarken biçim, tıklanan görev kutuları, `[[bağlantılar]]`, tablo hizalama.
 - **Dil sunucuları:** kuruluysa rust-analyzer, clangd, pyright, typescript-language-server, gopls ve lua-language-server ile tamamlama ve hata gösterme.

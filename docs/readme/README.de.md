@@ -54,6 +54,7 @@ yont -s work            # Sitzung „work“ öffnen
 | `Alt+F` | Projekt durchsuchen |
 | `Alt+T` | Terminal |
 | `F5` | Vorschau |
+| `F4` | Ausführen / stoppen |
 | `F6` | Zwischen Bereichen wechseln |
 | `Ctrl+B` | Seitenleiste ein- / ausblenden |
 | `F1` | Alle Tastenkürzel |
@@ -65,6 +66,9 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Editor:** 221 Syntaxen, mehrere Cursor, automatische Einrückung und Klammern, Suchen und Ersetzen, Projektsuche, Einrückung pro Datei, Minimap. Ungespeicherter Text wird nach einem Absturz wiederhergestellt.
 - **Git:** Status, Diff, einzelne Abschnitte vormerken, Commit, Branches, Pull und Push.
 - **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen.
+- **Ausführen:** `F4` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich.
+- **Sprachpakete:** **Datei → Sprache oder Werkzeug hinzufügen** erstellt eine kleine TOML-Datei, die für jede Sprache, auch deine eigene, Hervorhebung, Kommentare, Einrückung, Sprachserver, Gliederungsregeln und Startbefehle ergänzt.
+- **Gliederung und Commits:** `Alt+7` listet Definitionen oder Überschriften der offenen Datei. Ein Klick auf einen Commit zeigt Nachricht und geänderte Dateien; jede öffnet sich als farbiger Diff.
 - **Vorschau:** Markdown, HTML, CSV und JSON; Bilder in PNG, JPEG, GIF, WebP und BMP.
 - **Markdown:** Formatierung beim Tippen, anklickbare Aufgaben, `[[Links]]`, Tabellenausrichtung.
 - **Sprachserver:** Vervollständigung und Fehler über rust-analyzer, clangd, pyright, typescript-language-server, gopls und lua-language-server, sofern installiert.

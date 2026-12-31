@@ -134,9 +134,10 @@ fn decode(bytes: &[u8]) -> Result<Decoded, OpenError> {
     } else if let Ok(s) = std::str::from_utf8(bytes) {
         (s.to_string(), Encoding::Utf8 { bom: false })
     } else {
-        let mut d = chardetng::EncodingDetector::new();
+        // ISO-2022-JP yalnızca ASCII bayt içerir; buraya gelmeden UTF-8 sayılmıştır.
+        let mut d = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
         d.feed(bytes, true);
-        let e = d.guess(Some(b"tr"), true);
+        let e = d.guess(Some(b"tr"), chardetng::Utf8Detection::Allow);
         (
             e.decode_without_bom_handling(bytes).0.into_owned(),
             if e == encoding_rs::UTF_8 {
