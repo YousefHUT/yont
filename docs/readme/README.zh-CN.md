@@ -87,7 +87,7 @@ yont -s work            # 打开名为“work”的会话
 - **Git:** 状态、差异、按块暂存、提交、分支、pull 和 push。
 - **会话:** **文件 → 保存会话** 用一个名称保存工作区、窗格和标签页,并在工作时自动更新。**文件 → 打开会话**(`Alt+L`)可在会话间切换。
 - **运行:** `F5` 或 **▶** 会找到当前文件所属的项目并列出可运行的内容:Cargo、Godot、npm、.NET、Gradle、Flutter、PlatformIO、ESP-IDF、ROS、CMake、Make、Docker 或文件本身。选择会按项目记住,也可以输入自己的命令或工具路径。旁边的箭头(`Shift+F5`)可打开其他选项。
-- **调试:** 点击行号或按 `F9` 设置断点,再按 `Ctrl+F5` 启动。程序停下时可查看变量和调用堆栈;`F5` 继续,`F10` 执行下一行,`F11` 进入调用。支持 Python(debugpy)、Go、C、C++ 和 Rust(gdb 14 或 lldb-dap)、JavaScript 和 TypeScript(js-debug)、C#(netcoredbg)、PHP(Xdebug)、Ruby(rdbg)、Zig(gdb)以及 Godot 的 GDScript。
+- **调试:** 点击行号或按 `F9` 设置断点,再按 `Ctrl+F5` 启动。程序停下时可查看变量和调用堆栈;`F5` 继续,`F10` 执行下一行,`F11` 进入调用。支持 Python(debugpy)、Go、C、C++ 和 Rust(gdb 14 或 lldb-dap)、JavaScript 和 TypeScript(js-debug)、C#(netcoredbg)、PHP(Xdebug)、Ruby(rdbg)、Zig(gdb)、Java(java-debug)以及 Godot 的 GDScript。
 - **速查笔记:** `Shift+F1` 为当前文件的语言、处理器或库打开一屏速查:寄存器与调用约定、格式、常用函数,以及各版本新增的内容。光标处的词会被选中,输入即可筛选,`Enter` 复制。项目版本中没有的行会变暗。笔记是可修改、可添加的 Markdown 文件,内容为英文。
 - **汇编:** 支持 x86、ARM、RISC-V、MIPS、PowerPC、LoongArch、s390x 和 SPARC 的 NASM、FASM 与 GNU 语法。`F5` 汇编并运行;其他处理器以及 Arduino Uno、ARM Cortex-M 开发板的程序在 QEMU 中运行(Linux)。调试时可逐条指令执行,并查看寄存器、标志位、栈和机器码。处理器从文件中识别,点击状态栏即可更改。
 - **开发板:** 在 PlatformIO 项目中,`Shift+F5` 为每块开发板列出构建、上传、上传并监视以及测试。命令列表中的**串口监视器**可在没有项目时选择串口和速率。
@@ -97,7 +97,8 @@ yont -s work            # 打开名为“work”的会话
 - **二进制文件:** 程序和其他非文本文件以字节形式打开,可搜索和覆盖。**字符串** 列出其中的文本;**信息** 显示 ELF、PE 和 Mach-O 文件的架构、库、节和符号。**视图 → 以十六进制打开** 也可用于文本文件。
 - **预览:** Markdown、HTML、CSV 和 JSON;PNG、JPEG、GIF、WebP 和 BMP 图片。
 - **Markdown:** 边写边显示格式、可点击的任务框、`[[链接]]`、表格对齐。
-- **语言服务器:** 为 Rust、C、C++、Python、TypeScript、JavaScript、Go、Lua、C#、汇编、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig 和 GDScript 提供补全与错误提示。点击状态栏中的语言名称即可安装、重启或移除服务器。Python、TypeScript、JavaScript、Bash、HTML、CSS、JSON、YAML、PHP、Ruby 和 Zig 的服务器由 Yont 安装,其他的会显示安装方法。优先使用项目或系统中的副本。三分钟内没有打开相关文件时,服务器会关闭。GDScript 的补全来自您已打开的 Godot 编辑器,或由 Yont 无窗口启动的编辑器。
+- **语言服务器:** 为 Rust、C、C++、Python、TypeScript、JavaScript、Go、Lua、C#、汇编、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig、Java 和 GDScript 提供补全与错误提示。点击状态栏中的语言名称即可安装、重启或移除服务器。Python、TypeScript、JavaScript、Bash、HTML、CSS、JSON、YAML、PHP、Ruby、Zig 和 Java 的服务器由 Yont 安装,其他的会显示安装方法。优先使用项目或系统中的副本。三分钟内没有打开相关文件时,服务器会关闭。GDScript 的补全来自您已打开的 Godot 编辑器,或由 Yont 无窗口启动的编辑器。
+- **Java 与 Minecraft 模组:** Fabric、NeoForge 和 Forge 项目按加载器分别提供运行选项。调试时,保存的方法无需关闭游戏即可生效,还可以单步进入 Minecraft 自身的代码并设置断点。`F12` 可打开 `fabric.mod.json`、mixin 列表和访问权限文件中的类名。Yont 会选择项目的 Gradle 能够运行的 JDK,并提示未列入列表的 mixin。
 - **AI 兼容性:** `claude`、`opencode` 等命令行工具可在内置终端中运行。其他程序修改的行会被标记,并可逐块还原。未保存的文本不会被覆盖。
 - **上下文关系图:** 显示文件之间为何相关。`Alt+B` 复制当前文件及其相邻文件的摘要。如有 [graphify](https://github.com/Graphify-Labs/graphify) 输出,也会读取。
 - **外观:** 16 种主题、用小型 TOML 文件制作的自定义主题(**文件 → 主题和语言**),以及 9 种界面语言(**视图 → 语言**)。竖向窗口有两种菜单:底部的 **菜单** 按钮在编辑器下方打开面板;启用 **视图 → 全屏菜单** 后,由左上角的按钮全屏打开。打开或切换标签页时两者都会自动关闭。

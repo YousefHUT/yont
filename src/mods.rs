@@ -19,13 +19,16 @@ pub struct Task {
 
 /// Yorumları çıkarır; adresteki `//` yorum sayılmaz.
 fn bare(text: &str) -> String {
+    /// Blok yorumu.
     static BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/").unwrap());
+    /// Satır yorumu.
     static LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)(^|[^:])//.*$").unwrap());
     LINE.replace_all(&BLOCK.replace_all(text, ""), "$1").into_owned()
 }
 
 /// Derleme dosyası bir mod yükleyicisi kuruyor. Yalnızca adını anan (`apply false`) sayılmaz.
 pub fn loader(text: &str) -> bool {
+    /// Yükleyici kuran satır.
     static RULE: LazyLock<Regex> = LazyLock::new(|| {
         // Eklenti satırı ya da Architectury'nin yükleyici seçimi; bağımlılık satırları sayılmaz.
         let id = r#"(?:\bid\b|\bplugin\b)\s*[(:=]?\s*["'](?:fabric-loom|net\.fabricmc\.fabric-loom|quilt-loom|org\.quiltmc\.loom|dev\.architectury\.loom|net\.minecraftforge\.gradle|net\.neoforged\.(?:moddev|gradle))"#;
@@ -43,12 +46,14 @@ pub fn loom(text: &str) -> bool {
 
 /// `runs { … }` içindeki adlar. Hiç yazılmamışsa her yükleyicide bulunan ikisi.
 fn runs(text: &str) -> Vec<String> {
+    /// Çalıştırma adını açan satır.
     static NAME: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
             r#"^\s*(?:(?:create|register|getByName|named|maybeCreate)\s*\(\s*["'](\w+)["'].*\{|(\w+)\s*\{)"#,
         )
         .unwrap()
     });
+    /// `runs` bölümünün başı.
     static START: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bruns\s*\{").unwrap());
     let text = bare(text);
     let mut out: Vec<String> = Vec::new();
@@ -131,6 +136,7 @@ pub fn tasks(dir: &Path) -> Vec<Task> {
 
 /// Projenin Minecraft sürümü; `gradle.properties` ya da sürüm kataloğundan.
 pub fn version(file: &Path) -> Option<String> {
+    /// Sürümün yazıldığı satır.
     static RULE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"(?m)^\s*(?:minecraft_version|minecraftVersion|mc_version|minecraft)\s*=\s*["']?(\d+(?:\.\d+)+)"#)
             .unwrap()
@@ -141,6 +147,32 @@ pub fn version(file: &Path) -> Option<String> {
             RULE.captures(&t).map(|c| c[1].to_string())
         })
     })
+}
+
+/// Dosyanın mod projesinin yükleyicileri: `fabric`, `neoforge`, `forge`. Not seçmek içindir.
+pub fn loaders(file: &Path) -> Vec<String> {
+    let kinds =
+        ["java", "kt", "json", "toml", "gradle", "kts", "properties", "accesswidener", "cfg"];
+    let ext = file.extension().unwrap_or_default().to_string_lossy();
+    if !kinds.contains(&&*ext) {
+        return Vec::new();
+    }
+    let near = |d: &Path| build_text(d).filter(|t| loader(t));
+    let Some(t) = file.ancestors().skip(1).take(14).find_map(near).map(|t| bare(&t)) else {
+        return Vec::new();
+    };
+    let has = |v: &[&str]| v.iter().any(|x| t.contains(x));
+    let neo = has(&[
+        "net.neoforged.moddev",
+        "net.neoforged.gradle",
+        "architectury.neoForge",
+        "neoForge {",
+    ]);
+    let forge = has(&["net.minecraftforge.gradle", "architectury.forge", "legacyforge"]);
+    let fabric = has(&["fabric-loom", "architectury.fabric"]) || (loom(&t) && !neo && !forge);
+    let all =
+        [("fabric", fabric), ("neoforge", neo && !t.contains("legacyforge")), ("forge", forge)];
+    all.iter().filter(|x| x.1).map(|x| x.0.to_string()).collect()
 }
 
 // ---- sınıf adları ----
@@ -452,6 +484,24 @@ mod tests {
             (c.missing, c.unlisted),
             (vec!["YokMixin".into()], vec!["UnutulanMixin".into()])
         );
+    }
+
+    /// Yükleyici, dosyanın kendi alt projesinden okunur.
+    #[test]
+    fn note_loaders() {
+        let t = project(&[
+            (
+                "build.gradle.kts",
+                "plugins { id(\"dev.architectury.loom\") apply false }\nsubprojects { }\n",
+            ),
+            ("fabric/build.gradle.kts", "architectury.fabric()\n"),
+            ("neo/build.gradle", "plugins { id 'net.neoforged.moddev' }\n"),
+            ("duz/build.gradle", "plugins { id 'java' }\n"),
+        ]);
+        let at = |f: &str| loaders(&t.path().join(f));
+        assert_eq!(at("fabric/src/A.java"), ["fabric"]);
+        assert_eq!(at("neo/src/main/resources/a.mixins.json"), ["neoforge"]);
+        assert!(at("duz/src/A.java").is_empty() && at("neo/README.md").is_empty());
     }
 
     /// Minecraft sürümü üst klasörden okunur.

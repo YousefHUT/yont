@@ -283,3 +283,72 @@ fn zig_notes_parse() {
         assert!(ok(&c) || ok(&inside) || ok(&value), "{c}");
     }
 }
+
+/// Java ve mod notlarındaki kodlar derleyicinin çözümleyicisinden geçer. Eski kurulumlarda yeni
+/// yazımlar çözülemeyeceği için en az Java 25 ister.
+#[cfg(target_os = "linux")]
+#[test]
+fn java_notes_parse() {
+    let Some(jdk) = crate::java::jdks().iter().find(|j| j.version >= 25) else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let tool = r#"
+import java.net.URI;
+import java.util.*;
+import javax.tools.*;
+import com.sun.source.util.JavacTask;
+public class Bak {
+    static boolean ok(String code) throws Exception {
+        var c = ToolProvider.getSystemJavaCompiler();
+        var d = new DiagnosticCollector<JavaFileObject>();
+        var f = new SimpleJavaFileObject(URI.create("string:///A.java"), JavaFileObject.Kind.SOURCE) {
+            public CharSequence getCharContent(boolean b) { return code; }
+        };
+        ((JavacTask) c.getTask(null, null, d, List.of(), null, List.of(f))).parse();
+        return d.getDiagnostics().stream().noneMatch(x -> x.getKind() == Diagnostic.Kind.ERROR);
+    }
+    public static void main(String[] a) throws Exception {
+        for (String s : a) {
+            String[] all = {
+                s, s + "\nclass Z {}", "class Z { " + s + " }", "class Z { void z() { " + s + " } }",
+                "class Z { Object z = " + s + "; }", "class Z { void z() { try { } " + s + " } }",
+                "class Z { " + s + " void z() {} }", "class Z { @In(" + s + ") void z() {} }",
+                "class Z { @In(at = " + s + ") void z() {} }", "class Z { void z(" + s + ") {} }",
+                "class Z { void " + s + " {} }",
+            };
+            boolean good = false;
+            for (String x : all) good |= ok(x);
+            if (!good) System.out.println(s);
+        }
+    }
+}
+"#;
+    let file = dir.path().join("Bak.java");
+    std::fs::write(&file, tool).unwrap();
+    let mut list = Vec::new();
+    for id in ["java", "minecraft", "fabric", "neoforge", "mixin"] {
+        for (page, c) in snippets(id) {
+            // Dosya yolları, komutlar ve ayar satırları Java değildir.
+            let other = ["Resource files", "Try it in game", "The list and errors", "Access"];
+            let skip = other.iter().any(|o| page.starts_with(o)) || c.starts_with(['/', '-']);
+            if !skip && !c.starts_with("\"") && !c.starts_with("var s = \"\"\"") {
+                list.push(c);
+            }
+        }
+    }
+    // Satırlara yayılan örnek, ayraçları kapanana kadar tek parçadır.
+    let open = |s: &str| s.matches('{').count() > s.matches('}').count();
+    let list = list.into_iter().fold(Vec::<String>::new(), |mut v, c| {
+        let more = |l: &&mut String| {
+            open(l) || (l.starts_with('@') && !l.contains([';', '{']) && l.contains("Mixin("))
+        };
+        match v.last_mut().filter(more) {
+            Some(l) => *l += &format!("\n{c}"),
+            None => v.push(c),
+        }
+        v
+    });
+    assert!(list.len() > 120, "{}", list.len());
+    let o = std::process::Command::new(jdk.java()).arg(&file).args(&list).output().unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(o.status.success() && out.is_empty(), "{out}{}", String::from_utf8_lossy(&o.stderr));
+}

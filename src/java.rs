@@ -151,6 +151,12 @@ fn project_java(dir: &Path) -> Option<(u32, bool)> {
     chain.map(|v| (v, true)).or_else(|| plain().map(|v| (v, false)))
 }
 
+/// Dosyanın projesinin Java sürümü; yazmıyorsa kurulu olanınki.
+pub fn language(file: &Path) -> Option<String> {
+    let own = file.ancestors().skip(1).take(12).find_map(project_java).map(|v| v.0);
+    own.or_else(|| default_jdk().map(|j| j.version)).map(|v| v.to_string())
+}
+
 /// Gradle'ı çalıştıracak kit. Varsayılan uygunsa `Ok(None)`; hiçbiri uymuyorsa nedeni.
 pub fn for_gradle(dir: &Path) -> Result<Option<Jdk>, String> {
     // Projenin ya da kullanıcının yazdığı kit değiştirilmez.

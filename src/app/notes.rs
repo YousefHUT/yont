@@ -137,7 +137,10 @@ impl App {
         // Assembly'de dil değil işlemci belirler.
         match self.asm_seen().first() {
             Some(a) => keys.push(a.id.clone()),
-            None => keys.extend(self.current_doc().map(|d| d.d.ext())),
+            None => {
+                keys.extend(self.current_doc().map(|d| d.d.ext()));
+                keys.extend(self.current_path().iter().flat_map(|p| crate::mods::loaders(p)));
+            }
         }
         let text = self.current_doc().map(|d| d.d.buffer.text()).unwrap_or_default();
         let list = notes::matching(self.notes_all(), &keys, &text);
