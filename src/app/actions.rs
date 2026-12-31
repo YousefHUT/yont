@@ -136,7 +136,19 @@ impl App {
 
     pub fn run(&mut self, c: Command) {
         use Command as C;
+        if self.hex_command(c) {
+            return;
+        }
         match c {
+            C::OpenHex => {
+                let image = match self.tab() {
+                    Some(Tab::Image(p, _)) => Some(p.clone()),
+                    _ => None,
+                };
+                if let Some(p) = self.current_path().or(image).filter(|p| p.is_file()) {
+                    self.open_hex(p);
+                }
+            }
             C::Save => {
                 if let Some(id) = self.current() {
                     self.save(id, false);
@@ -841,6 +853,20 @@ impl App {
 
     pub fn close_tab(&mut self, pane: usize, i: usize) {
         let Some(t) = self.panes.get(pane).and_then(|p| p.tabs.get(i)) else { return };
+        if let Tab::Hex(h) = t
+            && h.f.dirty() > 0
+        {
+            let name = shell::name(&h.f.path);
+            (self.pane, self.panes[pane].active) = (pane, i);
+            return self.confirm(
+                f!("{name} kaydedilmedi.", "{name} is not saved."; name),
+                vec![
+                    (s!("Kaydet", "Save"), Act::HexClose(true)),
+                    (s!("Kaydetmeden kapat", "Close without saving"), Act::HexClose(false)),
+                    (s!("Vazgeç", "Cancel"), Act::None),
+                ],
+            );
+        }
         if let Tab::Doc { id, .. } = t {
             let id = *id;
             let others = self
@@ -2586,6 +2612,12 @@ impl App {
                     },
                 );
             }
+            Act::HexMode(m) => self.hex_mode(m),
+            Act::HexSave(force) => {
+                self.hex_save(force);
+            }
+            Act::HexReload => self.hex_reload(),
+            Act::HexClose(save) => self.hex_close(save),
             Act::RunChoice(i) => self.run_choice(i),
             Act::RunCustom(c) => self.run_custom(c),
             Act::RunProgram(i) => self.run_ask_program(i),
@@ -2905,6 +2937,8 @@ impl App {
                 self.open(&p, None);
             }
             Ask::PackName => self.new_pack(t),
+            Ask::HexFind => self.hex_search(t),
+            Ask::HexGoto => self.hex_goto(t),
             Ask::Program(i) => {
                 let p = full(self, &self.root.clone());
                 self.run_set_program(i, p);
@@ -3104,6 +3138,7 @@ impl App {
             }
             Tab::View(v) => v.title.clone(),
             Tab::Image(p, _) => format!("▣ {}", shell::name(p)),
+            Tab::Hex(h) => format!("▦ {}", shell::name(&h.f.path)),
             Tab::Graph => s!("Graf", "Graph").into(),
         }
     }

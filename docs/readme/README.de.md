@@ -69,6 +69,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Ausführen:** `F4` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich.
 - **Sprachpakete:** **Datei → Sprache oder Werkzeug hinzufügen** erstellt eine kleine TOML-Datei, die für jede Sprache, auch deine eigene, Hervorhebung, Kommentare, Einrückung, Sprachserver, Gliederungsregeln und Startbefehle ergänzt.
 - **Gliederung und Commits:** `Alt+7` listet Definitionen oder Überschriften der offenen Datei. Ein Klick auf einen Commit zeigt Nachricht und geänderte Dateien; jede öffnet sich als farbiger Diff.
+- **Binärdateien:** Programme und andere Nicht-Textdateien öffnen sich als Bytes, die du durchsuchen und überschreiben kannst. **Texte** listet enthaltene Zeichenketten; **Info** zeigt Architektur, Bibliotheken, Abschnitte und Symbole von ELF-, PE- und Mach-O-Dateien. **Ansicht → Als Hex öffnen** geht auch mit Textdateien.
 - **Vorschau:** Markdown, HTML, CSV und JSON; Bilder in PNG, JPEG, GIF, WebP und BMP.
 - **Markdown:** Formatierung beim Tippen, anklickbare Aufgaben, `[[Links]]`, Tabellenausrichtung.
 - **Sprachserver:** Vervollständigung und Fehler über rust-analyzer, clangd, pyright, typescript-language-server, gopls und lua-language-server, sofern installiert.

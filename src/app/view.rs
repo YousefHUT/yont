@@ -19,7 +19,7 @@ use unicode_width::UnicodeWidthStr;
 type Cursor = Option<(u16, u16)>;
 
 /// Sığmayan metni `…` ile keser; kullanılan sütun sayısını döndürür.
-fn put(c: &mut Cells, x: u16, y: u16, w: u16, s: &str, st: Style) -> u16 {
+pub(super) fn put(c: &mut Cells, x: u16, y: u16, w: u16, s: &str, st: Style) -> u16 {
     if w == 0 || !c.area.contains((x, y).into()) {
         return 0;
     }
@@ -32,7 +32,7 @@ fn put(c: &mut Cells, x: u16, y: u16, w: u16, s: &str, st: Style) -> u16 {
     nx + 1 - x
 }
 
-fn fill(c: &mut Cells, r: Rect, st: Style) {
+pub(super) fn fill(c: &mut Cells, r: Rect, st: Style) {
     let r = r.intersection(c.area);
     for y in r.y..r.bottom() {
         for x in r.x..r.right() {
@@ -255,7 +255,11 @@ impl App {
     }
 
     fn dirty(&self, t: &Tab) -> bool {
-        matches!(t, Tab::Doc { id, .. } if self.doc(*id).is_some_and(|d| d.d.is_dirty()))
+        match t {
+            Tab::Doc { id, .. } => self.doc(*id).is_some_and(|d| d.d.is_dirty()),
+            Tab::Hex(h) => h.f.dirty() > 0,
+            _ => false,
+        }
     }
 
     fn draw_tabs(&mut self, c: &mut Cells, r: Rect, k: usize) {
@@ -594,6 +598,7 @@ impl App {
             }
             Some(Tab::View(_)) => self.draw_viewer(c, r, k),
             Some(Tab::Image(..)) => self.draw_image(c, r, k),
+            Some(Tab::Hex(_)) => cur = self.draw_hex(c, r, k, on),
             Some(Tab::Graph) => self.draw_graph(c, r),
         }
         let _ = t;
@@ -628,7 +633,7 @@ impl App {
     }
 
     /// Sağdan sola düğme dizer; kalan genişliği döndürür.
-    fn buttons(&mut self, c: &mut Cells, r: Rect, v: Vec<(String, Style, Act)>) -> u16 {
+    pub(super) fn buttons(&mut self, c: &mut Cells, r: Rect, v: Vec<(String, Style, Act)>) -> u16 {
         let mut x = r.right();
         for (s, st, a) in v.into_iter().rev() {
             let w = s.width() as u16;

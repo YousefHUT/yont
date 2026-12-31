@@ -69,6 +69,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Çalıştır:** `F4` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin.
 - **Dil paketleri:** **Dosya → Dil veya araç ekle** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
 - **Özet ve commit'ler:** `Alt+7` açık dosyanın tanımlarını veya başlıklarını listeler. Commit'e tıklayınca mesajı ve değişen dosyalar görünür; her dosya renkli fark olarak açılır.
+- **Binary dosyalar:** programlar ve metin olmayan dosyalar, arayabildiğin ve üzerine yazabildiğin baytlar olarak açılır. **Metinler** içindeki yazıları listeler; **Bilgi** ELF, PE ve Mach-O dosyalarının mimarisini, kütüphanelerini, bölümlerini ve sembollerini gösterir. **Görünüm → Hex olarak aç** aynısını metin dosyası için yapar.
 - **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
 - **Markdown:** yazarken biçim, tıklanan görev kutuları, `[[bağlantılar]]`, tablo hizalama.
 - **Dil sunucuları:** kuruluysa rust-analyzer, clangd, pyright, typescript-language-server, gopls ve lua-language-server ile tamamlama ve hata gösterme.

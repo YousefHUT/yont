@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod editor_view;
+pub mod hexview;
 pub mod input;
 pub mod layout;
 pub mod menus;
@@ -100,6 +101,12 @@ pub enum Act {
     ShowCommit(String),
     /// Commit sayfasında dosya; `None` listeye döner.
     CommitFile(Option<usize>),
+    HexMode(hexview::Mode),
+    /// Dışarıdan değişmiş olsa da yaz.
+    HexSave(bool),
+    HexReload,
+    /// Kapatmadan önce kaydet mi.
+    HexClose(bool),
     RunChoice(usize),
     RunCustom(String),
     RunProgram(usize),
@@ -181,6 +188,7 @@ pub enum Hit {
     Scrollbar(usize),
     Minimap(usize),
     View(usize),
+    Hex(usize),
     List,
     ListRow(usize),
     OverlayRow(usize),
@@ -206,6 +214,8 @@ pub enum Tab {
     View(Box<Viewer>),
     /// Yüklenene kadar yalnızca yolu bellidir.
     Image(PathBuf, Option<Box<crate::preview::Picture>>),
+    /// Metin olmayan dosya.
+    Hex(Box<hexview::HexTab>),
     Graph,
 }
 
@@ -604,13 +614,16 @@ impl App {
             self.open(&p, at);
         }
         let open: Vec<PathBuf> = self.docs.iter().filter_map(|d| d.d.path.clone()).collect();
-        if !open.is_empty() {
+        // Görsel ve hex sekmelerinin belgesi yoktur ama onlar da tek başına açılmış dosyadır.
+        let special = |t: &Tab| matches!(t, Tab::Hex(_) | Tab::Image(..));
+        let alone = !open.is_empty() || self.panes.iter().any(|p| p.tabs.iter().any(special));
+        if alone {
             (self.sidebar, self.drawer) = (false, false);
         }
         let root = self.root.clone();
         self.recoveries = Recovery::find(|r| match &r.path {
-            Some(p) if !open.is_empty() => open.contains(p),
-            _ => open.is_empty() && r.root == root,
+            Some(p) if alone => open.contains(p),
+            _ => !alone && r.root == root,
         });
         if !self.recoveries.is_empty() {
             self.ask_recovery();
@@ -653,6 +666,7 @@ impl App {
             Tab::Preview { id, .. } => format!("p{id}"),
             Tab::View(v) => format!("v{}", v.title),
             Tab::Image(p, _) => p.display().to_string(),
+            Tab::Hex(h) => format!("h{}", h.f.path.display()),
             Tab::Graph => "g".into(),
         };
         let panes = self.panes.iter().map(|p| (p.tabs.len(), p.tabs.get(p.active).map(name)));
@@ -806,6 +820,10 @@ impl App {
             self.open_image(path);
             return true;
         }
+        let known = self.docs.iter().any(|d| d.d.path.as_deref() == Some(&path));
+        if !known && path.is_file() && crate::hex::is_binary(&path) {
+            return self.open_hex(path);
+        }
         let Some(id) = self.load_doc(&path) else { return false };
         self.show_doc(id);
         if let Some((l, c)) = at
@@ -858,11 +876,16 @@ impl App {
                 if (self.empty || !path.starts_with(&self.root))
                     && let Some(d) = path.parent()
                 {
-                    let _ = self.project.send(ProjectCmd::Watch(d.into()));
+                    self.watch(d.into());
                 }
                 id
             }
         })
+    }
+
+    /// Proje dışındaki ya da yok sayılan bir klasörü de izletir.
+    pub fn watch(&self, dir: PathBuf) {
+        let _ = self.project.send(ProjectCmd::Watch(dir));
     }
 
     fn open_image(&mut self, path: PathBuf) {
@@ -1175,6 +1198,7 @@ impl App {
             .filter(|p| ours.contains(p))
             .collect();
         shown.into_iter().for_each(|p| self.load_image(p));
+        self.hex_sync(&ours);
         self.note_changes(outside, false);
         for c in self.lsp.values_mut().filter(|_| !ours.is_empty()) {
             c.files_changed(&ours);
@@ -1453,6 +1477,7 @@ impl App {
                         self.load_image(f.into());
                         Some(Tab::Image(f.into(), None))
                     }
+                    ("hex", Some(f)) => self.make_hex(f, st.pos as u64),
                     ("graf", _) => Some(Tab::Graph),
                     _ => None,
                 };
@@ -1493,6 +1518,7 @@ impl App {
                 Tab::Doc { id, .. } => doc(id).map(|(p, n)| ("dosya", Some(p), n))?,
                 Tab::Preview { id, .. } => doc(id).map(|(p, _)| ("onizleme", Some(p), 0))?,
                 Tab::Image(p, _) => ("gorsel", Some(p.clone()), 0),
+                Tab::Hex(h) => ("hex", Some(h.f.path.clone()), h.pos as usize),
                 Tab::Graph => ("graf", None, 0),
                 Tab::View(_) => return None,
             };

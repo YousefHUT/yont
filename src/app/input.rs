@@ -445,6 +445,9 @@ impl App {
             }
             return true;
         }
+        if matches!(self.tab(), Some(Tab::Hex(_))) {
+            return self.hex_key(k, cmd);
+        }
         let p = &mut self.panes[self.pane];
         match p.tabs.get_mut(p.active) {
             Some(Tab::View(v)) => {
@@ -704,6 +707,11 @@ impl App {
                     }
                 }
             }
+            Hit::Hex(p) => {
+                self.pane = p.min(self.panes.len() - 1);
+                self.focus = Focus::Editor;
+                self.hex_click(r, x, y);
+            }
             Hit::List => {
                 self.focus = Focus::Sidebar;
                 (self.search_focus, self.commit_focus) = (false, false);
@@ -903,7 +911,12 @@ impl App {
 
     fn scroll_to(&mut self, p: usize, r: Rect, y: u16) {
         let h = r.height as usize;
+        let hex = self.panes.get_mut(p).and_then(|p| match p.tabs.get_mut(p.active) {
+            Some(Tab::Hex(h)) => Some(Self::hex_lines(h)),
+            _ => None,
+        });
         let n = match self.panes.get(p).and_then(|p| p.tabs.get(p.active)) {
+            Some(Tab::Hex(_)) => hex.unwrap_or(0),
             Some(Tab::Doc { id, .. }) => self.doc(*id).map_or(0, |d| d.d.buffer.len_lines()),
             Some(Tab::View(v)) => v.lines.len(),
             Some(Tab::Preview { .. }) => self.panes[p].preview.as_ref().map_or(0, |v| v.3.len()),
@@ -916,6 +929,7 @@ impl App {
             Some(Tab::Doc { scroll, .. }) => (scroll.line, scroll.row) = (line, 0),
             Some(Tab::View(v)) => v.scroll = line,
             Some(Tab::Preview { scroll, .. }) => *scroll = line,
+            Some(Tab::Hex(h)) => Self::hex_jump(h, line),
             _ => {}
         }
     }
@@ -1067,9 +1081,12 @@ impl App {
                     t.scroll(up, 3);
                 }
             }
-            Hit::Text(p) | Hit::Gutter(p) | Hit::Scrollbar(p) | Hit::Minimap(p) | Hit::View(p) => {
-                self.scroll_pane(p, d)
-            }
+            Hit::Text(p)
+            | Hit::Gutter(p)
+            | Hit::Scrollbar(p)
+            | Hit::Minimap(p)
+            | Hit::View(p)
+            | Hit::Hex(p) => self.scroll_pane(p, d),
             Hit::List | Hit::ListRow(_) | Hit::PanelField(..) => {
                 let n = self.rows(self.panel).len();
                 let l = self.lists.entry(self.panel).or_default();
@@ -1116,6 +1133,7 @@ impl App {
             Some(Tab::Graph) => {
                 self.graph_scroll = (self.graph_scroll as isize + d).max(0) as usize
             }
+            Some(Tab::Hex(h)) => Self::hex_scroll(h, d),
             Some(Tab::Image(..)) | None => {}
         }
     }

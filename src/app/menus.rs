@@ -157,6 +157,7 @@ impl App {
                     self.check(C::Minimap, self.minimap),
                     self.check(C::ToggleWrap, wrap),
                     self.check(C::Preview, preview),
+                    e(C::OpenHex),
                     self.check(C::Split, self.panes.len() > 1),
                     self.check(C::Terminal, self.term_open),
                     sep(),
@@ -320,12 +321,20 @@ impl App {
     }
 
     pub fn dirty_names(&self) -> Vec<String> {
-        self.docs.iter().filter(|d| d.d.is_dirty()).map(|d| d.d.name()).collect()
+        let hex = self.panes.iter().flat_map(|p| &p.tabs).filter_map(|t| match t {
+            super::Tab::Hex(h) if h.f.dirty() > 0 => Some(name(&h.f.path)),
+            _ => None,
+        });
+        self.docs.iter().filter(|d| d.d.is_dirty()).map(|d| d.d.name()).chain(hex).collect()
     }
 
     pub fn save_dirty(&mut self) -> bool {
         let ids: Vec<u64> = self.docs.iter().filter(|d| d.d.is_dirty()).map(|d| d.d.id).collect();
-        ids.into_iter().all(|i| self.save(i, false))
+        let hex = self.hex_tabs().filter(|h| h.f.dirty() > 0).all(|h| h.f.save(false).is_ok());
+        if !hex {
+            self.say(Level::Bad, s!("Hex dosyası kaydedilemedi", "Could not save the hex file"));
+        }
+        ids.into_iter().all(|i| self.save(i, false)) && hex
     }
 
     /// Çalışma alanını kapatır; kaydedilmemiş dosya varsa sorar.

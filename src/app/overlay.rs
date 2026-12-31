@@ -63,6 +63,8 @@ pub enum Ask {
     /// Aracın yolu; seçenek sırasıyla.
     Program(usize),
     PackName,
+    HexFind,
+    HexGoto,
 }
 
 pub struct Prompt {

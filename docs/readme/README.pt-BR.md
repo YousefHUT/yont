@@ -69,6 +69,7 @@ Os atalhos seguem o editor micro e podem ser alterados nas configurações (**Ar
 - **Executar:** `F4` ou **▶** encontra o projeto do arquivo aberto e lista o que pode ser executado: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou o próprio arquivo. A escolha é lembrada por projeto; você também pode digitar seu comando ou o caminho da ferramenta.
 - **Pacotes de linguagem:** **Arquivo → Adicionar uma linguagem ou ferramenta** cria um pequeno arquivo TOML que adiciona realce, comentários, recuo, servidor de linguagem, regras de estrutura e comandos para qualquer linguagem, inclusive a sua.
 - **Estrutura e commits:** `Alt+7` lista as definições ou títulos do arquivo aberto. Clicar em um commit mostra a mensagem e os arquivos alterados; cada um abre como diff colorido.
+- **Arquivos binários:** programas e outros arquivos que não são texto abrem como bytes que você pode buscar e sobrescrever. **Textos** lista as cadeias contidas; **Info** mostra arquitetura, bibliotecas, seções e símbolos de arquivos ELF, PE e Mach-O. **Exibir → Abrir como hex** faz o mesmo com arquivos de texto.
 - **Visualização:** Markdown, HTML, CSV e JSON; imagens PNG, JPEG, GIF, WebP e BMP.
 - **Markdown:** formatação enquanto você digita, caixas de tarefa clicáveis, `[[links]]`, alinhamento de tabelas.
 - **Servidores de linguagem:** autocompletar e erros com rust-analyzer, clangd, pyright, typescript-language-server, gopls e lua-language-server, se instalados.

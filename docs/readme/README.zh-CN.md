@@ -69,6 +69,7 @@ yont -s work            # 打开名为“work”的会话
 - **运行:** `F4` 或 **▶** 会找到当前文件所属的项目并列出可运行的内容:Cargo、Godot、npm、.NET、Gradle、Flutter、PlatformIO、ESP-IDF、ROS、CMake、Make、Docker 或文件本身。选择会按项目记住,也可以输入自己的命令或工具路径。
 - **语言包:** **文件 → 添加语言或工具** 会创建一个小型 TOML 文件,可为任何语言(包括您自己的语言)添加高亮、注释、缩进、语言服务器、大纲规则和运行命令。
 - **大纲与提交:** `Alt+7` 列出当前文件的定义或标题。点击提交会显示其信息和更改的文件,每个文件以彩色差异打开。
+- **二进制文件:** 程序和其他非文本文件以字节形式打开,可搜索和覆盖。**字符串** 列出其中的文本;**信息** 显示 ELF、PE 和 Mach-O 文件的架构、库、节和符号。**视图 → 以十六进制打开** 也可用于文本文件。
 - **预览:** Markdown、HTML、CSV 和 JSON;PNG、JPEG、GIF、WebP 和 BMP 图片。
 - **Markdown:** 边写边显示格式、可点击的任务框、`[[链接]]`、表格对齐。
 - **语言服务器:** 安装 rust-analyzer、clangd、pyright、typescript-language-server、gopls 或 lua-language-server 后,提供补全和错误提示。

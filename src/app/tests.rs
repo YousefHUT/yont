@@ -1057,7 +1057,12 @@ fn tek_dosya() {
     std::fs::write(r.join("a.rs"), "fn a() {}\n").unwrap();
     std::fs::write(r.join("b.txt"), "b\n").unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut s = S { sh: shell::Shell::new(tx), rx };
+    let mut s = S { sh: shell::Shell::new(tx.clone()), rx };
+    std::fs::write(r.join("c.bin"), b"\0\x01").unwrap();
+    let hex = s.sh.add(None, (120, 30));
+    hex.open_alone(vec![(r.join("c.bin"), None)]);
+    assert!(!hex.side() && matches!(hex.tab(), Some(Tab::Hex(_))));
+    s.sh = shell::Shell::new(tx);
     s.sh.add(None, (120, 30)).open_alone(vec![(r.join("a.rs"), Some((0, 3)))]);
     s.pump();
     // Proje açılmaz, kenar paneli gizlidir, güven sorusu gelmez.
@@ -1356,4 +1361,168 @@ fn calistir_her_sistemde() {
         s.contains("merhaba") && s.contains("Hata kodu 5")
     });
     assert!(!t.a.is_running() && t.a.terms.len() == 1);
+}
+
+fn hexed(name: &str, b: &[u8], w: u16, h: u16) -> T {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(name), b).unwrap();
+    std::fs::write(dir.path().join("a.txt"), "metin\n").unwrap();
+    let mut t = T::at(dir, w, h);
+    t.a.open(&t.path(name), None);
+    t.draw();
+    t
+}
+
+#[test]
+fn hex_duzenleme() {
+    let body: Vec<u8> = (0..=255).cycle().take(4096).collect();
+    let mut t = hexed("v.bin", &body, 130, 30);
+    let raw = |t: &T| std::fs::read(t.path("v.bin")).unwrap();
+    let scr = t.screen();
+    assert!(
+        scr.contains("00000000  00 01 02") && scr.contains("▦ v.bin") && scr.contains("4.0 KB"),
+        "{scr}"
+    );
+    // Bayt yazılır, imleç ilerler, geri alınır ve yinelenir.
+    t.text("ff");
+    t.keys("tab").text("Z");
+    assert!(
+        t.screen().contains("00000000  ff 5a 02") && t.screen().contains("2 bayt değişti"),
+        "{}",
+        t.screen()
+    );
+    t.keys("ctrl+z ctrl+z");
+    assert!(t.screen().contains("00000000  00 01 02") && !t.screen().contains("bayt değişti"));
+    t.keys("ctrl+y");
+    assert_eq!(raw(&t), body);
+    // Kaydetmeden önce sorar; yalnızca değişen bayt yazılır.
+    t.keys("ctrl+s");
+    assert!(t.screen().contains("v.bin içinde 1 bayt değişecek"), "{}", t.screen());
+    t.click_on("Yaz");
+    assert!(raw(&t)[0] == 0xff && raw(&t)[1..] == body[1..]);
+    t.settle();
+    // Adrese gitme ve arama.
+    t.keys("ctrl+l").text("0x7f0").keys("enter");
+    assert!(t.screen().contains("Adres 0x7f0 (2032)"), "{}", t.screen());
+    t.keys("ctrl+f").text("01 02 03").keys("enter");
+    t.until("bulundu", |t| t.screen().contains("Adres 0x801 "));
+    t.keys("f3");
+    t.until("sonraki", |t| t.screen().contains("Adres 0x901 "));
+    t.keys("shift+f3");
+    t.until("önceki", |t| t.screen().contains("Adres 0x801 "));
+    t.keys("ctrl+f").text("yok böyle").keys("enter");
+    t.until("yok", |t| t.toast().contains("Bulunamadı"));
+    // Fare: bayt ve karakter sütunu.
+    t.keys("ctrl+home");
+    let (x, y) = t.find("10 11 12 13");
+    t.click(x + 3, y);
+    assert!(t.screen().contains("Adres 0x11 "), "{}", t.screen());
+    t.text("ab");
+    // Dışarıdan değişen dosyada durur.
+    std::fs::write(t.path("v.bin"), b"\0baska").unwrap();
+    t.keys("ctrl+s");
+    t.click_on("Yaz");
+    assert!(t.screen().contains("başka bir program tarafından değiştirildi"), "{}", t.screen());
+    assert_eq!(raw(&t), b"\0baska");
+    t.click_on("Diskteki sürümü aç");
+    assert!(t.screen().contains("00 62 61 73 6b 61") && !t.screen().contains("bayt değişti"));
+    // Değişiklik yokken dışarıdaki yazım kendiliğinden görünür.
+    t.settle();
+    std::fs::write(t.path("v.bin"), b"\0yeni").unwrap();
+    t.until("yenilendi", |t| t.screen().contains("00 79 65 6e 69"));
+}
+
+#[test]
+fn hex_kapatma_ve_oturum() {
+    let mut t = hexed("v.bin", b"\0\x01\x02\x03", 60, 24);
+    // Dar pencerede satır 8 ya da 4 bayta iner.
+    t.keys("down down end pagedown up").text("7");
+    t.a.act(Act::HexMode(hexview::Mode::Bytes));
+    assert_eq!(t.a.dirty_names(), ["v.bin"]);
+    t.keys("ctrl+q");
+    assert!(t.screen().contains("v.bin kaydedilmedi"), "{}", t.screen());
+    t.click_on("Vazgeç");
+    t.keys("ctrl+q");
+    t.click_on("Kaydetmeden kapat");
+    assert!(t.a.tab().is_none() || !matches!(t.a.tab(), Some(Tab::Hex(_))), "{}", t.screen());
+    assert_eq!(std::fs::read(t.path("v.bin")).unwrap(), b"\0\x01\x02\x03");
+    // Kaydedip kapatma.
+    t.a.open(&t.path("v.bin"), None);
+    t.draw();
+    t.text("aa").keys("ctrl+q");
+    t.click_on("Kaydet");
+    assert_eq!(std::fs::read(t.path("v.bin")).unwrap(), b"\xaa\x01\x02\x03");
+    assert!(!matches!(t.a.tab(), Some(Tab::Hex(_))));
+    // Metin dosyası da hex açılır; oturumda sekme ve yer korunur.
+    t.a.open(&t.path("a.txt"), None);
+    t.a.run(Command::OpenHex);
+    t.draw();
+    t.keys("right right");
+    assert!(t.screen().contains("6d 65 74 69"), "{}", t.screen());
+    // Aynı dosya metin olarak da açıksa hex kaydı oraya yansır.
+    t.text("4b").keys("ctrl+s");
+    t.click_on("Yaz");
+    t.until("metin yenilendi", |t| t.a.docs[0].d.buffer.text() == "meKin\n");
+    t.keys("ctrl+home right right");
+    let s = t.a.session();
+    let mut u = T::new(&[], 100, 24);
+    u.a.restore(&s);
+    u.draw();
+    assert!(u.screen().contains("Adres 0x2 "), "{}", u.screen());
+    // Boş ve salt okunur dosya.
+    std::fs::write(t.path("bos"), "").unwrap();
+    t.a.open_hex(t.path("bos"));
+    t.draw();
+    t.text("41").keys("down end pagedown ctrl+end tab").text("x");
+    assert!(t.screen().contains("Dosya boş"), "{}", t.screen());
+    let p = t.path("v.bin");
+    let mut m = std::fs::metadata(&p).unwrap().permissions();
+    m.set_readonly(true);
+    std::fs::set_permissions(&p, m.clone()).unwrap();
+    // Kök kullanıcı salt okunur dosyaya da yazabilir.
+    if std::fs::OpenOptions::new().write(true).open(&p).is_err() {
+        t.a.open_hex(p.clone());
+        t.draw();
+        t.text("bb").keys("ctrl+s");
+        t.click_on("Yaz");
+        assert!(
+            t.toast().contains("kaydedilemedi") && t.a.dirty_names() == ["v.bin"],
+            "{}",
+            t.toast()
+        );
+    }
+    #[allow(clippy::permissions_set_readonly_false)]
+    m.set_readonly(false);
+    std::fs::set_permissions(&p, m).unwrap();
+}
+
+#[test]
+fn hex_metinler_ve_bilgi() {
+    let exe = std::env::current_exe().unwrap();
+    let mut b = std::fs::read(&exe).unwrap();
+    // Aranan yazı dosyanın sonunda bir kez geçer.
+    let at = b.len();
+    b.extend(["\0benzersiz", " yazı\0"].concat().as_bytes());
+    let mut t = hexed("prog", &b, 130, 30);
+    t.click_on("Bilgi");
+    t.until("bilgi", |t| t.screen().contains("Bölümler ("));
+    assert!(t.screen().contains("Mimari: "), "{}", t.screen());
+    t.text("text").keys("enter");
+    assert!(
+        t.screen().contains("Adres 0x") && !t.screen().contains("Adres 0x0 "),
+        "{}",
+        t.screen()
+    );
+    // Tarama sürerken panel değişse de iki liste de gelir.
+    let mut t = hexed("prog", &b[at - 4000..], 130, 30);
+    t.click_on("Metinler");
+    t.click_on("Bilgi");
+    t.until("tür", |t| t.screen().contains("Tür: tanınmadı"));
+    t.click_on("Metinler");
+    t.until("yazı", |t| !t.screen().contains("Taranıyor"));
+    t.text("BENZERSİZ").keys("esc").text("benzersiz");
+    let scr = t.screen();
+    assert!(scr.contains("⌕ benzersiz") && scr.contains("benzersiz yazı"), "{scr}");
+    t.click_on("benzersiz yazı");
+    assert!(t.screen().contains(&format!("({})", 4001)), "{}", t.screen());
 }

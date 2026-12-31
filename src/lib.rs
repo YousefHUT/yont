@@ -6,6 +6,7 @@ pub mod config;
 pub mod document;
 pub mod git;
 pub mod graph;
+pub mod hex;
 pub mod keymap;
 pub mod lang;
 pub mod lsp;

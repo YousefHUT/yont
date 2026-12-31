@@ -69,6 +69,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Exécuter :** `F4` ou **▶** trouve le projet du fichier ouvert et liste ce qui peut être lancé : Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou le fichier lui-même. Le choix est mémorisé par projet ; vous pouvez saisir votre commande ou le chemin d'un outil.
 - **Packs de langage :** **Fichier → Ajouter un langage ou un outil** crée un petit fichier TOML qui apporte coloration, commentaires, indentation, serveur de langage, règles de plan et commandes à n'importe quel langage, y compris le vôtre.
 - **Plan et commits :** `Alt+7` liste les définitions ou titres du fichier ouvert. Un clic sur un commit affiche son message et les fichiers modifiés ; chacun s'ouvre en diff coloré.
+- **Fichiers binaires :** les programmes et autres fichiers non textuels s'ouvrent en octets que vous pouvez rechercher et remplacer. **Textes** liste les chaînes contenues ; **Infos** affiche architecture, bibliothèques, sections et symboles des fichiers ELF, PE et Mach-O. **Affichage → Ouvrir en hexadécimal** fait de même pour un fichier texte.
 - **Aperçus :** Markdown, HTML, CSV et JSON ; images PNG, JPEG, GIF, WebP et BMP.
 - **Markdown :** mise en forme pendant la frappe, cases à cocher cliquables, `[[liens]]`, alignement des tableaux.
 - **Serveurs de langage :** complétion et erreurs avec rust-analyzer, clangd, pyright, typescript-language-server, gopls et lua-language-server s'ils sont installés.

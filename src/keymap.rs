@@ -122,6 +122,7 @@ commands! {
     NewTerminal, "yeni-terminal", "Terminal: Yeni sekme", "Terminal: New tab", [];
     CloseTerminal, "terminali-kapat", "Terminal: Sekmeyi kapat", "Terminal: Close tab", [];
     Preview, "onizleme", "Görünüm: Önizleme", "View: Preview", ["f5"];
+    OpenHex, "hex-ac", "Görünüm: Hex olarak aç", "View: Open as hex", [];
     ToggleTask, "gorev", "Markdown: Görev kutusunu işaretle", "Markdown: Toggle task", ["alt+x"];
     AlignTable, "tablo-hizala", "Markdown: Tabloyu hizala", "Markdown: Align table", ["alt+a"];
     GotoDefinition, "tanima-git", "Kod: Tanıma veya bağlantıya git", "Code: Go to definition or link", ["f12"];

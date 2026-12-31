@@ -68,9 +68,10 @@ impl Shell {
             });
         }
         // Dokunulmamış başlangıç ekranının yerini yeni alan alır.
-        let blank = self.apps.iter().position(|(_, a)| {
-            a.empty && a.docs.iter().all(|d| !d.d.is_dirty()) && a.terms.is_empty()
-        });
+        let blank = self
+            .apps
+            .iter()
+            .position(|(_, a)| a.empty && a.dirty_names().is_empty() && a.terms.is_empty());
         self.apps.push((id, a));
         let last = self.apps.len() - 1;
         if self.apps.len() > 1 {
@@ -254,6 +255,7 @@ impl Shell {
                             a.doc(*id).and_then(|d| d.d.path.as_ref()).hash(&mut h)
                         }
                         super::Tab::Image(p, _) => p.hash(&mut h),
+                        super::Tab::Hex(x) => x.f.path.hash(&mut h),
                         _ => {}
                     }
                 }
