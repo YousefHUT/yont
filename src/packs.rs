@@ -79,7 +79,7 @@ pub fn is_pack(p: &Path) -> bool {
 }
 
 /// Klasör ya da içindeki dosya bağ (symlink) olsa da tanınır.
-fn in_dir(dir: &Path, p: &Path) -> bool {
+pub fn in_dir(dir: &Path, p: &Path) -> bool {
     let (Some(name), Some(parent)) = (p.file_name(), p.parent()) else { return false };
     p.extension().is_some_and(|e| e == "toml" || e == "sublime-syntax")
         && (config::same(parent, dir) || config::same(&dir.join(name), p))
@@ -142,6 +142,13 @@ pub fn apply(packs: &[Pack], cfg: &mut config::Config) {
             }
         }
     }
+}
+
+/// Addan dosya adı üretir: harf ve rakam dışındakiler `-` olur.
+pub fn slug(name: &str) -> String {
+    let s: String =
+        name.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+    s.trim_matches('-').to_string()
 }
 
 /// Yeni paketin açıklamalı örneği.

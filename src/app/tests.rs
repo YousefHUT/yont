@@ -1669,11 +1669,11 @@ fn sidebar_by_keyboard() {
     assert_eq!(t.body(), "bir\n");
     // Ağacın üstünde çalışma alanları seçilir.
     t.keys("home up");
-    assert_eq!(t.a.space_sel, Some((1, 0)));
+    assert_eq!(t.a.space_sel, Some((2, 0)));
     t.keys("enter");
     assert_eq!(t.a.request.take(), Some(SpaceReq::Switch(7)));
     t.keys("up right right");
-    assert_eq!(t.a.space_sel, Some((0, 2)));
+    assert_eq!(t.a.space_sel, Some((1, 2)));
     t.keys("left enter");
     assert!(t.a.overlay.is_some(), "{}", t.screen());
     t.keys("esc down down");
@@ -1919,4 +1919,92 @@ fn venv_is_found_and_offered() {
     t.keys("enter");
     assert!(t.a.terms.len() == 3 && t.a.python_chosen().is_some_and(|p| p.ends_with(exe)));
     assert!(t.a.python_vars().iter().any(|v| v.0 == "VIRTUAL_ENV"));
+}
+
+/// Tema ve dil yönetimi: ekleme, canlı düzenleme, bozuk dosya, silme.
+#[test]
+fn manage_themes_and_languages() {
+    let mut t = T::new(&[("a.txt", "x\n")], 120, 30);
+    t.keys("alt+m");
+    t.click_on("Temalar ve diller");
+    assert!(t.screen().contains("+ Yeni tema…") && t.screen().contains("+ Yeni dil"));
+    t.keys("enter").text("Gece Mavisi").keys("enter");
+    // Yeni tema açık temanın kopyasıdır, seçilir ve düzenlemeye açılır.
+    assert_eq!((t.a.theme.id, t.a.theme.name), ("gece-mavisi", "Gece Mavisi"));
+    assert_eq!(t.a.theme.bg, crate::theme::DARK.bg);
+    let p = t.a.current_path().unwrap();
+    assert!(p.ends_with("themes/gece-mavisi.toml"));
+    let edit = |t: &mut T, from: &str, to: &str| {
+        let s = t.body().replace(from, to);
+        let d = t.a.current_doc().unwrap();
+        d.d.buffer.reload(&s);
+        d.d.buffer.mark_unsaved();
+        t.keys("ctrl+s");
+    };
+    edit(&mut t, "bg = \"#24273a\"", "bg = \"#102030\"");
+    let bg = ratatui::style::Color::Rgb(0x10, 0x20, 0x30);
+    assert_eq!(t.a.theme.bg, bg);
+    // Yarım kalan düzenleme ekranı bozmaz, nedenini söyler.
+    edit(&mut t, "#102030", "#1020");
+    assert!(t.a.theme.bg == bg && t.toast().contains("#rrggbb"), "{}", t.toast());
+    t.a.run(Command::Manage);
+    t.draw();
+    assert!(t.screen().contains("Tema · Gece Mavisi") && t.screen().contains("⚠ okunamıyor"));
+    t.keys("esc");
+    edit(&mut t, "\"#1020\"", "\"#102030\"");
+    t.a.run(Command::AddLanguage);
+    t.text("Balta").keys("enter");
+    t.a.run(Command::Manage);
+    t.draw();
+    let s = t.screen();
+    assert!(s.contains("Dil · Balta") && s.contains("gece-mavisi.toml · kullanımda"), "{s}");
+    // Delete ve menüdeki Sil aynı soruyu sorar.
+    t.text("Gece").keys("delete");
+    assert!(t.screen().contains("çöp kutusuna"), "{}", t.screen());
+    t.keys("esc");
+    t.a.run(Command::Manage);
+    t.text("Gece").keys("enter");
+    assert!(t.screen().contains("Düzenle") && t.screen().contains("Sil…"), "{}", t.screen());
+    t.keys("esc");
+    // Dosya silinince ayardaki temaya dönülür.
+    std::fs::remove_file(&p).unwrap();
+    t.a.reload_config();
+    assert!(t.a.theme == crate::theme::DARK && t.a.state.theme.is_none());
+}
+
+/// Proje çubuğu: oturum düğmesi, yeni dosya ve klasör, hepsini kapatma, dar panel.
+#[test]
+fn project_bar() {
+    let files = [("src/iç/a.rs", ""), ("src/b.rs", ""), ("c.txt", "")];
+    let mut t = T::new(&files, 120, 30);
+    let bar = |t: &T| t.screen().lines().nth(2).unwrap().to_string();
+    assert!(bar(&t).contains("+Oturum") && bar(&t).contains("+Dosya +Klasör ◌ ⊟"), "{}", bar(&t));
+    t.click_on("+Oturum");
+    assert!(t.screen().contains("Oturumu kaydet") || t.screen().contains("Oturumun adı"));
+    t.keys("esc");
+    t.a.session = Some("taş ev".into());
+    t.draw();
+    assert!(bar(&t).contains("◈ taş ev") && !last_line(&t).contains("taş ev"));
+    // Seçili klasörün içine ekler.
+    t.click_on("src");
+    t.click_on("+Dosya");
+    assert!(t.screen().contains("Yeni dosya · src/"), "{}", t.screen());
+    t.text("yeni.rs").keys("enter");
+    assert!(t.path("src/yeni.rs").is_file());
+    // Fare düğmenin üstündeyken ne yaptığı yazar.
+    let (x, y) = t.find("⊟");
+    t.mouse(MouseEventKind::Moved, x, y, KeyModifiers::NONE);
+    assert!(last_line(&t).contains("Tüm klasörleri kapat"), "{}", last_line(&t));
+    assert!(t.screen().contains("b.rs"));
+    t.click(x, y);
+    assert!(!t.screen().contains("b.rs") && t.screen().contains("▸ src"), "{}", t.screen());
+    // Klavyeyle de ulaşılır.
+    t.keys("alt+1 home up right right");
+    assert_eq!(t.a.space_sel, Some((0, 2)));
+    t.keys("enter").text("kls").keys("enter");
+    assert!(t.path("src/kls").is_dir() || t.path("kls").is_dir());
+    // Dar panelde kısa yazılır, hiçbir düğme kaybolmaz.
+    t.a.state.sidebar_width = Some(22);
+    t.draw();
+    assert!(bar(&t).contains("+▫ +▣ ◌ ⊟"), "{}", bar(&t));
 }

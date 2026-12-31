@@ -38,6 +38,8 @@ pub enum Kind {
     Themes(&'static str),
     /// Klasör seçici.
     Folders,
+    /// Temalar ve dil paketleri; Delete siler.
+    Manage,
     /// Delete tuşu seçili oturumu siler.
     Sessions,
     /// Listede olmayan metin komut olarak çalıştırılır.
@@ -93,6 +95,8 @@ pub enum Ask {
     PythonEnv(PathBuf),
     /// Python'un yolu.
     PythonPath,
+    /// Yeni temanın adı.
+    ThemeName,
     /// Yeni dil paketinin adı.
     PackName,
     /// Hex'te aranacak metin ya da baytlar.
@@ -180,7 +184,7 @@ impl Picker {
                     })
                     .collect()
             }
-            Kind::List | Kind::Sessions | Kind::Themes(_) => pick(&self.items, &q),
+            Kind::List | Kind::Sessions | Kind::Manage | Kind::Themes(_) => pick(&self.items, &q),
             Kind::Folders if q.starts_with(['/', '~']) || Path::new(&q).is_absolute() => {
                 super::menus::typed_folders(&q).into_iter().map(|i| (i, Vec::new())).collect()
             }

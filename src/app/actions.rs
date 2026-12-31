@@ -196,6 +196,16 @@ impl App {
             C::Help => self.help(),
             C::Run => self.run_button(),
             C::RunPick => self.run_choose_again(),
+            C::Manage => self.manage_menu(),
+            C::AddTheme => self.prompt(
+                s!("Yeni temanın adı", "Name of the new theme"),
+                "",
+                Ask::ThemeName,
+                s!(
+                    "Açık temanın kopyası oluşturulup düzenlemeye açılır",
+                    "A copy of the current theme is created and opened for editing"
+                ),
+            ),
             C::AddLanguage => self.prompt(
                 s!("Dilin veya aracın adı", "Name of the language or tool"),
                 "",
@@ -431,6 +441,11 @@ impl App {
             C::ToggleHidden => {
                 self.tree.show_ignored = !self.tree.show_ignored;
                 self.tree.refresh();
+            }
+            C::CollapseAll => {
+                self.tree.collapse();
+                let l = self.lists.entry(Panel::Files).or_default();
+                (l.sel, l.scroll) = (0, 0);
             }
             C::ShowFiles => self.show_panel(Panel::Files),
             C::ShowSearch => self.run(C::ProjectSearch),
@@ -836,7 +851,7 @@ impl App {
                     for c in self.lsp.values_mut() {
                         c.saved(&p);
                     }
-                    if crate::config::is_settings(&p) || crate::packs::is_pack(&p) {
+                    if App::is_config(&p) {
                         self.reload_config();
                     } else {
                         self.say(Level::Good, f!("{name} kaydedildi", "{name} saved"; name));
@@ -2696,6 +2711,7 @@ impl App {
             Act::HexReload => self.hex_reload(),
             Act::HexClose(save) => self.hex_close(save),
             Act::RunChoice(i) => self.run_choice(i),
+            Act::ManageItem(p) => self.manage_item(p),
             Act::PythonSet(p) => self.python_set(p),
             Act::PythonNew => self.python_new(),
             Act::PythonName(p) => self.python_ask_name(p),
@@ -2884,13 +2900,14 @@ impl App {
                 std::mem::take(&mut self.recoveries).iter().for_each(Recovery::remove)
             }
             Act::NewFileIn(d) => self.prompt(
-                s!("Yeni dosya", "New file"),
+                &self.titled(s!("Yeni dosya", "New file"), &d),
                 "",
                 Ask::NewFile(d),
                 s!("Alt klasör yazılabilir: src/yeni.rs", "Subfolders are fine: src/new.rs"),
             ),
             Act::NewDirIn(d) => {
-                self.prompt(s!("Yeni klasör", "New folder"), "", Ask::NewDir(d), "")
+                let title = self.titled(s!("Yeni klasör", "New folder"), &d);
+                self.prompt(&title, "", Ask::NewDir(d), "")
             }
             Act::RenamePath(p) => {
                 let n = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -2974,6 +2991,7 @@ impl App {
     /// Dosyayı çöp kutusuna taşır; açıksa sekmesini kapatır.
     fn delete(&mut self, p: &Path) {
         self.mark_own(p);
+        let config = App::is_config(p);
         #[cfg(not(target_os = "android"))]
         let r = trash::delete(p).map_err(|e| e.to_string());
         #[cfg(target_os = "android")]
@@ -2992,6 +3010,9 @@ impl App {
                     .map(|d| d.d.id)
                     .collect();
                 ids.into_iter().for_each(|i| self.remove_doc(i));
+                if config {
+                    self.reload_config();
+                }
             }
             Err(e) => self.say(Level::Bad, f!("Silinemedi: {e}", "Could not delete: {e}"; e)),
         }
@@ -3020,6 +3041,7 @@ impl App {
                 self.open(&p, None);
             }
             Ask::PackName => self.new_pack(t),
+            Ask::ThemeName => self.new_theme(t),
             Ask::Vim => self.vim_command(t),
             Ask::PythonEnv(base) => self.python_create(base, t),
             Ask::PythonPath => {

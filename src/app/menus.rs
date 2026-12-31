@@ -128,7 +128,7 @@ impl App {
                 if !self.empty {
                     v.push(e(C::SaveSession));
                 }
-                v.extend([sep(), e(C::AddLanguage), e(C::OpenConfig), e(C::CloseTab), e(C::Quit)]);
+                v.extend([sep(), e(C::Manage), e(C::OpenConfig), e(C::CloseTab), e(C::Quit)]);
                 v
             }
             1 => vec![
@@ -206,7 +206,8 @@ impl App {
     /// Tema listesini açar.
     pub fn theme_menu(&mut self) {
         let cur = self.theme.id;
-        let items = theme::ALL
+        let all = theme::all();
+        let items = all
             .iter()
             .map(|t| {
                 Item::new(
@@ -218,7 +219,7 @@ impl App {
             .collect();
         let mut p = Picker::list(s!("Tema", "Theme"), items);
         p.kind = Kind::Themes(cur);
-        p.sel = theme::ALL.iter().position(|t| t.id == cur).unwrap_or(0);
+        p.sel = all.iter().position(|t| t.id == cur).unwrap_or(0);
         self.overlay = Some(Overlay::Pick(p));
     }
 
@@ -240,7 +241,7 @@ impl App {
     /// Temayı bütün görünümlere uygular.
     pub fn apply_theme(&mut self, id: &str) {
         let t = theme::by_name(id);
-        if t.id == self.theme.id {
+        if t == self.theme {
             return;
         }
         self.theme = t;

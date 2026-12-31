@@ -5,6 +5,7 @@ pub mod editor_view;
 pub mod hexview;
 pub mod input;
 pub mod layout;
+mod manage;
 pub mod menus;
 pub mod overlay;
 pub mod panels;
@@ -145,6 +146,8 @@ pub enum Act {
     HexReload,
     /// Kapatmadan önce kaydet mi.
     HexClose(bool),
+    /// Temanın ya da dil paketinin işlerini listeler.
+    ManageItem(PathBuf),
     /// Python'u seçer; `None` seçimi kaldırır.
     PythonSet(Option<PathBuf>),
     /// Yeni sanal ortamın sürümünü sorar.
@@ -615,7 +618,8 @@ pub struct App {
     pub panel: Panel,
     /// Panellerin seçim ve kaydırma yerleri.
     pub lists: HashMap<Panel, ListState>,
-    /// Klavyeyle seçilmiş çalışma alanı satırı ve düğmesi (0 satırın kendisi).
+    /// Klavyeyle seçilmiş üst satır ve düğmesi. Satır 0 proje çubuğu, sonrakiler çalışma alanlarıdır;
+    /// alan satırında düğme 0 satırın kendisidir.
     pub space_sel: Option<(usize, usize)>,
     /// Dosya ağacı.
     pub tree: Tree,
@@ -773,6 +777,7 @@ impl App {
             crate::lang::set(state.lang.as_deref().unwrap_or(&cfg.language));
         }
         let (keys, key_warn) = Keymap::new(&cfg.keys);
+        theme::load(&theme::dir());
         let theme = theme::by_name(state.theme.as_deref().unwrap_or(&cfg.theme));
         let mut a = Self {
             high: Highlighter::spawn(tx.clone(), theme.syntax),
@@ -1501,7 +1506,7 @@ impl App {
                 outside.push(p);
             }
         }
-        if p_config(&ours) {
+        if ours.iter().any(|p| App::is_config(p)) {
             self.reload_config();
         }
         let shown: Vec<PathBuf> = self
@@ -1878,6 +1883,7 @@ impl App {
         let old = std::mem::replace(&mut self.cfg, c);
         self.keys = k;
         let w = self.load_packs().or(w);
+        let w = self.load_themes().or(w);
         if old.theme != self.cfg.theme {
             self.state.update(|s| s.theme = None);
             let t = self.cfg.theme.clone();
@@ -1914,11 +1920,6 @@ impl App {
     pub fn copy(&mut self, s: &str) {
         self.raw_out = self.clip.set(s).map(|b| format!("\x1b]52;c;{b}\x07"));
     }
-}
-
-/// Yollar arasında ayar dosyası ya da dil paketi var.
-fn p_config(paths: &[PathBuf]) -> bool {
-    paths.iter().any(|p| crate::config::is_settings(p) || crate::packs::is_pack(p))
 }
 
 /// Windows'un `\\?\` önekini atar.

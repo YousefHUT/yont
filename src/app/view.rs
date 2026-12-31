@@ -372,6 +372,7 @@ impl App {
     /// Durum satırını ve düğmelerini çizer.
     fn draw_status(&mut self, c: &mut Cells, r: Rect) {
         let t = self.theme;
+        let tip = self.tree_bar_tip();
         let base = Style::new().bg(t.deep).fg(t.sub);
         fill(c, r, base);
         let vertical = self.layout.as_ref().is_some_and(|l| l.vertical());
@@ -452,7 +453,9 @@ impl App {
                 Some(Act::Cmd(Command::SwitchBranch)),
             );
         }
-        if let Some(n) = self.session.clone() {
+        // Proje panelinde yazıyorsa burada yinelenmez.
+        let twice = self.side() && self.panel == Panel::Files && !self.empty;
+        if let Some(n) = self.session.clone().filter(|_| !twice) {
             let act = Act::Cmd(Command::OpenSession);
             item(self, c, &format!(" ◈ {n} "), base.fg(t.teal), Some(act));
         }
@@ -559,6 +562,7 @@ impl App {
             let end = if py && self.python_busy { "…" } else { " " };
             right.push((format!(" {name}{end}"), base.fg(t.blue), act));
         }
+        // Çubuktaki kısa düğmelerin ne yaptığı burada yazar.
         let hint = match self.focus {
             Focus::Terminal => {
                 f!(" {} editöre dön ", " {} back to editor ", self.keys.label(Command::FocusNext))
@@ -581,6 +585,7 @@ impl App {
             },
             Focus::Editor => String::new(),
         };
+        let hint = tip.map_or(hint, |t| format!(" {t} "));
         right.push((hint, base.fg(t.dim), None));
         // Dar ekranda en az gerekli olan (ipucu, sonra dil) düşer.
         while right.len() > 1
@@ -1513,6 +1518,8 @@ impl App {
         let on = self.focus == Focus::Sidebar;
         match self.panel {
             Panel::Files if !self.empty => {
+                self.draw_tree_bar(c, Rect { y, height: 1, ..r });
+                y += 1;
                 y += self.draw_spaces(c, Rect { y, height: r.bottom() - y, ..r })
             }
             Panel::Search if r.height > 6 => {
@@ -1628,6 +1635,57 @@ impl App {
         }
     }
 
+    /// Proje panelinin üst çubuğu: solda oturum, sağda dosya işleri.
+    fn draw_tree_bar(&mut self, c: &mut Cells, r: Rect) {
+        let t = self.theme;
+        let base = Style::new().bg(t.panel).fg(t.sub);
+        fill(c, r, base);
+        let sel = self.space_sel.filter(|s| self.focus == Focus::Sidebar && s.0 == 0).map(|s| s.1);
+        let mut bar = self.tree_bar();
+        let session = bar.remove(0);
+        // Oturum adına yer kalmıyorsa düğmeler kısa yazılır.
+        let wide: usize = bar.iter().map(|b| b.0.width() + 1).sum();
+        let short = wide + session.0.width().min(14) + 2 > r.width as usize;
+        let mut x = r.right();
+        for (i, (long, icon, _, act)) in bar.into_iter().enumerate().rev() {
+            let s = if short { icon } else { &long };
+            let w = s.width() as u16 + 1;
+            if x < r.x + w + 4 {
+                break;
+            }
+            x -= w;
+            let st = if sel == Some(i + 1) { base.bg(t.accent).fg(t.deep) } else { base };
+            put(c, x, r.y, w - 1, s, st);
+            self.hits.push((Rect { x, width: w, ..r }, Hit::Act(act)));
+        }
+        let room = x.saturating_sub(r.x + 2);
+        let name = if session.0.width() <= room as usize || self.session.is_some() {
+            session.0.as_str()
+        } else {
+            session.1
+        };
+        let col = if self.session.is_some() { t.teal } else { t.green };
+        let st = if sel == Some(0) { base.bg(t.accent).fg(t.deep) } else { base.fg(col) };
+        let w = put(c, r.x + 1, r.y, room, name, st);
+        self.hits.push((Rect { x: r.x, width: w + 1, ..r }, Hit::Act(session.3)));
+    }
+
+    /// Farenin ya da klavyenin üstünde durduğu proje çubuğu düğmesinin açıklaması.
+    fn tree_bar_tip(&self) -> Option<&'static str> {
+        if !self.side() || self.panel != Panel::Files || self.empty || self.overlay.is_some() {
+            return None;
+        }
+        let bar = self.tree_bar();
+        if let Some((0, i)) = self.space_sel.filter(|_| self.focus == Focus::Sidebar) {
+            return bar.get(i).map(|b| b.2);
+        }
+        let (x, y) = self.mouse?;
+        let Some((r, Hit::Act(a))) = self.hit(x, y) else { return None };
+        // Aynı işi yapan başka düğmeler olabilir; çubuk panel başlığının hemen altındadır.
+        let top = self.layout.as_ref()?.sidebar?.y + 1;
+        bar.iter().find(|b| r.y == top && b.3 == a).map(|b| b.2)
+    }
+
     /// Açık çalışma alanları: önde olan kalın yazılır, diğerlerine tıklayınca geçilir.
     fn draw_spaces(&mut self, c: &mut Cells, r: Rect) -> u16 {
         let t = self.theme;
@@ -1635,10 +1693,10 @@ impl App {
         let n = (v.len() as u16).min(r.height / 3).max(1);
         let sel = self.space_sel.filter(|_| self.focus == Focus::Sidebar);
         // Klavyeyle seçilen satır görünür kalır.
-        let first = sel.map_or(0, |s| (s.0 + 1).saturating_sub(n as usize));
+        let first = sel.map_or(0, |s| s.0.saturating_sub(n as usize));
         for (i, (id, name, _)) in v.iter().skip(first).take(n as usize).enumerate() {
             let on = *id == self.space;
-            let col = sel.filter(|s| s.0 == first + i).map(|s| s.1);
+            let col = sel.filter(|s| s.0 == first + i + 1).map(|s| s.1);
             let line = Rect { y: r.y + i as u16, height: 1, ..r };
             let bg = if on { t.raised } else { t.panel };
             fill(c, line, Style::new().bg(bg));
@@ -1993,7 +2051,7 @@ impl App {
                         }
                         Kind::Branches => s!("Dal adı", "Branch name"),
                         Kind::Run => s!("Süz ya da komut yaz", "Filter or type a command"),
-                        Kind::Sessions => {
+                        Kind::Sessions | Kind::Manage => {
                             s!("Süz · Delete siler", "Filter · Delete removes")
                         }
                         Kind::Folders => s!(

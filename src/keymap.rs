@@ -116,6 +116,7 @@ commands! {
     FocusNext, "odak", "Görünüm: Odağı değiştir", "View: Move focus", ["f6"];
     ToggleWrap, "satir-kaydir", "Görünüm: Satır kaydırma", "View: Line wrap", ["alt+z"];
     ToggleHidden, "gizli-dosyalar", "Dosyalar: Gizlileri göster / sakla", "Files: Show / hide ignored", [];
+    CollapseAll, "", "Dosyalar: Tüm klasörleri kapat", "Files: Collapse all folders", [];
     ShowFiles, "dosyalar", "Panel: Proje", "Panel: Project", ["alt+1"];
     ShowOutline, "ozet", "Panel: Özet", "Panel: Outline", ["alt+2"];
     ShowSearch, "arama-paneli", "Panel: Arama", "Panel: Search", ["alt+3"];
@@ -126,6 +127,8 @@ commands! {
     Run, "calistir", "Çalıştır: Projeyi çalıştır / durdur", "Run: Start / stop the project", ["f5"];
     RunPick, "calistir-sec", "Çalıştır: Komut seç…", "Run: Choose a command…", ["shift+f5"];
     PythonEnv, "", "Python: Sürüm ve sanal ortam…", "Python: Version and environment…", [];
+    Manage, "", "Dosya: Temalar ve diller…", "File: Themes and languages…", [];
+    AddTheme, "", "Görünüm: Yeni tema…", "View: New theme…", [];
     AddLanguage, "dil-ekle", "Dosya: Dil veya araç ekle…", "File: Add a language or tool…", [];
     Terminal, "terminal", "Terminal: Aç / kapat", "Terminal: Show / hide", ["alt+t"];
     NewTerminal, "yeni-terminal", "Terminal: Yeni sekme", "Terminal: New tab", [];

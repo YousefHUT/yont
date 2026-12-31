@@ -285,6 +285,13 @@ impl App {
                     KeyCode::PageUp => p.sel = p.sel.saturating_sub(10),
                     KeyCode::PageDown => p.sel = (p.sel + 10).min(n.saturating_sub(1)),
                     KeyCode::Enter => return self.pick(None),
+                    KeyCode::Delete if p.kind == Kind::Manage => {
+                        if let Some((Item { act: Act::ManageItem(p), .. }, _)) = p.shown.get(p.sel)
+                        {
+                            let p = p.clone();
+                            return self.act(Act::AskDelete(p));
+                        }
+                    }
                     KeyCode::Delete if p.kind == Kind::Sessions => {
                         if let Some((Item { act: Act::OpenSession(n, _), .. }, _)) =
                             p.shown.get(p.sel)
@@ -353,7 +360,7 @@ impl App {
         let rows = self.rows(self.panel);
         let n = rows.len();
         let panel = self.panel;
-        let has_spaces = panel == Panel::Files && !self.empty && !self.spaces.is_empty();
+        let has_bar = panel == Panel::Files && !self.empty;
         let l = self.lists.entry(panel).or_default();
         l.sel = l.sel.min(n.saturating_sub(1));
         let page = l.height.max(2) - 1;
@@ -409,8 +416,8 @@ impl App {
                 {
                     self.search_focus = panel == Panel::Search;
                     self.commit_focus = panel == Panel::Git;
-                    if has_spaces {
-                        self.space_sel = Some((self.spaces.len() - 1, 0));
+                    if has_bar {
+                        self.space_sel = Some((self.spaces.len(), 0));
                     }
                 } else {
                     step(l, false, 1);
@@ -513,15 +520,18 @@ impl App {
         true
     }
 
-    /// Çalışma alanı satırları seçiliyken gelen tuşlar.
+    /// Proje çubuğu ya da çalışma alanı satırları seçiliyken gelen tuşlar.
     fn space_key(&mut self, k: &KeyEvent) -> bool {
-        let n = self.spaces.len();
+        let n = self.spaces.len() + 1;
         let Some((i, col)) = self.space_sel.filter(|s| s.0 < n) else {
             self.space_sel = None;
             return true;
         };
-        let id = self.spaces[i].0;
-        let acts = self.space_acts(id);
+        let id = i.checked_sub(1).map(|i| self.spaces[i].0);
+        let acts = match id {
+            Some(id) => self.space_acts(id),
+            None => self.tree_bar().into_iter().map(|b| b.3).collect(),
+        };
         self.space_sel = match k.code {
             KeyCode::Up => Some((i.saturating_sub(1), 0)),
             KeyCode::Down => (i + 1 < n).then_some((i + 1, 0)),
@@ -532,7 +542,9 @@ impl App {
                 return true;
             }
             KeyCode::Delete => {
-                self.act(Act::CloseSpace(id));
+                if let Some(id) = id {
+                    self.act(Act::CloseSpace(id));
+                }
                 return true;
             }
             KeyCode::Esc => {

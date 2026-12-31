@@ -83,6 +83,71 @@ impl App {
         (format!(" {s} "), Style::new().fg(self.theme.sub).bg(self.theme.raised), a)
     }
 
+    /// Proje çubuğunun düğmeleri: yazı, dar yazı, açıklama ve iş. İlki oturumdur.
+    pub fn tree_bar(&self) -> Vec<(String, &'static str, &'static str, Act)> {
+        let dir = self.new_dir();
+        let session = match &self.session {
+            Some(n) => (
+                format!("◈ {n}"),
+                "◈",
+                s!("Oturum aç", "Open session"),
+                Act::Cmd(Command::OpenSession),
+            ),
+            None => (
+                s!("+Oturum", "+Session").into(),
+                "+◈",
+                s!("Oturumu kaydet", "Save session"),
+                Act::Cmd(Command::SaveSession),
+            ),
+        };
+        let hidden = if self.tree.show_ignored { "◉" } else { "◌" };
+        vec![
+            session,
+            (
+                s!("+Dosya", "+File").into(),
+                "+▫",
+                s!("Yeni dosya", "New file"),
+                Act::NewFileIn(dir.clone()),
+            ),
+            (
+                s!("+Klasör", "+Folder").into(),
+                "+▣",
+                s!("Yeni klasör", "New folder"),
+                Act::NewDirIn(dir),
+            ),
+            (
+                hidden.into(),
+                hidden,
+                s!("Gizlileri göster / sakla", "Show / hide ignored files"),
+                Act::Cmd(Command::ToggleHidden),
+            ),
+            (
+                "⊟".into(),
+                "⊟",
+                s!("Tüm klasörleri kapat", "Collapse all folders"),
+                Act::Cmd(Command::CollapseAll),
+            ),
+        ]
+    }
+
+    /// Yeni dosyanın oluşacağı klasör: ağaçta seçili olan, yoksa açık dosyanınki, yoksa kök.
+    fn new_dir(&self) -> PathBuf {
+        let sel = self.lists.get(&Panel::Files).map_or(0, |l| l.sel);
+        let row = self.tree.rows.get(sel).filter(|_| self.focus == super::Focus::Sidebar);
+        let dir = match row {
+            Some(r) if r.dir => Some(r.path.clone()),
+            Some(r) => r.path.parent().map(Into::into),
+            None => self.current_path().and_then(|p| p.parent().map(Into::into)),
+        };
+        dir.filter(|d| d.starts_with(&self.root)).unwrap_or_else(|| self.root.clone())
+    }
+
+    /// Kutunun başlığına, kök değilse hangi klasörde çalışılacağını ekler.
+    pub fn titled(&self, title: &str, dir: &Path) -> String {
+        let rel = self.rel(dir);
+        if rel.is_empty() { title.into() } else { format!("{title} · {rel}/") }
+    }
+
     /// Panelin satırları.
     pub fn rows(&self, p: Panel) -> Vec<RowItem> {
         match p {

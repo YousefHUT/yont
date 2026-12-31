@@ -108,6 +108,12 @@ impl Tree {
         }
     }
 
+    /// Bütün klasörleri kapatır.
+    pub fn collapse(&mut self) {
+        self.open.clear();
+        self.refresh();
+    }
+
     /// Klasörü açar ya da kapatır.
     pub fn toggle(&mut self, p: &Path) {
         if !self.open.remove(p) {

@@ -391,12 +391,7 @@ impl App {
 
     /// Yeni paketin örnek dosyasını oluşturup açar.
     pub fn new_pack(&mut self, name: &str) {
-        let slug: String = name
-            .to_lowercase()
-            .chars()
-            .map(|c| if c.is_alphanumeric() { c } else { '-' })
-            .collect();
-        let p = crate::packs::dir().join(format!("{}.toml", slug.trim_matches('-')));
+        let p = crate::packs::dir().join(format!("{}.toml", crate::packs::slug(name)));
         if !p.exists()
             && let Err(e) = config::write_atomic(
                 &p,

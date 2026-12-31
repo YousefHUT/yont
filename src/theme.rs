@@ -1,11 +1,15 @@
-//! Temalar ve 256 renge düşürme.
+//! Hazır temalar, kullanıcının `themes/*.toml` temaları ve 256 renge düşürme.
 
+use crate::f;
 use ratatui::style::Color;
+use serde::Deserialize;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 
 use two_face::theme::EmbeddedThemeName as Syn;
 
 /// Arayüz ve kod renkleri.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Theme {
     /// Ayarda yazılan kimlik.
     pub id: &'static str,
@@ -127,7 +131,7 @@ pub const LIGHT: Theme = make(
     [0x1e66f5, 0x179299, 0x40a02b, 0xdf8e1d, 0xfe640b, 0xd20f39, 0x8839ef],
 );
 
-/// Seçilebilen temalar.
+/// yont ile gelen temalar.
 pub const ALL: &[Theme] = &[
     DARK,
     make(
@@ -245,8 +249,239 @@ pub const ALL: &[Theme] = &[
 pub fn by_name(n: &str) -> Theme {
     match n {
         "acik" | "açık" | "light" => LIGHT,
-        n => ALL.iter().find(|t| t.id == n).copied().unwrap_or(DARK),
+        n => find(n).unwrap_or(DARK),
     }
+}
+
+/// Kimliği verilen hazır ya da kullanıcı teması.
+pub fn find(id: &str) -> Option<Theme> {
+    all().into_iter().find(|t| t.id == id)
+}
+
+/// Hazır temalar ve ardından kullanıcınınkiler.
+pub fn all() -> Vec<Theme> {
+    USER.with_borrow(|u| ALL.iter().chain(u).copied().collect())
+}
+
+thread_local! {
+    /// Kullanıcının temaları; yalnızca arayüz iş parçacığı kullanır.
+    static USER: RefCell<Vec<Theme>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Tema dosyası. Yazılmayan her renk zeminden ya da `base` temasından gelir.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct File {
+    /// Listede görünen ad.
+    name: String,
+    /// Kod renklerinin ve yazılmayan renklerin alındığı tema.
+    base: Option<String>,
+    /// Editörün zemini.
+    bg: Option<String>,
+    /// Ana yazı.
+    fg: Option<String>,
+    /// Kenar panelinin zemini.
+    panel: Option<String>,
+    /// Çubukların zemini.
+    deep: Option<String>,
+    /// Düğmelerin ve seçili satırın zemini.
+    raised: Option<String>,
+    /// Seçili metnin zemini.
+    select: Option<String>,
+    /// En soluk yazı.
+    faint: Option<String>,
+    /// Soluk yazı.
+    dim: Option<String>,
+    /// İkincil yazı.
+    sub: Option<String>,
+    /// Vurgu.
+    accent: Option<String>,
+    /// Mavi.
+    blue: Option<String>,
+    /// Camgöbeği.
+    teal: Option<String>,
+    /// Yeşil.
+    green: Option<String>,
+    /// Sarı.
+    yellow: Option<String>,
+    /// Turuncu.
+    orange: Option<String>,
+    /// Kırmızı.
+    red: Option<String>,
+    /// Mor.
+    mauve: Option<String>,
+}
+
+/// `#rrggbb` yazısını sayıya çevirir.
+fn hex(s: &str) -> Option<u32> {
+    let h = s.trim().strip_prefix('#').filter(|h| h.len() == 6 && h.is_ascii())?;
+    u32::from_str_radix(h, 16).ok()
+}
+
+/// Rengi `0xRRGGBB` sayısına çevirir.
+fn number(c: Color) -> u32 {
+    if let Color::Rgb(r, g, b) = c { (r as u32) << 16 | (g as u32) << 8 | b as u32 } else { 0 }
+}
+
+/// Aynı yazı ikinci kez yüklenince bellekte yeni yer tutmaz.
+fn keep(s: &str) -> &'static str {
+    let old = USER.with_borrow(|u| u.iter().flat_map(|t| [t.id, t.name]).find(|x| *x == s));
+    old.unwrap_or_else(|| s.to_string().leak())
+}
+
+/// Tema dosyasının metnini temaya çevirir.
+fn parse(id: &str, text: &str) -> Result<Theme, String> {
+    let x: File = toml::from_str(text).map_err(|e| e.message().to_string())?;
+    let name = if x.name.trim().is_empty() { id } else { x.name.trim() };
+    let base = match &x.base {
+        // Kullanıcının başka bir temasına dayanmak dosyaların okunma sırasına bağlı olurdu.
+        Some(b) => *ALL
+            .iter()
+            .find(|t| t.id == b)
+            .ok_or_else(|| f!("bilinmeyen `base`: {b}", "unknown `base`: {b}"; b))?,
+        None => DARK,
+    };
+    let get = |v: &Option<String>, or: Color| match v {
+        None => Ok(number(or)),
+        Some(s) => hex(s).ok_or_else(
+            || f!("renk `#rrggbb` olmalı: {s}", "a color must look like `#rrggbb`: {s}"; s),
+        ),
+    };
+    let (bg, fg) = (get(&x.bg, base.bg)?, get(&x.fg, base.fg)?);
+    let light =
+        [(16, 3), (8, 6), (0, 1)].map(|(s, k)| (bg >> s & 255) * k).iter().sum::<u32>() / 10;
+    let v = [
+        get(&x.blue, base.blue)?,
+        get(&x.teal, base.teal)?,
+        get(&x.green, base.green)?,
+        get(&x.yellow, base.yellow)?,
+        get(&x.orange, base.orange)?,
+        get(&x.red, base.red)?,
+        get(&x.mauve, base.mauve)?,
+    ];
+    let mut t = make(keep(id), keep(name), base.syntax, light < 128, bg, fg, v);
+    for (own, to) in [
+        (&x.panel, &mut t.panel),
+        (&x.deep, &mut t.deep),
+        (&x.raised, &mut t.raised),
+        (&x.select, &mut t.select),
+        (&x.faint, &mut t.faint),
+        (&x.dim, &mut t.dim),
+        (&x.sub, &mut t.sub),
+        (&x.accent, &mut t.accent),
+    ] {
+        *to = c(get(own, *to)?);
+    }
+    Ok(t)
+}
+
+/// Kullanıcı temalarının klasörü.
+pub fn dir() -> PathBuf {
+    crate::config::config_path().with_file_name("themes")
+}
+
+/// Dosya bir kullanıcı teması.
+pub fn is_theme(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e == "toml") && crate::packs::in_dir(&dir(), p)
+}
+
+/// Dosyanın tema kimliği. Hazır temanın adını taşıyan dosya onun yerine geçmez.
+pub fn id_of(p: &Path) -> String {
+    let s = p.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    if ALL.iter().any(|t| t.id == s) { format!("{s}-user") } else { s }
+}
+
+/// Temaları okur, hatalıları döndürür. Düzenlenirken bozulan temanın son düzgün hâli kalır.
+pub fn load(dir: &Path) -> Vec<String> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .collect();
+    files.sort();
+    let (mut v, mut bad) = (Vec::new(), Vec::new());
+    for p in files {
+        let id = id_of(&p);
+        let read = std::fs::read_to_string(&p).map_err(|e| crate::document::io_text(&e));
+        match read.and_then(|s| parse(&id, &s)) {
+            Ok(t) => v.push(t),
+            Err(e) => {
+                let file = p.file_name().unwrap_or_default().to_string_lossy();
+                bad.push(format!("{file}: {e}"));
+                v.extend(USER.with_borrow(|u| u.iter().find(|t| t.id == id).copied()));
+            }
+        }
+    }
+    USER.set(v);
+    bad
+}
+
+/// Tema dosyası şu an okunabiliyor.
+pub fn valid(p: &Path) -> bool {
+    std::fs::read_to_string(p).is_ok_and(|s| parse("", &s).is_ok())
+}
+
+/// Açık temadan başlayan, açıklamalı yeni tema dosyası.
+pub fn template(name: &str, t: &Theme, turkish: bool) -> String {
+    let base = ALL.iter().find(|b| b.syntax == t.syntax).unwrap_or(&DARK).id;
+    let x = |c: Color| format!("\"#{:06x}\"", number(c));
+    let q = toml::Value::String(name.into()).to_string();
+    let s = |tr: &'static str, en: &'static str| if turkish { tr } else { en };
+    let mut out = format!(
+        "{}\n\nname = {q}\n\n{}\nbase = \"{base}\"\n\n{}\nbg = {}\nfg = {}\n\n{}\n",
+        s(
+            "# yont teması. Kaydedince uygulanır. Yazmadığın her renk kendiliğinden bulunur.",
+            "# yont theme. Applied when you save. Every color you leave out is filled in."
+        ),
+        s(
+            "# Kod renklerinin alındığı hazır tema:",
+            "# Built-in theme that provides the code colors:"
+        ),
+        s("# Editörün zemini ve ana yazı:", "# Editor background and main text:"),
+        x(t.bg),
+        x(t.fg),
+        s("# İşaret ve simge renkleri:", "# Colors of marks and icons:"),
+    );
+    for (k, c) in [
+        ("blue", t.blue),
+        ("teal", t.teal),
+        ("green", t.green),
+        ("yellow", t.yellow),
+        ("orange", t.orange),
+        ("red", t.red),
+        ("mauve", t.mauve),
+    ] {
+        out += &format!("{k} = {}\n", x(c));
+    }
+    out += "\n";
+    out += s(
+        "# Bunlar zemin ve yazıdan türetilir. Kendin seçmek için başındaki # işaretini kaldır:",
+        "# These are derived from the background and text. Remove the # to choose your own:",
+    );
+    let v = [t.blue, t.teal, t.green, t.yellow, t.orange, t.red, t.mauve].map(number);
+    let d = make("", "", t.syntax, t.dark, number(t.bg), number(t.fg), v);
+    for (k, c, own, note) in [
+        ("panel", t.panel, t.panel != d.panel, s("Kenar paneli", "Side panel")),
+        ("deep", t.deep, t.deep != d.deep, s("Üst ve alt çubuk", "Top and bottom bars")),
+        (
+            "raised",
+            t.raised,
+            t.raised != d.raised,
+            s("Düğmeler, seçili satır", "Buttons, selected row"),
+        ),
+        ("select", t.select, t.select != d.select, s("Seçili metin", "Selected text")),
+        ("faint", t.faint, t.faint != d.faint, s("En soluk yazı", "Faintest text")),
+        ("dim", t.dim, t.dim != d.dim, s("Soluk yazı", "Dim text")),
+        ("sub", t.sub, t.sub != d.sub, s("İkincil yazı", "Secondary text")),
+        ("accent", t.accent, t.accent != d.accent, s("Vurgu", "Accent")),
+    ] {
+        // Elle seçilmiş renk yeni temada da açık satır olarak kalır.
+        let off = if own { "" } else { "# " };
+        out += &format!("\n{off}{k} = {}{}# {note}", x(c), " ".repeat(9 - k.len()));
+    }
+    out + "\n"
 }
 
 /// Terminal 24 bit renk gösterebiliyor.
@@ -308,6 +543,55 @@ mod tests {
         }
         assert_eq!(by_name("koyu").id, DARK.id);
         assert_eq!(by_name("acik").id, LIGHT.id);
+    }
+
+    /// Dosyadaki tema okunur, eksik renkler türetilir, bozulan dosyanın eski hâli kalır.
+    #[test]
+    fn user_themes() {
+        let d = tempfile::tempdir().unwrap();
+        let w = |n: &str, s: &str| std::fs::write(d.path().join(n), s).unwrap();
+        w(
+            "deniz.toml",
+            "name = \"Deniz\"\nbase = \"dracula\"\nbg = \"#ffffff\"\nfg = \"#102030\"\npanel = \"#010203\"\n",
+        );
+        w("kotu.toml", "bg = \"mavi\"\n");
+        w("base.toml", "base = \"yok\"\n");
+        w("alan.toml", "renk = 1\n");
+        let bad = load(d.path());
+        assert_eq!(bad.len(), 3, "{bad:?}");
+        let t = find("deniz").unwrap();
+        // Kullanıcı temasından kopyalanınca elle seçilmiş renkler de gelir.
+        let copy = parse("x", &template("K", &t, true)).unwrap();
+        assert_eq!(Theme { id: t.id, name: t.name, ..copy }, t);
+        assert_eq!((t.name, t.dark, t.panel), ("Deniz", false, c(0x010203)));
+        assert!(t.deep != DARK.deep && t.syntax == by_name("dracula").syntax);
+        assert_eq!(all().len(), ALL.len() + 1);
+        w("deniz.toml", "bg = ");
+        assert_eq!(load(d.path()).len(), 4);
+        assert_eq!(find("deniz"), Some(t));
+        std::fs::remove_file(d.path().join("deniz.toml")).unwrap();
+        load(d.path());
+        assert_eq!((find("deniz"), by_name("deniz").id), (None, DARK.id));
+    }
+
+    /// Yeni tema dosyası, kopyalandığı temanın aynısını verir; kapalı satırlar açılınca da geçerlidir.
+    #[test]
+    fn theme_template() {
+        for t in ALL {
+            for tr in [true, false] {
+                let s = template("Benim \"tema\"", t, tr);
+                let x = parse("a", &s).unwrap();
+                assert_eq!(Theme { id: t.id, name: t.name, ..x }, *t);
+                assert_eq!(x.name, "Benim \"tema\"");
+                let open: String = s
+                    .lines()
+                    .map(|l| l.strip_prefix("# ").filter(|r| r.contains(" = \"#")).unwrap_or(l))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let y = parse("a", &open).unwrap();
+                assert_eq!(Theme { id: t.id, name: t.name, ..y }, *t, "{open}");
+            }
+        }
     }
 
     /// Renkler 256'lık palete doğru iner.
