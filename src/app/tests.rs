@@ -1170,3 +1170,69 @@ fn commit_sayfasi() {
     t.draw();
     assert!(t.screen().contains("src/a.rs") && t.screen().contains("+2"), "{}", t.screen());
 }
+
+#[test]
+fn ozet_paneli() {
+    let code =
+        "struct Kutu;\nimpl Kutu {\n    fn aç(&self) {}\n    fn kapat(&self) {}\n}\nfn son() {}\n";
+    let md = "# Giriş\nmetin\n## Kurulum\nmetin\n";
+    let mut t = T::new(&[("a.rs", code), ("b.md", md)], 120, 30);
+    t.a.open(&t.path("a.rs"), Some((3, 0)));
+    t.keys("alt+7");
+    t.until("özet", |t| t.screen().contains("ƒ kapat"));
+    let scr = t.screen();
+    assert!(
+        scr.contains("S Kutu") && scr.contains("I impl Kutu") && scr.contains("▏ ƒ aç"),
+        "{scr}"
+    );
+    assert!(!t.a.graph_started());
+    // Tıklamak satıra gider; imleç gezince seçim izler.
+    t.click_on("ƒ son");
+    let line = |t: &mut T| {
+        let b = &t.a.current_doc().unwrap().d.buffer;
+        b.line_col(b.primary().head).0
+    };
+    assert_eq!((line(&mut t), t.a.focus), (5, Focus::Editor));
+    t.keys("up up up");
+    assert_eq!(t.a.lists[&Panel::Outline].sel, 3);
+    // Yazınca süzer, Enter gider, Esc süzgeci temizler.
+    t.keys("alt+7").text("kap");
+    assert!(t.screen().contains("⌕ kap") && !t.screen().contains("ƒ aç"), "{}", t.screen());
+    t.keys("enter");
+    assert_eq!(line(&mut t), 3);
+    t.keys("alt+7 esc");
+    assert!(t.a.outline_query.is_empty() && t.screen().contains("ƒ aç"));
+    // Düzenleme durulunca yenilenir.
+    t.keys("esc ctrl+end").text("fn yeni_is() {}\n");
+    t.until("yeni", |t| t.screen().contains("ƒ yeni_is"));
+    // Markdown başlıkları; önizlemeden tıklamak kaynağa gider.
+    t.a.open(&t.path("b.md"), None);
+    t.until("başlık", |t| t.screen().contains("▏ Kurulum"));
+    t.keys("f5 ctrl+w");
+    let (x, y) = t.find("▏ Kurulum");
+    t.click(x + 3, y);
+    assert_eq!(line(&mut t), 2);
+}
+
+#[test]
+fn panel_adlari_sigmazsa_toplanir() {
+    let mut t = T::new(&[("a.rs", "")], 120, 30);
+    let head = |t: &T| t.screen().lines().nth(1).unwrap().to_string();
+    assert!(head(&t).contains("Proje Özet Ara Git Graf Değişim"), "{}", t.screen());
+    t.a.state.sidebar_width = Some(20);
+    t.draw();
+    assert!(head(&t).contains('⋯') && !head(&t).contains("Değişim"), "{}", t.screen());
+    let (x, y) = t.find("⋯");
+    t.click(x, y);
+    t.click_on("Değişim");
+    assert_eq!(t.a.panel, Panel::Changes);
+    assert!(head(&t).contains("Değişim") && head(&t).contains('⋯'), "{}", t.screen());
+    for w in 18..40 {
+        t.a.state.sidebar_width = Some(w);
+        for p in [Panel::Files, Panel::Outline, Panel::Changes, Panel::Problems] {
+            t.a.panel = p;
+            t.draw();
+            assert!(head(&t).contains(super::panels::name(p)), "{w} {p:?}\n{}", head(&t));
+        }
+    }
+}

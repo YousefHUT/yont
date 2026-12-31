@@ -403,6 +403,7 @@ impl App {
             C::ShowGit => self.show_panel(Panel::Git),
             C::ShowGraph => self.show_panel(Panel::Graph),
             C::ShowChanges => self.show_panel(Panel::Changes),
+            C::ShowOutline => self.show_panel(Panel::Outline),
             C::ShowProblems => self.show_panel(Panel::Problems),
             C::Terminal => {
                 if self.term_open && (self.focus == Focus::Terminal || self.terms.is_empty()) {
@@ -2090,6 +2091,11 @@ impl App {
         true
     }
 
+    /// Dil sunucusundan özet ister; sunucu yoksa `false`.
+    pub fn ask_symbols(&mut self) -> bool {
+        self.lsp_ask(Req2::Symbols, serde_json::Value::Null)
+    }
+
     pub fn lsp_msg(&mut self, id: u64, m: Option<serde_json::Value>) {
         let Some(key) = self.lsp.iter().find(|(_, c)| c.id == id).map(|(k, _)| k.clone()) else {
             return;
@@ -2132,7 +2138,15 @@ impl App {
 
     fn lsp_event(&mut self, e: Event) {
         match e {
-            Event::Ready => {}
+            // Özet, artık sunucudan alınabilir.
+            Event::Ready => self.docs.iter_mut().for_each(|d| d.outline_at = u64::MAX),
+            Event::Symbols(p, v) => {
+                if let Some(d) = self.docs.iter_mut().find(|d| d.d.path.as_deref() == Some(&p))
+                    && !v.is_empty()
+                {
+                    d.outline = v;
+                }
+            }
             Event::Busy(s) => self.lsp_busy = s,
             Event::Diagnostics(p, v) => {
                 if let Some(d) = self.docs.iter_mut().find(|d| d.d.path.as_deref() == Some(&p)) {
@@ -2221,7 +2235,7 @@ impl App {
                     ),
                 }
             }
-            Event::Failed(Req2::Completion | Req2::Hover | Req2::Init, _) => {}
+            Event::Failed(Req2::Completion | Req2::Hover | Req2::Init | Req2::Symbols, _) => {}
             Event::Failed(_, m) => self.say(Level::Bad, m),
         }
     }
@@ -2546,6 +2560,23 @@ impl App {
                 );
             }
             Act::CommitFile(i) => self.commit_file(i),
+            Act::Goto(l) => {
+                // Önizleme önündeyken kaynağı açılır.
+                if self.current_doc().is_none()
+                    && let Some(id) = self.current()
+                {
+                    self.show_doc(id);
+                }
+                self.goto_line(l + 1, 1);
+            }
+            Act::MorePanels(v, x) => {
+                let y = self.layout.as_ref().and_then(|l| l.sidebar).map_or(1, |r| r.y + 1);
+                let items = v
+                    .into_iter()
+                    .map(|p| Item::new(super::panels::name(p), "", Act::Panel(p)))
+                    .collect();
+                self.menu((x, y), items);
+            }
             Act::OlderCommits => {
                 self.log_size += 50;
                 self.refresh_git();

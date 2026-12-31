@@ -338,7 +338,7 @@ impl App {
                     self.act(a);
                 }
             }
-            KeyCode::Char(' ') => {
+            KeyCode::Char(' ') if panel != Panel::Outline => {
                 if let Some(a) = rows.get(l.sel).and_then(|r| r.alt.clone().or(r.act.clone())) {
                     self.act(a);
                 }
@@ -377,6 +377,17 @@ impl App {
                 {
                     (l.sel, l.follow) = (i, true);
                 }
+            }
+            KeyCode::Char(c) if panel == Panel::Outline => {
+                self.outline_query.push(c);
+                (l.sel, l.scroll) = (1, 0);
+            }
+            KeyCode::Backspace if panel == Panel::Outline => {
+                self.outline_query.pop();
+                (l.sel, l.scroll) = (1, 0);
+            }
+            KeyCode::Esc if panel == Panel::Outline && !self.outline_query.is_empty() => {
+                self.outline_query.clear();
             }
             KeyCode::Char(_) => {}
             _ => return false,

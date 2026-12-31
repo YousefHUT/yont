@@ -49,6 +49,8 @@ pub enum Focus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Panel {
     Files,
+    /// Açık dosyanın tanımları ve başlıkları.
+    Outline,
     Search,
     Git,
     Graph,
@@ -57,7 +59,8 @@ pub enum Panel {
 }
 
 /// Panellerin oturum dosyasındaki adları.
-const PANELS: [(&str, Panel); 6] = [
+const PANELS: [(&str, Panel); 7] = [
+    ("ozet", Panel::Outline),
     ("dosyalar", Panel::Files),
     ("arama", Panel::Search),
     ("git", Panel::Git),
@@ -96,6 +99,10 @@ pub enum Act {
     ShowCommit(String),
     /// Commit sayfasında dosya; `None` listeye döner.
     CommitFile(Option<usize>),
+    /// Açık dosyada satır (sıfırdan).
+    Goto(usize),
+    /// Başlığa sığmayan panellerin listesi.
+    MorePanels(Vec<Panel>, u16),
     OlderCommits,
     Branch(String, bool),
     RunInTerminal(String),
@@ -226,6 +233,9 @@ pub struct Doc {
     lsp_at: u64,
     edited: Instant,
     pub code: (u64, Vec<bool>),
+    pub outline: Vec<crate::outline::Entry>,
+    /// Özetin çıkarıldığı sürüm.
+    outline_at: u64,
 }
 
 pub struct Find {
@@ -373,6 +383,8 @@ pub struct App {
     pub lists: HashMap<Panel, ListState>,
     pub tree: Tree,
     pub folded: bool,
+    /// Özet panelinin süzgeci.
+    pub outline_query: String,
     pub files: Arc<Vec<String>>,
     pub git: Option<Status>,
     pub git_error: Option<String>,
@@ -463,6 +475,7 @@ impl App {
             scanned: false,
             tree: if empty { Tree::empty() } else { Tree::new(&root) },
             folded: false,
+            outline_query: String::new(),
             empty,
             space: 0,
             spaces: Vec::new(),
@@ -726,6 +739,8 @@ impl App {
             lsp_at: 0,
             edited: Instant::now(),
             code: (0, Vec::new()),
+            outline: Vec::new(),
+            outline_at: u64::MAX,
             d,
         };
         if let Some(s) = syn {
@@ -1274,6 +1289,12 @@ impl App {
 
     pub fn deadline(&self) -> Option<Instant> {
         let mut v: Vec<Instant> = self.toast.iter().map(|t| t.2).chain(self.recovery_due).collect();
+        if let Some(d) = self.outline_doc()
+            && d.outline_at != d.d.buffer.version()
+            && d.outline_at != u64::MAX
+        {
+            v.push(d.edited + Duration::from_millis(300));
+        }
         for d in &self.docs {
             if d.base.is_some() && d.hunks_at != d.d.buffer.version() {
                 v.push(d.edited + Duration::from_millis(200));
@@ -1332,6 +1353,39 @@ impl App {
             );
         }
         self.lsp_flush(false);
+        self.update_outline();
+    }
+
+    /// Özet paneli açıkken özeti gösterilen belge.
+    fn outline_doc(&self) -> Option<&Doc> {
+        (self.side() && self.panel == Panel::Outline).then(|| self.doc(self.current()?)).flatten()
+    }
+
+    /// Panel açıksa ve metin durulduysa özeti arka planda yeniler.
+    pub fn update_outline(&mut self) {
+        let Some(d) = self.outline_doc() else { return };
+        let (id, v) = (d.d.id, d.d.buffer.version());
+        let first = d.outline_at == u64::MAX;
+        if d.outline_at == v || (!first && d.edited + Duration::from_millis(300) > Instant::now()) {
+            return;
+        }
+        let (rope, path) = (d.d.buffer.rope().clone(), d.d.path.clone().unwrap_or_default());
+        self.doc_mut(id).unwrap().outline_at = v;
+        // Sunucu listesi geldiyse eski sürümü, kurallarınkinden iyidir.
+        let server = self.ask_symbols();
+        if server && !first {
+            return;
+        }
+        self.job(
+            move || crate::outline::scan(&path.to_string_lossy(), &rope.to_string()),
+            move |a, o| {
+                if let Some(d) = a.doc_mut(id)
+                    && (!server || d.outline.is_empty())
+                {
+                    d.outline = o;
+                }
+            },
+        );
     }
 
     // ---- oturum ----

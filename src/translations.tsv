@@ -201,6 +201,7 @@ Next workspace	Nächster Arbeitsbereich	Espacio de trabajo siguiente	Espace de t
 Next	Nächster	Siguiente	Suivant	Próxima	Следующая	下一个	次へ
 No changes	Keine Änderungen	Sin cambios	Aucune modification	Sem alterações	Нет изменений	没有更改	変更なし
 No definition found for "{w}"	Keine Definition für „{w}“ gefunden	No se encontró definición de «{w}»	Aucune définition pour « {w} »	Nenhuma definição para "{w}"	Определение «{w}» не найдено	未找到“{w}”的定义	「{w}」の定義が見つかりません
+No definitions in this file	Keine Definitionen in dieser Datei	No hay definiciones en este archivo	Aucune définition dans ce fichier	Nenhuma definição neste arquivo	В этом файле нет определений	此文件中没有定义	このファイルに定義はありません
 No differences	Keine Unterschiede	Sin diferencias	Aucune différence	Sem diferenças	Различий нет	没有差异	差分なし
 No folder open	Kein Ordner geöffnet	Ninguna carpeta abierta	Aucun dossier ouvert	Nenhuma pasta aberta	Папка не открыта	未打开文件夹	フォルダーが開かれていません
 No info here	Hier keine Infos	Sin información aquí	Aucune info ici	Sem informações aqui	Здесь нет подсказки	此处没有信息	ここには情報がありません
@@ -219,6 +220,7 @@ No	Nein	No	Non	Não	Нет	否	いいえ
 Nothing to remove	Nichts zu entfernen	Nada que quitar	Rien à retirer	Nada para remover	Удалять нечего	没有可移除的内容	削除するものはありません
 Older…	Ältere…	Más antiguos…	Plus anciens…	Mais antigos…	Более старые…	更早…	さらに前…
 On disk	Festplatte	La del disco	Sur disque	No disco	На диске	磁盘上的	ディスクの版
+Open a file	Öffne eine Datei	Abre un archivo	Ouvrez un fichier	Abra um arquivo	Откройте файл	打开一个文件	ファイルを開いてください
 Open a file from the project first	Öffne zuerst eine Datei aus dem Projekt	Primero abre un archivo del proyecto	Ouvrez d'abord un fichier du projet	Primeiro abra um arquivo do projeto	Сначала откройте файл проекта	请先打开项目中的文件	先にプロジェクトのファイルを開いてください
 Open a file from the project	Öffne eine Datei aus dem Projekt	Abre un archivo del proyecto	Ouvrez un fichier du projet	Abra um arquivo do projeto	Откройте файл проекта	请打开项目中的文件	プロジェクトのファイルを開いてください
 Open a menu	Menü öffnen	Abrir un menú	Ouvrir un menu	Abrir um menu	Открыть меню	打开菜单	メニューを開く
@@ -241,6 +243,7 @@ Open workspaces and tabs are kept under this name	Offene Arbeitsbereiche und Tab
 Opening in the browser: {u}	Wird im Browser geöffnet: {u}	Abriendo en el navegador: {u}	Ouverture dans le navigateur : {u}	Abrindo no navegador: {u}	Открывается в браузере: {u}	正在浏览器中打开:{u}	ブラウザーで開いています: {u}
 Open	Öffnen	Abrir	Ouvrir	Abrir	Открыть	打开	開く
 Outdent	Ausrücken	Reducir sangría	Réduire le retrait	Diminuir recuo	Уменьшить отступ	减少缩进	インデント解除
+Outline	Gliederung	Esquema	Plan	Estrutura	Структура	大纲	アウトライン
 Overwrite	Überschreiben	Sobrescribir	Remplacer	Substituir	Перезаписать	覆盖	上書き
 Page down	Seite nach unten	Página abajo	Page suivante	Página abaixo	Страница вниз	向下翻页	次ページ
 Page up	Seite nach oben	Página arriba	Page précédente	Página acima	Страница вверх	向上翻页	前ページ
@@ -361,6 +364,7 @@ Toggle task	Aufgabe umschalten	Alternar tarea	Cocher / décocher la tâche	Alter
 Tree	Baum	Árbol	Arbre	Árvore	Дерево	项目	ツリー
 Type a line number, press Enter	Zeilennummer eingeben, Enter drücken	Escribe un número de línea y pulsa Enter	Tapez un numéro de ligne puis Entrée	Digite um número de linha e pressione Enter	Введите номер строки и нажмите Enter	输入行号并按 Enter	行番号を入力して Enter
 Type at least 2 characters	Mindestens 2 Zeichen eingeben	Escribe al menos 2 caracteres	Tapez au moins 2 caractères	Digite pelo menos 2 caracteres	Введите не менее 2 символов	请至少输入 2 个字符	2 文字以上入力してください
+Type to filter	Tippen zum Filtern	Escribe para filtrar	Tapez pour filtrer	Digite para filtrar	Печатайте для фильтра	输入以筛选	入力して絞り込み
 Undo	Rückgängig	Deshacer	Annuler	Desfazer	Отменить	撤销	元に戻す
 unknown option: {a}	unbekannte Option: {a}	opción desconocida: {a}	option inconnue : {a}	opção desconhecida: {a}	неизвестный параметр: {a}	未知选项:{a}	不明なオプション: {a}
 Unsaved changes will not show outside	Ungespeicherte Änderungen sind extern nicht sichtbar	Los cambios sin guardar no se verán fuera	Les modifications non enregistrées ne seront pas visibles	Alterações não salvas não aparecerão fora	Несохранённые изменения снаружи не видны	未保存的更改不会在外部显示	未保存の変更は外部では表示されません

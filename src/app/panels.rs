@@ -30,6 +30,22 @@ fn ago(t: Instant) -> String {
     }
 }
 
+/// Panelin başlıktaki kısa adı.
+pub fn name(p: Panel) -> &'static str {
+    match p {
+        Panel::Files => s!("Proje", "Tree"),
+        Panel::Outline => s!("Özet", "Outline"),
+        Panel::Search => s!("Ara", "Find"),
+        Panel::Git => "Git",
+        Panel::Graph => s!("Graf", "Graph"),
+        Panel::Changes => s!("Değişim", "Edits"),
+        Panel::Problems => s!("Sorunlar", "Problems"),
+    }
+}
+
+/// Özette bir kerede gösterilen satır; süzgeç hepsinde arar.
+const OUTLINE_MAX: usize = 2000;
+
 impl App {
     pub fn letter_color(&self, c: char) -> Color {
         let t = &self.theme;
@@ -60,6 +76,7 @@ impl App {
     pub fn rows(&self, p: Panel) -> Vec<RowItem> {
         match p {
             Panel::Files => self.file_rows(),
+            Panel::Outline => self.outline_rows(),
             Panel::Search => self.search_rows(),
             Panel::Git => self.git_rows(),
             Panel::Graph => self.graph_rows(),
@@ -164,6 +181,80 @@ impl App {
                 }
             })
             .collect()
+    }
+
+    /// Süzgeçten geçen tanımlar: (sıra, girdi).
+    pub fn outline_shown(&self) -> Vec<(usize, &crate::outline::Entry)> {
+        let q = self.outline_query.to_lowercase();
+        let Some(d) = self.current().and_then(|id| self.doc(id)) else { return Vec::new() };
+        d.outline
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| q.is_empty() || e.name.to_lowercase().contains(&q))
+            .take(OUTLINE_MAX)
+            .collect()
+    }
+
+    fn outline_rows(&self) -> Vec<RowItem> {
+        use crate::outline::{self, Kind};
+        let t = &self.theme;
+        let color = |k: Kind| match k {
+            Kind::Func => t.blue,
+            Kind::Type | Kind::Group => t.yellow,
+            Kind::Enum => t.orange,
+            Kind::Trait => t.mauve,
+            Kind::Module => t.teal,
+            Kind::Const => t.green,
+            Kind::Heading(n) => crate::markdown::heading_color(n as usize, t),
+        };
+        let q = &self.outline_query;
+        let mut v = vec![if q.is_empty() {
+            self.note(s!("Yazınca süzer", "Type to filter"))
+        } else {
+            RowItem {
+                left: vec![(format!("⌕ {q}"), Style::new().fg(t.accent))],
+                ..Default::default()
+            }
+        }];
+        let Some(d) = self.current().and_then(|id| self.doc(id)) else {
+            return vec![self.note(s!("Bir dosya aç", "Open a file"))];
+        };
+        let here = outline::at(&d.outline, d.d.buffer.line_col(d.d.buffer.primary().head).0);
+        let shown = self.outline_shown();
+        if shown.is_empty() {
+            v.push(self.note(if q.is_empty() {
+                s!("Bu dosyada tanım yok", "No definitions in this file")
+            } else {
+                s!("Eşleşme yok", "No matches")
+            }));
+        }
+        // İçerdeki satırın çizgisi, bağlı olduğu tanımın rengindedir.
+        let mut above: Vec<Color> = Vec::new();
+        v.extend(shown.into_iter().map(|(i, e)| {
+            let c = color(e.kind);
+            above.truncate(e.depth);
+            let mut left: Vec<_> = (0..e.depth)
+                .map(|k| ("▏ ".to_string(), Style::new().fg(*above.get(k).unwrap_or(&t.faint))))
+                .collect();
+            above.resize(e.depth, t.faint);
+            above.push(c);
+            let mut st = Style::new().fg(if matches!(e.kind, Kind::Heading(_)) { c } else { t.fg });
+            if here == Some(i) {
+                st = st.fg(t.accent).add_modifier(Modifier::BOLD);
+            }
+            if !matches!(e.kind, Kind::Heading(_)) {
+                left.push((format!("{} ", e.kind.letter()), Style::new().fg(c)));
+            }
+            left.push((e.name.clone(), st));
+            let no = Style::new().fg(if here == Some(i) { t.accent } else { t.faint });
+            RowItem {
+                left,
+                right: vec![(format!("{}", e.line + 1), no, Act::None)],
+                act: Some(Act::Goto(e.line)),
+                ..Default::default()
+            }
+        }));
+        v
     }
 
     fn search_rows(&self) -> Vec<RowItem> {

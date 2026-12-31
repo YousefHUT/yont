@@ -131,7 +131,20 @@ const KEYWORDS: &[&str] = &[
     "sizeof", "await", "throw", "when", "do",
 ];
 
+pub fn is_markdown(path: &str) -> bool {
+    lang(path) == Some(Lang::Md)
+}
+
+/// Yalnızca tanımlar; ad eşleştirmede kullanılan sözcükler çıkarılmaz.
+pub fn symbols(path: &str, text: &str) -> Vec<Symbol> {
+    parse(path, text, false).symbols
+}
+
 pub fn extract(path: &str, text: &str) -> Facts {
+    parse(path, text, true)
+}
+
+fn parse(path: &str, text: &str, idents: bool) -> Facts {
     let Some(l) = lang(path) else { return Facts::default() };
     let mut f = Facts::default();
     if l == Lang::Md {
@@ -232,6 +245,9 @@ pub fn extract(path: &str, text: &str) -> Facts {
         if !imported && let Some(c) = r.symbol.captures(line) {
             push_symbol(&mut f, &c, i, t);
         }
+    }
+    if !idents {
+        return f;
     }
     let own: HashSet<&str> = f.symbols.iter().map(|s| &*s.name).collect();
     let mut ids: Vec<u64> = words(text)

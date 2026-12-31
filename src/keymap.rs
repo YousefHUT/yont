@@ -114,6 +114,7 @@ commands! {
     ShowGraph, "graf-paneli", "Panel: Bağlam grafı", "Panel: Context graph", ["alt+4"];
     ShowChanges, "degisiklikler", "Panel: Dosya değişimleri", "Panel: File changes", ["alt+5"];
     ShowProblems, "sorunlar", "Panel: Sorunlar", "Panel: Problems", ["alt+6"];
+    ShowOutline, "ozet", "Panel: Özet", "Panel: Outline", ["alt+7"];
     Terminal, "terminal", "Terminal: Aç / kapat", "Terminal: Show / hide", ["alt+t"];
     NewTerminal, "yeni-terminal", "Terminal: Yeni sekme", "Terminal: New tab", [];
     CloseTerminal, "terminali-kapat", "Terminal: Sekmeyi kapat", "Terminal: Close tab", [];

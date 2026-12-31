@@ -161,6 +161,7 @@ impl App {
                     self.check(C::Terminal, self.term_open),
                     sep(),
                     p(C::ShowFiles, Panel::Files),
+                    p(C::ShowOutline, Panel::Outline),
                     p(C::ShowSearch, Panel::Search),
                     p(C::ShowGit, Panel::Git),
                     p(C::ShowGraph, Panel::Graph),

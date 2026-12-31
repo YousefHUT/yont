@@ -155,6 +155,7 @@ pub enum Ask {
     References,
     Rename,
     Format,
+    Symbols,
 }
 
 #[derive(Debug)]
@@ -167,6 +168,7 @@ pub enum Event {
     Edits(Ask, Vec<(PathBuf, Vec<TextEdit>)>),
     Failed(Ask, String),
     Busy(Option<String>),
+    Symbols(PathBuf, Vec<crate::outline::Entry>),
 }
 
 pub struct Client {
@@ -275,6 +277,7 @@ impl Client {
                     "completion": {"completionItem": {"snippetSupport": false, "insertReplaceSupport": false}},
                     "hover": {"contentFormat": ["markdown", "plaintext"]},
                     "definition": {"linkSupport": true},
+                    "documentSymbol": {"hierarchicalDocumentSymbolSupport": true},
                     "references": {}, "rename": {}, "formatting": {}, "publishDiagnostics": {}
                 },
                 "workspace": {"workspaceEdit": {"documentChanges": true}, "configuration": true, "workspaceFolders": true},
@@ -333,6 +336,7 @@ impl Client {
             Ask::References => "referencesProvider",
             Ask::Rename => "renameProvider",
             Ask::Format => "documentFormattingProvider",
+            Ask::Symbols => "documentSymbolProvider",
         };
         !matches!(self.caps.get(k), None | Some(Value::Null | Value::Bool(false)))
     }
@@ -381,7 +385,7 @@ impl Client {
 
     pub fn ask(&mut self, a: Ask, p: &Path, at: Pos, arg: Value) {
         let mut v = json!({"textDocument": {"uri": uri(p)}});
-        if a != Ask::Format {
+        if !matches!(a, Ask::Format | Ask::Symbols) {
             v["position"] = json!({"line": at.line, "character": at.utf16});
         }
         let m = match a {
@@ -400,6 +404,7 @@ impl Client {
                 v["options"] = arg;
                 "formatting"
             }
+            Ask::Symbols => "documentSymbol",
             Ask::Init => return,
         };
         self.request(a, &format!("textDocument/{m}"), v, Some(p.into()));
@@ -515,6 +520,9 @@ impl Client {
                     }
                 }
                 vec![Event::Edits(a, out)]
+            }
+            Ask::Symbols => {
+                vec![Event::Symbols(path.unwrap_or_default(), crate::outline::from_lsp(r))]
             }
             Ask::Format => {
                 let e = r.as_array().map(|a| a.iter().map(edit).collect()).unwrap_or_default();

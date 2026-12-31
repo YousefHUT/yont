@@ -10,6 +10,7 @@ pub mod keymap;
 pub mod lang;
 pub mod lsp;
 pub mod markdown;
+pub mod outline;
 pub mod preview;
 pub mod project;
 pub mod sessions;

@@ -129,7 +129,7 @@ impl App {
                 panel_height: self.state.panel_height,
                 menu: menus::width() - 3 + self.menu_at(),
                 sidebar: self.side(),
-                sidebar_width: self.state.sidebar_width.unwrap_or(30),
+                sidebar_width: self.state.sidebar_width.unwrap_or(33),
                 panes: self.panes.len(),
                 active_pane: self.pane,
                 terminal: self.term_open && !hidden,
@@ -1395,27 +1395,47 @@ impl App {
         }
         {
             fill(c, Rect { height: 1, ..r }, Style::new().bg(t.deep));
-            let tabs = [
-                (s!("Proje", "Tree"), Panel::Files),
-                (s!("Ara", "Find"), Panel::Search),
-                ("Git", Panel::Git),
-                (s!("Graf", "Graph"), Panel::Graph),
-                (s!("Değişim", "Edits"), Panel::Changes),
+            // Sığmayan adlar `⋯` altında toplanır; açık panelin adı her zaman görünür.
+            let mut tabs = vec![
+                Panel::Files,
+                Panel::Outline,
+                Panel::Search,
+                Panel::Git,
+                Panel::Graph,
+                Panel::Changes,
             ];
-            let gap = u16::from(r.width as usize >= tabs.iter().map(|t| t.0.width() + 2).sum());
-            let used: usize = tabs.iter().map(|t| t.0.width() + 1).sum();
-            let mut x = r.x + u16::from(gap == 0 && used < r.width as usize);
-            for (s, p) in tabs {
+            if !tabs.contains(&self.panel) {
+                tabs.push(self.panel);
+            }
+            let size = |v: &[Panel], gap: usize| {
+                v.iter().map(|p| super::panels::name(*p).width() + gap).sum::<usize>()
+            };
+            let room = r.width as usize - if l.vertical() { 4 } else { 0 };
+            let mut lost = Vec::new();
+            // `⋯` kendisi ve önündeki boşlukla birlikte sığmalı.
+            while size(&tabs, 1) + 2 * lost.len().min(1) > room + 1 && tabs.len() > 1 {
+                let i = tabs.iter().rposition(|p| *p != self.panel).unwrap_or(0);
+                lost.insert(0, tabs.remove(i));
+            }
+            let gap = u16::from(lost.is_empty() && room >= size(&tabs, 2));
+            let mut x = r.x + u16::from(gap == 0 && size(&tabs, 1) + lost.len().min(1) < room);
+            for p in tabs {
                 let on = self.panel == p;
                 let st = if on {
                     Style::new().bg(t.panel).fg(t.accent).add_modifier(Modifier::BOLD)
                 } else {
                     Style::new().bg(t.deep).fg(t.dim)
                 };
+                let s = super::panels::name(p);
                 let s = if gap > 0 { format!(" {s} ") } else { s.to_string() };
                 let w = put(c, x, y, r.right().saturating_sub(x), &s, st);
                 self.hits.push((Rect { x, y, width: w, height: 1 }, Hit::Act(Act::Panel(p))));
                 x += w + 1 - gap;
+            }
+            if !lost.is_empty() && x < r.right() {
+                put(c, x, y, 1, "⋯", Style::new().bg(t.deep).fg(t.accent));
+                let b = Rect { x: x.saturating_sub(1), y, width: 3, height: 1 }.intersection(r);
+                self.hits.push((b, Hit::Act(Act::MorePanels(lost, x))));
             }
         }
         if l.vertical() {
@@ -1518,9 +1538,25 @@ impl App {
             }
             _ => {}
         }
+        if self.panel == Panel::Outline {
+            self.update_outline();
+            self.follow_outline(on);
+        }
         let list = Rect { y, height: r.bottom() - y, ..r };
         self.draw_list(c, list, on && !self.search_focus && !self.commit_focus);
         cur
+    }
+
+    /// Editörde gezinirken özetin seçili satırı imleci izler.
+    fn follow_outline(&mut self, on: bool) {
+        let Some(d) = self.current().and_then(|id| self.doc(id)).filter(|_| !on) else { return };
+        let line = d.d.buffer.line_col(d.d.buffer.primary().head).0;
+        let here = crate::outline::at(&d.outline, line);
+        let row = self.outline_shown().iter().rposition(|(i, _)| Some(*i) == here);
+        let l = self.lists.entry(Panel::Outline).or_default();
+        if let Some(r) = row.filter(|r| r + 1 != l.sel) {
+            (l.sel, l.follow) = (r + 1, true);
+        }
     }
 
     /// Açık çalışma alanları: önde olan kalın yazılır, diğerlerine tıklayınca geçilir.
