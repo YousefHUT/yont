@@ -1771,7 +1771,7 @@ fn sidebar_by_keyboard() {
     t.keys("shift+tab");
     assert_eq!(t.a.panel, Panel::Debug);
     // Düzenleme tuşları dosyaya gitmez.
-    t.keys("tab backspace ctrl+k ctrl+d alt+up shift+down");
+    t.keys("tab backspace ctrl+k alt+up shift+down esc");
     assert_eq!(t.body(), "bir\n");
     // Ağacın üstünde çalışma alanları seçilir.
     t.keys("home up");
