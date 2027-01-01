@@ -15,13 +15,7 @@ impl App {
             |a, ports| {
                 a.toast = None;
                 let Some(mut ports) = ports else {
-                    return a.say(
-                        Level::Bad,
-                        s!(
-                            "PlatformIO kurulu değil. Kurmak için: pipx install platformio",
-                            "PlatformIO is not installed. To install it: pipx install platformio"
-                        ),
-                    );
+                    return a.say(Level::Bad, crate::tools::missing_as("PlatformIO", "platformio"));
                 };
                 // Son kullanılan kapı başta durur.
                 let last = a.state.serial.as_ref().map(|s| s.0.clone());

@@ -3294,6 +3294,23 @@ fn input_flow(t: &mut T, file: &str, line: usize, values: &[&str], end: &[&str])
     });
 }
 
+/// Kurulu olmayan araç için kurma komutu gösterilir ve kopyalanır; bilinmeyen araçta yol sorulur.
+#[test]
+fn missing_tool_dialog() {
+    let mut t = T::new(&[("a.txt", "x\n")], 110, 30);
+    t.a.tool_missing("csharp-ls", None);
+    t.draw();
+    let s = t.screen();
+    let cmd = crate::tools::install("csharp-ls").unwrap();
+    assert!(s.contains("csharp-ls kurulu değil") && s.contains(&cmd), "{s}");
+    assert!(s.contains("Komutu kopyala") && !s.contains("Yolunu yaz"), "{s}");
+    t.keys("enter");
+    assert_eq!(t.a.clip.get(), cmd);
+    assert!(t.a.overlay.is_none());
+    t.a.tool_missing("yokboyle", None);
+    assert!(t.a.overlay.is_none() && t.toast().contains("yokboyle kurulu değil"), "{}", t.toast());
+}
+
 /// Zig programı gerçek gdb ile: dilim, metin, adım; `build.zig` projesi.
 #[cfg(target_os = "linux")]
 #[test]

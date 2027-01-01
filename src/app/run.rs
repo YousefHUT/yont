@@ -148,7 +148,13 @@ impl App {
             .map(|(i, c)| {
                 let note = match &c.program {
                     Some(p) => super::menus::short(p),
-                    None if needs(c) => s!("kurulu değil", "not installed").into(),
+                    None if needs(c) => {
+                        let text = s!("kurulu değil", "not installed");
+                        match crate::tools::install(&c.tool) {
+                            Some(cmd) => format!("{text} · {cmd}"),
+                            None => text.into(),
+                        }
+                    }
                     None => String::new(),
                 };
                 Item::new(run::label(c, file.as_deref()), note, Act::RunChoice(i))
@@ -185,7 +191,7 @@ impl App {
         let Some(t) = &self.run_target else { return };
         let Some(c) = t.choices.get(i).cloned() else { return };
         if c.program.is_none() && c.cmd.contains("{program}") {
-            return self.run_ask_program(i);
+            return self.tool_missing(&c.tool, Some(i));
         }
         let key = t.key.clone();
         self.run_remember(key, Saved { cmd: c.cmd, tool: c.tool, program: c.program, dir: c.dir });
@@ -205,6 +211,24 @@ impl App {
             x.runs.insert(key, v);
         });
         self.run_ask(s, false);
+    }
+
+    /// Kurulu olmayan aracı söyler, kurma komutunu kopyalatır. `choice` çalıştırma seçeneğinin
+    /// sırasıdır: araç başka yerdeyse yolu yazılabilir.
+    pub fn tool_missing(&mut self, name: &str, choice: Option<usize>) {
+        let Some(cmd) = crate::tools::install(name) else {
+            return match choice {
+                Some(i) => self.run_ask_program(i),
+                None => self.say(Level::Bad, crate::tools::missing(name)),
+            };
+        };
+        let label = name;
+        let text = f!("{label} kurulu değil", "{label} is not installed"; label);
+        let text = format!("{text}.\n\n{cmd}\n\n{}", crate::tools::after());
+        let mut buttons = vec![(s!("Komutu kopyala", "Copy the command"), Act::CopyText(cmd))];
+        buttons.extend(choice.map(|i| (s!("Yolunu yaz…", "Enter its path…"), Act::RunProgram(i))));
+        buttons.push((s!("Vazgeç", "Cancel"), Act::None));
+        self.confirm(text.trim_end().to_string(), buttons);
     }
 
     /// Seçeneğin program yolunu sorar.
@@ -380,7 +404,7 @@ impl App {
         let file = self.current_path();
         let asm = crate::asm::of_command(&s.cmd);
         if let Some(e) = asm.and_then(|_| crate::asm::missing(&s.cmd, &run::Env::system())) {
-            return self.say(Level::Bad, e);
+            return self.tool_missing(&e, None);
         }
         // Yükleme ve monitör, seri monitörde seçilen kapıyı kullanır.
         let cmd = s.cmd.replace("{port}", &self.serial_target());

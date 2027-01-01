@@ -119,9 +119,7 @@ fn finish(o: std::io::Result<std::process::Output>) -> Result<Vec<u8>, String> {
             let e = if e.trim().is_empty() { String::from_utf8_lossy(&o.stdout) } else { e };
             Err(e.trim().to_string())
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            Err(s!("git kurulu değil", "git is not installed").into())
-        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(crate::tools::missing("git")),
         Err(e) => Err(e.to_string()),
     }
 }

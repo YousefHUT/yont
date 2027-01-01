@@ -1,7 +1,7 @@
 //! Assembly: işlemci tablosu, yazım ve işlemci tanıma, derleme ve öykünücü tarifleri. Arayüzü bilmez.
 
 use crate::run::{Env, quote};
-use crate::{config, document, f, s};
+use crate::{config, document, s};
 use regex::Regex;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -384,16 +384,15 @@ fn boot(ext: &str, text: &str) -> Option<(String, String, String)> {
     Some((name.into(), tool.into(), format!("{build} && {run}")))
 }
 
-/// Komuttaki, kurulu olmayan ilk araç için açıklama. Derleme başlamadan söylenir.
+/// Komuttaki, kurulu olmayan ilk aracın adı. Derleme başlamadan söylenir.
 pub fn missing(cmd: &str, env: &Env) -> Option<String> {
     let part = |p: &str| p.trim().split(' ').next().unwrap_or("").to_string();
-    let name = cmd.split(" && ").map(part).find(|w| {
+    cmd.split(" && ").map(part).find(|w| {
         !w.is_empty()
             && !w.starts_with('{')
             && !w.contains(['/', '\\', '\'', '"'])
             && env.which(w).is_none()
-    })?;
-    Some(f!("{name} kurulu değil", "{name} is not installed"; name))
+    })
 }
 
 /// Etiket, makro ve sabitlerin adları ve satırları; yerel etiketler atlanır.

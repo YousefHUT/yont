@@ -66,6 +66,9 @@ pub fn jdks() -> &'static [Jdk] {
                 ["Java", "Eclipse Adoptium", "Microsoft", "Zulu", "Amazon Corretto", "BellSoft"];
             roots.extend(names.iter().map(|n| base.join(n)));
         }
+        if let Some(p) = std::env::var_os("PREFIX").filter(|_| cfg!(target_os = "android")) {
+            roots.push(Path::new(&p).join("lib/jvm"));
+        }
         for r in roots {
             dirs.extend(std::fs::read_dir(r).into_iter().flatten().flatten().map(|e| e.path()));
         }
@@ -199,11 +202,12 @@ fn pick(
     }
     let want = if (need..=max).contains(&want) { want } else { need };
     let have = default.map_or(0, |j| j.version);
-    Err(f!(
+    let text = f!(
         "Bu projenin Gradle'ı Java {have} ile çalışmaz; Java {want} kurulmalı",
         "This project's Gradle does not run on Java {have}; install Java {want}";
         have, want
-    ))
+    );
+    Err(crate::tools::hint_jdk(text, want))
 }
 
 // ---- dil sunucusu ----
@@ -368,9 +372,8 @@ pub fn library_uri(path: &Path) -> Option<String> {
 
 /// Sunucunun bu bilgisayarda neden kurulamayacağı.
 pub fn unfit() -> Option<String> {
-    server_jdk()
-        .is_none()
-        .then(|| s!("en az Java 21 JDK kurulmalı", "a JDK with Java 21 or newer is needed").into())
+    let text = s!("en az Java 21 JDK kurulmalı", "a JDK with Java 21 or newer is needed");
+    server_jdk().is_none().then(|| crate::tools::hint(text, "java"))
 }
 
 #[cfg(test)]

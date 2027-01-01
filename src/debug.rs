@@ -434,7 +434,8 @@ pub fn install_debugpy(exe: &Path, env: &Env) -> Result<(), String> {
         c.arg(&minor).arg("--target").arg(&tmp).args(["--require-hashes", "-r"]).arg(&list);
         tries.push(c);
     }
-    let mut last = s!("pip ya da uv bulunamadı", "neither pip nor uv was found").to_string();
+    let text = s!("pip ya da uv bulunamadı", "neither pip nor uv was found");
+    let mut last = crate::tools::hint(text, "pip");
     for mut c in tries {
         let _ = std::fs::remove_dir_all(&tmp);
         match c.stdin(Stdio::null()).output() {
@@ -547,11 +548,12 @@ pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result
         Some(PathBuf::from(at.trim())).filter(|p| p.is_file())
     });
     let Some(lldb) = lldb else {
-        return Err(s!(
+        let text = s!(
             "Hata ayıklamak için gdb 14 ya da lldb-dap kurulu olmalı",
             "Debugging needs gdb 14 or lldb-dap installed"
-        )
-        .into());
+        );
+        let own = if cfg!(any(windows, target_os = "macos")) { "lldb-dap" } else { "gdb" };
+        return Err(crate::tools::hint(text, own));
     };
     let mut args = launch;
     args["runInTerminal"] = (!cfg!(windows)).into();
@@ -561,7 +563,7 @@ pub fn native(p: &Plan, program: &Path, tty: Option<&Path>, env: &Env) -> Result
 
 /// Aracın yolu; yoksa adını söyleyen hata.
 fn found(p: Option<PathBuf>, name: &str) -> Result<PathBuf, String> {
-    p.ok_or_else(|| f!("{name} bulunamadı", "{name} was not found"; name))
+    p.ok_or_else(|| crate::tools::missing(name))
 }
 
 /// Öykünücünün gdb'yi beklediği yerel soket. Yalnızca bu kullanıcı bağlanabilir.
@@ -718,11 +720,7 @@ fn xdebug(exe: &Path) -> Result<Vec<String>, String> {
     if on(&[load]) {
         return Ok(vec![load.into()]);
     }
-    Err(s!(
-        "PHP'nin Xdebug eklentisi kurulu değil; sistemin paketlerinden kurulur (ör. xdebug, php-xdebug)",
-        "PHP's Xdebug extension is not installed; get it from your system's packages (e.g. xdebug, php-xdebug)"
-    )
-    .into())
+    Err(crate::tools::missing_as("Xdebug (PHP)", "xdebug"))
 }
 
 /// PHP programının komutu ve bağdaştırıcısı. Bağdaştırıcı dinlemeye başlayınca program açılır.
@@ -870,7 +868,7 @@ pub fn dotnet(p: &Plan, tool: Option<PathBuf>, tty: Option<&Path>) -> Result<Lau
     match tty {
         // Kabuk girdi ve çıktıyı terminale bağlar, `exec` ile yerini programa bırakır.
         Some(t) => {
-            program = json!("/bin/sh");
+            program = json!(crate::terminal::sh());
             let head = [json!("-c"), json!("exec \"$@\" <>\"$0\" >&0 2>&0"), json!(t)];
             list.splice(0..0, head);
         }

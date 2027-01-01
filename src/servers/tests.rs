@@ -105,7 +105,7 @@ fn failed_install_leaves_nothing() {
         assert!(e.contains(want), "{text}: {e}");
         assert_eq!(std::fs::read_dir(t.path().join("tools")).map_or(0, |d| d.count()), 0, "{text}");
     }
-    assert!(s.install(&dir, &Env::default()).unwrap_err().contains("Node.js"));
+    assert!(s.install(&dir, &Env::default()).unwrap_err().contains("npm"));
     fake("mkdir -p node_modules/.bin; touch node_modules/.bin/bash-language-server").unwrap();
     assert!(
         dir.join("node_modules/.bin/bash-language-server").is_file() && !dir.join(".npm").exists()

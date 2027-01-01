@@ -204,7 +204,8 @@ pub fn zls() -> Option<Package> {
             "ea33f60cf1dc01bffd8c3894ebbef1979268b4e3377851fa1beb5366d369c183",
             4_079_264,
         ),
-        ("linux", "aarch64") => (
+        // Hiçbir kitaplık istemediği için Termux'ta da aynı dosya çalışır.
+        ("linux" | "android", "aarch64") => (
             "https://github.com/zigtools/zls/releases/download/0.17.1/zls-aarch64-linux.tar.xz",
             "b3db1b59665c43843dd903c8212c325e140892cb61c474b36745e41129ed5ccc",
             3_825_212,
@@ -308,9 +309,7 @@ impl Package {
             )
             .into());
         }
-        let need = |name: &str| {
-            env.which(name).ok_or_else(|| f!("{name} bulunamadı", "{name} was not found"; name))
-        };
+        let need = |name: &str| env.which(name).ok_or_else(|| crate::tools::missing(name));
         match self.how {
             // Windows ve macOS'un `tar` programı zip de açar.
             How::Tar => {
@@ -356,11 +355,11 @@ fn run(c: &mut Command, name: &str) -> Result<(), String> {
     let t = String::from_utf8_lossy(&o.stderr);
     // `gem` asıl nedeni ortada bir yere, sona ise günlük dosyasının yolunu yazar.
     if t.contains("install development tools") {
-        return Err(s!(
+        let text = s!(
             "C derleyicisi bulunamadı; gcc ya da clang ile make kurulmalı",
             "no C compiler was found; install gcc or clang, and make"
-        )
-        .into());
+        );
+        return Err(crate::tools::hint(text, "cc"));
     }
     let l = t.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(name);
     Err(l.trim().chars().take(200).collect())
@@ -374,7 +373,8 @@ fn download(url: &str, to: &Path, env: &Env) -> Result<(), String> {
         return run(c.arg("-o").arg(to).arg(url), "curl");
     }
     let Some(p) = env.which("wget") else {
-        return Err(s!("curl ya da wget bulunamadı", "neither curl nor wget was found").into());
+        let text = s!("curl ya da wget bulunamadı", "neither curl nor wget was found");
+        return Err(crate::tools::hint(text, "curl"));
     };
     run(Command::new(p).args(["-q", "--https-only", "-O"]).arg(to).arg(url), "wget")
 }

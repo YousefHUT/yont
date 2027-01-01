@@ -153,10 +153,12 @@ pub fn default_shell() -> String {
     if cfg!(windows) {
         return "powershell.exe".into();
     }
-    std::env::var("SHELL")
-        .ok()
-        .filter(|s| Path::new(s).exists())
-        .unwrap_or_else(|| "/bin/sh".into())
+    std::env::var("SHELL").ok().filter(|s| Path::new(s).exists()).unwrap_or_else(|| sh().into())
+}
+
+/// Betik çalıştıran kabuk. Her Android'de `/bin/sh` yoktur; Termux'unki kendi klasöründedir.
+pub fn sh() -> &'static str {
+    if cfg!(target_os = "android") { "sh" } else { "/bin/sh" }
 }
 
 impl Terminal {

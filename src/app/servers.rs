@@ -99,17 +99,17 @@ impl App {
                 format!("{} · {} MB · {}", server.version, server.size, server.source),
                 Act::ServerAsk(name.clone()),
             ));
-        } else if server.hint.is_empty() {
+        } else if let Some(cmd) = crate::tools::install(name) {
+            items.push(Item::new(
+                f!("Kurma komutunu kopyala: {name}", "Copy the install command: {name}"; name),
+                cmd.clone(),
+                Act::CopyText(cmd),
+            ));
+        } else {
             let l = f!("{name} kurulu değil", "{name} is not installed"; name);
             let how =
                 s!("sistemin paketlerinden kurulur", "install it from your system's packages");
             items.push(Item::new(l, how, Act::None));
-        } else {
-            items.push(Item::new(
-                f!("Kurma komutunu kopyala: {name}", "Copy the install command: {name}"; name),
-                server.hint.clone(),
-                Act::CopyText(server.hint.clone()),
-            ));
         }
         if server.schemas {
             let on = self.state.schemas;

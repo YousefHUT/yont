@@ -23,8 +23,6 @@ pub struct Server {
     command: Vec<String>,
     /// Uzantılar ve protokoldeki dil adları.
     languages: BTreeMap<String, String>,
-    /// Elle kurma komutu.
-    pub hint: String,
     /// yont'un kuracağı sürüm; boşsa yont kuramaz.
     pub version: String,
     /// Kurulunca diskte tuttuğu yer, MB.
@@ -238,7 +236,7 @@ impl Server {
         }
         if self.name == "ruby-lsp" {
             let Some(ruby) = crate::ruby::exe() else {
-                return Some(s!("önce Ruby kurulmalı", "install Ruby first").into());
+                return Some(crate::tools::missing_as("Ruby", "ruby"));
             };
             let i = crate::ruby::info(&ruby)?;
             let mut n = i.version.split('.').map(|n| n.parse::<u32>().unwrap_or(0));
@@ -248,11 +246,7 @@ impl Server {
                     f!("Ruby {want} ister, sendeki {have}", "needs Ruby {want}, you have {have}"; want, have),
                 );
             }
-            let text = s!(
-                "bundler eksik; sistemin paketlerinden kurulur (ör. ruby-bundler)",
-                "bundler is missing; get it from your system's packages (e.g. ruby-bundler)"
-            );
-            return (!i.bundler).then(|| text.into());
+            return (!i.bundler).then(|| crate::tools::missing("bundler"));
         }
         if self.name != "zls" {
             return None;
@@ -261,7 +255,7 @@ impl Server {
         let short = |v: &str| v.trim().splitn(3, '.').take(2).collect::<Vec<_>>().join(".");
         let want = short(&self.version);
         let Some(zig) = Env::system().which("zig") else {
-            return Some(s!("önce Zig kurulmalı", "install Zig first").into());
+            return Some(crate::tools::missing_as("Zig", "zig"));
         };
         let o = Command::new(zig).arg("version").stdin(Stdio::null()).output().ok()?;
         let have = short(&String::from_utf8_lossy(&o.stdout));
@@ -343,10 +337,7 @@ impl Server {
             return p.install(dir, env);
         }
         let lock = LOCKS.iter().find(|l| l.0 == self.package()).ok_or("npm")?.1;
-        let npm = env.which("npm").ok_or(s!(
-            "npm bulunamadı; önce Node.js kurulmalı",
-            "npm was not found; install Node.js first"
-        ))?;
+        let npm = env.which("npm").ok_or_else(|| crate::tools::missing("npm"))?;
         let io = |e: std::io::Error| crate::document::io_text(&e);
         let tmp = dir.with_extension(format!("part{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);

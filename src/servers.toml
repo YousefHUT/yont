@@ -3,7 +3,6 @@
 # name      programın adı; durum çubuğundan açılan listede görünür
 # command   çalıştırılan komut
 # languages uzantı = protokoldeki dil adı
-# hint      yont kuramıyorsa kullanıcıya gösterilen kurulum komutu
 # version, size, source   yont kurabiliyorsa: sabit sürüm, diskteki yeri (MB), nereden ve hangi lisansla
 # package   birden çok sunucuyu içeren paketin adı; yoksa name ile aynıdır
 # own       yalnızca yont'un kurduğu kopya kullanılır; sistemdeki aynı adlı program başka sürüm olabilir
@@ -18,7 +17,6 @@
 name = "rust-analyzer"
 command = ["rust-analyzer"]
 languages = { rs = "rust" }
-hint = "rustup component add rust-analyzer"
 
 [[server]]
 name = "clangd"
@@ -58,7 +56,6 @@ javascript = { disableAutomaticTypeAcquisition = true }
 name = "gopls"
 command = ["gopls"]
 languages = { go = "go" }
-hint = "go install golang.org/x/tools/gopls@latest"
 
 [[server]]
 name = "lua-language-server"
@@ -69,13 +66,11 @@ languages = { lua = "lua" }
 name = "csharp-ls"
 command = ["csharp-ls"]
 languages = { cs = "csharp" }
-hint = "dotnet tool install -g csharp-ls"
 
 [[server]]
 name = "asm-lsp"
 command = ["asm-lsp"]
 languages = { asm = "asm", nasm = "asm", fasm = "asm", s = "asm" }
-hint = "cargo install asm-lsp"
 
 [[server]]
 name = "bash-language-server"

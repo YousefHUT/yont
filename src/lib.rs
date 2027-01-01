@@ -37,6 +37,7 @@ pub mod terminal;
 pub mod text;
 pub mod textools;
 pub mod theme;
+pub mod tools;
 pub mod vim;
 pub mod window;
 

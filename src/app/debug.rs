@@ -468,7 +468,7 @@ impl App {
             }
             Kind::Asm { build, .. } => {
                 if let Some(e) = crate::asm::missing(&build, &Env::system()) {
-                    return self.say(Level::Bad, e);
+                    return self.tool_missing(&e, None);
                 }
                 let dir = plan.dir.clone();
                 self.run_start(&build, &dir);
@@ -587,9 +587,13 @@ impl App {
             let s = debug::gdb_socket();
             let cmd = a.runner(&program, Some(&s));
             let run = format!("exec {cmd}");
-            let bad = crate::asm::missing(&cmd, &Env::system());
-            let open = |a: &mut App| a.debug_terminal("/bin/sh", &["-c", &run], &plan.dir, &[]);
-            if let Some(e) = bad.or_else(|| open(self).err()) {
+            if let Some(e) = crate::asm::missing(&cmd, &Env::system()) {
+                return self.tool_missing(&e, None);
+            }
+            let open = |a: &mut App| {
+                a.debug_terminal(crate::terminal::sh(), &["-c", &run], &plan.dir, &[])
+            };
+            if let Err(e) = open(self) {
                 return self.say(Level::Bad, e);
             }
             socket = Some(s);
@@ -678,7 +682,7 @@ impl App {
         let idle: (&str, &[&str]) = if cfg!(windows) {
             ("cmd.exe", &["/C", "timeout /t -1 /nobreak >nul"])
         } else {
-            ("/bin/sh", &["-c", "trap '' INT; while :; do sleep 3600; done"])
+            (crate::terminal::sh(), &["-c", "trap '' INT; while :; do sleep 3600; done"])
         };
         self.debug_terminal(idle.0, idle.1, dir, &[]).ok()?;
         if let Some(r) = &mut self.running {

@@ -1,0 +1,372 @@
+# Aracı kuran paketin adı, paket yöneticisine göre. `all` Linux, Homebrew ve Termux'ta geçerlidir;
+# altına yazılan ad onun yerine geçer, boş ad o yöneticide paket olmadığını söyler. winget ayrı yazılır.
+# `command` her sistemde aynı olan kurma komutudur; paketi olmayan yerde o gösterilir.
+
+[nasm]
+all = "nasm"
+winget = "NASM.NASM"
+
+[fasm]
+all = "fasm"
+dnf = ""
+zypper = ""
+brew = ""
+pkg = ""
+apk = ""
+
+[clang]
+all = "clang"
+brew = "llvm"
+winget = "LLVM.LLVM"
+
+["ld.lld"]
+all = "lld"
+winget = "LLVM.LLVM"
+
+[lldb-dap]
+all = "lldb"
+brew = "llvm"
+winget = "LLVM.LLVM"
+
+[gdb]
+all = "gdb"
+
+[gcc]
+all = "gcc"
+pkg = "clang"
+winget = "BrechtSanders.WinLibs.POSIX.UCRT"
+
+[cc]
+all = "gcc"
+pkg = "clang"
+winget = "BrechtSanders.WinLibs.POSIX.UCRT"
+
+["c++"]
+all = "gcc"
+apt = "g++"
+dnf = "gcc-c++"
+zypper = "gcc-c++"
+apk = "g++"
+pkg = "clang"
+winget = "BrechtSanders.WinLibs.POSIX.UCRT"
+
+[make]
+all = "make"
+winget = "ezwinports.make"
+
+[cmake]
+all = "cmake"
+winget = "Kitware.CMake"
+
+[ninja]
+all = "ninja"
+apt = "ninja-build"
+dnf = "ninja-build"
+winget = "Ninja-build.Ninja"
+
+[git]
+all = "git"
+winget = "Git.Git"
+
+[curl]
+all = "curl"
+winget = "cURL.cURL"
+
+[node]
+all = "nodejs"
+brew = "node"
+winget = "OpenJS.NodeJS"
+
+[npm]
+all = "npm"
+dnf = "nodejs-npm"
+zypper = "npm-default"
+brew = "node"
+winget = "OpenJS.NodeJS"
+
+[pnpm]
+all = "pnpm"
+apt = ""
+dnf = "pnpm"
+zypper = ""
+pkg = ""
+winget = "pnpm.pnpm"
+command = "npm install -g pnpm"
+
+[yarn]
+all = "yarn"
+apt = "yarnpkg"
+dnf = ""
+winget = "Yarn.Yarn"
+command = "npm install -g yarn"
+
+[bun]
+pacman = "bun"
+winget = "Oven-sh.Bun"
+command = "npm install -g bun"
+
+[deno]
+all = "deno"
+apt = ""
+dnf = ""
+winget = "DenoLand.Deno"
+zypper = ""
+
+[python3]
+all = "python3"
+pacman = "python"
+brew = "python@3.14"
+pkg = "python"
+winget = "Python.Python.3.14"
+
+[pip]
+all = "python3-pip"
+pacman = "python-pip"
+apk = "py3-pip"
+zypper = "python313-pip"
+brew = "python@3.14"
+pkg = "python-pip"
+winget = "Python.Python.3.14"
+
+[pipx]
+all = "pipx"
+pacman = "python-pipx"
+zypper = "python313-pipx"
+pkg = ""
+
+[platformio]
+pacman = "platformio-core"
+brew = "platformio"
+command = "pipx install platformio"
+
+[ruby]
+all = "ruby"
+winget = "RubyInstallerTeam.RubyWithDevKit.3.4"
+
+[gem]
+all = "ruby"
+pacman = "rubygems"
+dnf = "rubygems"
+winget = "RubyInstallerTeam.RubyWithDevKit.3.4"
+
+[bundler]
+all = "ruby-bundler"
+dnf = "rubygem-bundler"
+zypper = ""
+brew = "ruby"
+pkg = "ruby"
+command = "gem install bundler"
+
+[php]
+all = "php"
+apt = "php-cli"
+dnf = "php-cli"
+zypper = "php8-cli"
+apk = "php84"
+winget = "PHP.PHP.8.4"
+
+[composer]
+all = "composer"
+zypper = "php-composer2"
+
+[xdebug]
+pacman = "xdebug"
+apt = "php-xdebug"
+dnf = "php-pecl-xdebug3"
+zypper = "php8-xdebug"
+apk = "php84-pecl-xdebug"
+command = "pecl install xdebug"
+
+[zig]
+all = "zig"
+apt = ""
+winget = "zig.zig"
+
+[go]
+all = "go"
+apt = "golang"
+dnf = "golang"
+pkg = "golang"
+winget = "GoLang.Go"
+
+[rustc]
+all = "rust"
+pacman = "rustup"
+apt = "rustc"
+winget = "Rustlang.Rustup"
+
+[cargo]
+all = "cargo"
+pacman = "rustup"
+brew = "rust"
+pkg = "rust"
+winget = "Rustlang.Rustup"
+
+[java]
+pacman = "jdk21-openjdk"
+apt = "default-jdk"
+dnf = "java-latest-openjdk-devel"
+zypper = "java-21-openjdk-devel"
+apk = "openjdk21"
+brew = "openjdk"
+pkg = "openjdk-21"
+winget = "EclipseAdoptium.Temurin.21.JDK"
+
+[gradle]
+all = "gradle"
+dnf = ""
+zypper = ""
+
+[mvn]
+all = "maven"
+
+[dotnet]
+pacman = "dotnet-sdk"
+dnf = "dotnet-sdk-10.0"
+apk = "dotnet10-sdk"
+brew = "dotnet"
+pkg = "dotnet-sdk-10.0"
+winget = "Microsoft.DotNet.SDK.10"
+
+[lua]
+all = "lua"
+apt = "lua5.4"
+zypper = "lua54"
+apk = "lua5.4"
+pkg = "lua54"
+winget = "DEVCOM.Lua"
+
+[perl]
+all = "perl"
+winget = "StrawberryPerl.StrawberryPerl"
+
+[Rscript]
+all = "r"
+apt = "r-base"
+dnf = "R"
+zypper = "R-base"
+apk = "R"
+pkg = ""
+winget = "RProject.R"
+
+[julia]
+all = "julia"
+apt = ""
+zypper = ""
+pkg = ""
+winget = "Julialang.Julia"
+apk = ""
+
+[dart]
+pacman = "dart"
+pkg = "dart"
+winget = "Google.DartSDK"
+
+[swift]
+dnf = "swift-lang"
+pkg = "swift"
+winget = "Swift.Toolchain"
+
+[pwsh]
+winget = "Microsoft.PowerShell"
+
+[fish]
+all = "fish"
+
+[zsh]
+all = "zsh"
+
+[bash]
+all = "bash"
+winget = "Git.Git"
+
+[docker]
+all = "docker"
+apt = "docker.io"
+dnf = "moby-engine"
+pkg = ""
+winget = "Docker.DockerDesktop"
+
+[wasmtime]
+all = "wasmtime"
+apt = ""
+dnf = ""
+zypper = ""
+pkg = ""
+winget = "BytecodeAlliance.Wasmtime"
+
+[rust-analyzer]
+all = "rust-analyzer"
+apt = ""
+zypper = ""
+winget = "Rustlang.rust-analyzer"
+command = "rustup component add rust-analyzer"
+
+[clangd]
+all = "clang"
+apt = "clangd"
+dnf = "clang-tools-extra"
+zypper = "clang-tools"
+apk = "clang-extra-tools"
+brew = "llvm"
+winget = "LLVM.LLVM"
+
+[gopls]
+all = "gopls"
+zypper = ""
+pkg = ""
+dnf = ""
+command = "go install golang.org/x/tools/gopls@latest"
+
+[lua-language-server]
+all = "lua-language-server"
+apt = ""
+dnf = ""
+winget = "LuaLS.lua-language-server"
+
+[csharp-ls]
+command = "dotnet tool install -g csharp-ls"
+
+[asm-lsp]
+brew = "asm-lsp"
+command = "cargo install asm-lsp"
+
+[qemu-system-x86_64]
+all = "qemu"
+pacman = "qemu-system-x86"
+apt = "qemu-system-x86"
+dnf = "qemu-system-x86"
+zypper = "qemu-x86"
+apk = "qemu-system-x86_64"
+pkg = "qemu-system-x86-64-headless"
+winget = "SoftwareFreedomConservancy.QEMU"
+
+[qemu-system-arm]
+all = "qemu"
+pacman = "qemu-system-arm"
+apt = "qemu-system-arm"
+dnf = "qemu-system-arm"
+zypper = "qemu-arm"
+apk = "qemu-system-arm"
+pkg = "qemu-system-arm-headless"
+winget = "SoftwareFreedomConservancy.QEMU"
+
+[qemu-system-avr]
+all = "qemu"
+pacman = "qemu-system-avr"
+apt = "qemu-system-misc"
+dnf = "qemu-system-avr"
+zypper = "qemu-extra"
+apk = "qemu-system-avr"
+pkg = ""
+winget = "SoftwareFreedomConservancy.QEMU"
+
+# Kullanıcı kipindeki öykünücüler (`qemu-x86_64`, `qemu-arm`…) tek paketten gelir; yalnızca Linux'ta vardır.
+# `{arch}` işlemcinin adıdır: Alpine ve Termux her birini ayrı paketler.
+[qemu-user]
+pacman = "qemu-user"
+apt = "qemu-user"
+dnf = "qemu-user"
+zypper = "qemu-linux-user"
+apk = "qemu-{arch}"
+pkg = "qemu-user-{arch}"
