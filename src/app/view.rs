@@ -393,7 +393,7 @@ impl App {
     /// Durum satırını ve düğmelerini çizer.
     fn draw_status(&mut self, c: &mut Cells, r: Rect) {
         let t = self.theme;
-        let tip = self.tree_bar_tip();
+        let tip = self.drag_tip().or_else(|| self.tree_bar_tip().map(String::from));
         let base = Style::new().bg(t.deep).fg(t.sub);
         fill(c, r, base);
         let vertical = self.layout.as_ref().is_some_and(|l| l.vertical());
@@ -1596,7 +1596,21 @@ impl App {
             Panel::Files if !self.empty => {
                 self.draw_tree_bar(c, Rect { y, height: 1, ..r });
                 y += 1;
-                y += self.draw_spaces(c, Rect { y, height: r.bottom() - y, ..r })
+                y += self.draw_spaces(c, Rect { y, height: r.bottom() - y, ..r });
+                if let Some(q) = self.filer.filter.clone().filter(|_| y + 2 < r.bottom()) {
+                    let line = Rect { y, height: 1, ..r };
+                    fill(c, line, Style::new().bg(t.raised));
+                    let st = Style::new().bg(t.raised);
+                    let b = vec![(" × ".into(), st.fg(t.dim), Act::FilterClose)];
+                    let w = self.buttons(c, Rect { width: r.width - 1, ..line }, b);
+                    let (text, col) = match q.as_str() {
+                        "" => (s!("Dosya adı yaz", "Type a file name").to_string(), t.faint),
+                        q => (format!("{q}▏"), t.fg),
+                    };
+                    put(c, r.x + 1, y, 2, "⌕", st.fg(t.accent));
+                    put(c, r.x + 3, y, w.saturating_sub(4), &text, st.fg(col));
+                    y += 1;
+                }
             }
             Panel::Search if r.height > 6 => {
                 let row = Rect { x: r.x + 1, y, width: r.width - 2, height: 1 };
@@ -1719,14 +1733,15 @@ impl App {
         let sel = self.space_sel.filter(|s| self.focus == Focus::Sidebar && s.0 == 0).map(|s| s.1);
         let mut bar = self.tree_bar();
         let session = bar.remove(0);
-        // Düğmeler arasında birer boşluk vardır; parlayan alan simgenin kendisidir.
+        // Simgenin iki yanında birer hücre vardır; düğmeler birbirine bitişiktir.
         let mut x = r.right();
         for (i, (s, _, act)) in bar.into_iter().enumerate().rev() {
+            let s = format!(" {s} ");
             let w = s.width() as u16;
             if x < r.x + w + 5 {
                 break;
             }
-            x -= w + 1;
+            x -= w;
             let st = if sel == Some(i + 1) { base.bg(t.accent).fg(t.deep) } else { base };
             put(c, x, r.y, w, &s, st);
             self.hits.push((Rect { x, width: w, ..r }, Hit::Act(act)));
@@ -1826,7 +1841,12 @@ impl App {
             let y = r.y + (i - scroll) as u16;
             let line = Rect { y, height: 1, ..r };
             // Yalnızca düğmesi olan satır da seçilebilir.
-            let bg = if on && i == sel && can(&row) { t.raised } else { t.panel };
+            let bg = match row.bg {
+                Some(b) if on && i == sel => mix(t.accent, b, 25),
+                Some(b) => b,
+                None if on && i == sel && can(&row) => t.raised,
+                None => t.panel,
+            };
             fill(c, line, Style::new().bg(bg));
             if row.act.is_some() || row.path.is_some() {
                 self.hits.push((line, Hit::ListRow(i)));
@@ -2230,6 +2250,7 @@ impl App {
                 );
             }
             Overlay::Note(v) => self.draw_note(c, area, v),
+            Overlay::Settings(v) => self.draw_settings(c, area, v),
             Overlay::Confirm(k) => {
                 let max = (area.width - 2).min(72);
                 let lines: Vec<String> =

@@ -793,10 +793,10 @@ fn single_row_menu() {
     t.keys("down down enter");
     assert_eq!(t.body(), "");
     t.keys("ctrl+z");
-    // Panel düğmesi açıp kapatır, sekmeler sola kayar.
+    // Panel düğmesi açıp kapatır; sekmeler menüye kadar sola kayabilir.
     let before = t.find("a.rs  ×").0;
     t.click_on("«");
-    assert!(!t.a.sidebar && t.find("a.rs  ×").0 < before);
+    assert!(!t.a.sidebar && t.find("a.rs  ×").0 <= before);
     t.click_on("»");
     assert!(t.a.sidebar);
 }
@@ -2088,7 +2088,7 @@ fn project_bar() {
     let files = [("src/iç/a.rs", ""), ("src/b.rs", ""), ("c.txt", "")];
     let mut t = T::new(&files, 120, 30);
     let bar = |t: &T| t.screen().lines().nth(2).unwrap().to_string();
-    assert!(bar(&t).contains("+Oturum") && bar(&t).contains(" +▫ +▸ ○ − │"), "{}", bar(&t));
+    assert!(bar(&t).contains("+Oturum") && bar(&t).contains(" +▫  +▸  ○  −  ⌕ │"), "{}", bar(&t));
     t.click_on("+Oturum");
     assert!(t.screen().contains("Oturumu kaydet") || t.screen().contains("Oturumun adı"));
     t.keys("esc");
@@ -2102,7 +2102,7 @@ fn project_bar() {
         let (x, y) = t.find(s);
         t.a.hit(x, y).unwrap().0
     };
-    assert_eq!((area(&mut t, "○").width, area(&mut t, "−").width), (1, 1));
+    assert_eq!((area(&mut t, "○").width, area(&mut t, "−").width), (3, 3));
     let (x, y) = t.find("+▫");
     t.click(x, y);
     assert!(t.screen().contains("Yeni dosya · src/"), "{}", t.screen());
@@ -2133,7 +2133,7 @@ fn project_bar() {
     // Dar panelde hiçbir düğme kaybolmaz.
     t.a.state.sidebar_width = Some(22);
     t.draw();
-    assert!(bar(&t).contains("+▫ +▸ ○ −"), "{}", bar(&t));
+    assert!(bar(&t).contains(" +▫  +▸  ○  −  ⌕ "), "{}", bar(&t));
 }
 
 /// Python'u silinmiş ortam durum satırında uyarıyla durur, listede nedeni yazar ve onarılır.
@@ -3911,4 +3911,207 @@ fn palette_themes_color_code() {
         assert!(fg.contains(&c), "{fg:?}");
     }
     assert!(t.syntax.is_none() && t.accent == t.orange);
+}
+
+/// Proje panelinde dosya işleri: pano, çoklu seçim, aynı ad, geri alma, sürükleme ve süzgeç.
+#[test]
+fn project_panel_files() {
+    let files = [
+        ("a.txt", "a"),
+        ("b.txt", "b"),
+        ("c.txt", "c"),
+        ("dizin/a.txt", "eski"),
+        ("dizin/z.rs", "fn z() {}\n"),
+        ("java/src/main/A.java", "class A {}\n"),
+    ];
+    let mut t = T::new(&files, 120, 30);
+    let has = |t: &T, p: &str| t.path(p).exists();
+    let done = |t: &mut T, what: &str, p: &str, on: bool| {
+        let p = t.path(p);
+        t.until(what, |_| p.exists() == on);
+        t.settle();
+    };
+    // Sekmelerdeki adlar değil, paneldeki satır aranır.
+    let row = |t: &T, s: &str| {
+        let s =
+            t.screen().lines().skip(3).position(|l| l.contains(s)).unwrap_or_else(|| panic!("{s}"));
+        s as u16 + 3
+    };
+    // Tek klasörlü yol tek satırdır.
+    assert!(t.screen().contains("▸ java/src/main"), "{}", t.screen());
+    t.a.open(&t.path("a.txt"), None);
+    t.text("x");
+    let y = row(&t, "  b.txt");
+    t.click(5, y);
+    assert_eq!(t.a.current_path().unwrap(), t.path("b.txt"));
+    assert!(
+        t.screen().lines().any(|l| l.contains("a.txt") && l.contains("●  │")),
+        "{}",
+        t.screen()
+    );
+
+    // Ctrl+tık ile seçilenler birlikte taşınır; aynı ad sorulur, açık belge yeni yolunu izler.
+    t.a.show_panel(Panel::Files);
+    let ctrl = |t: &mut T, s: &str| {
+        let (x, y) = (2, row(t, s));
+        t.mouse(MouseEventKind::Down(MouseButton::Left), x + 3, y, KeyModifiers::CONTROL);
+        t.mouse(MouseEventKind::Up(MouseButton::Left), x + 3, y, KeyModifiers::CONTROL);
+    };
+    ctrl(&mut t, "  a.txt");
+    ctrl(&mut t, "  c.txt");
+    assert_eq!(t.a.picked(), [t.path("a.txt"), t.path("c.txt")]);
+    t.keys("ctrl+x");
+    t.a.file_paste(t.path("dizin"));
+    t.draw();
+    assert!(t.screen().contains("aynı adda 1 öğe") && has(&t, "a.txt"), "{}", t.screen());
+    t.keys("enter");
+    done(&mut t, "taşındı", "dizin/a 2.txt", true);
+    assert!(!has(&t, "a.txt") && has(&t, "dizin/c.txt") && t.read("dizin/a.txt") == "eski");
+    let moved = |t: &T, p: &str| t.a.docs.iter().any(|d| d.d.path == Some(t.path(p)));
+    assert!(moved(&t, "dizin/a 2.txt") && t.a.docs.iter().any(|d| d.d.is_dirty()));
+    // Geri alma dosyaları ve belgeyi eski yerine döndürür.
+    t.a.focus = Focus::Sidebar;
+    t.keys("ctrl+z");
+    assert!(has(&t, "a.txt") && has(&t, "c.txt") && !has(&t, "dizin/c.txt") && moved(&t, "a.txt"));
+
+    // Klasör kendi içine taşınmaz.
+    t.a.transfer(vec![t.path("dizin")], t.path("dizin"), true, None);
+    assert!(t.toast().contains("kendi içine"), "{}", t.toast());
+    // Aynı yere kopya yeni ad alır; klasör içindekilerle kopyalanır.
+    let y = row(&t, "  c.txt");
+    t.click(5, y);
+    t.a.show_panel(Panel::Files);
+    t.keys("ctrl+d");
+    done(&mut t, "çoğaldı", "c 2.txt", true);
+    t.a.transfer(vec![t.path("dizin")], t.a.root.clone(), false, None);
+    done(&mut t, "klasör", "dizin 2/z.rs", true);
+
+    // Sürükleme: bırakılan klasöre taşınır, yol boyunca hedef yazar; sürüklenen dosya açılmaz.
+    let open = t.a.current_path();
+    let (x, y) = (2, row(&t, "  b.txt"));
+    let (_, to) = t.find("▸ dizin 2");
+    t.a.click = None;
+    t.mouse(MouseEventKind::Down(MouseButton::Left), x + 3, y, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Drag(MouseButton::Left), x + 3, to, KeyModifiers::NONE);
+    assert!(last_line(&t).contains("b.txt → dizin 2"), "{}", last_line(&t));
+    t.mouse(MouseEventKind::Up(MouseButton::Left), x + 3, to, KeyModifiers::NONE);
+    done(&mut t, "sürüklendi", "dizin 2/b.txt", true);
+    assert!(!has(&t, "b.txt"));
+    assert_ne!(open, Some(t.path("b.txt")));
+    // Editöre bırakılan dosya orada açılır, yerinden oynamaz.
+    let (x, y) = (2, row(&t, "  c.txt"));
+    t.a.click = None;
+    t.mouse(MouseEventKind::Down(MouseButton::Left), x + 3, y, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Drag(MouseButton::Left), 80, 10, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Up(MouseButton::Left), 80, 10, KeyModifiers::NONE);
+    assert!(t.a.current_path() == Some(t.path("c.txt")) && has(&t, "c.txt"));
+
+    // Shift+ok aralık seçer; düz ok işaretleri kaldırır, silme tek dosyayı sorar.
+    t.a.show_panel(Panel::Files);
+    t.keys("end shift+up shift+up");
+    assert_eq!(t.a.picked().len(), 3);
+    t.keys("delete");
+    assert!(t.screen().contains("3 öğe çöp kutusuna"), "{}", t.screen());
+    t.keys("esc down");
+    assert_eq!(t.a.picked().len(), 1);
+
+    // Süzgeç dosyaları klasörüyle listeler; Esc ağaca döner ve seçimi korur.
+    t.until("dizin", |t| t.a.files.iter().any(|f| f == "dizin 2/b.txt"));
+    t.keys("ctrl+f").text("zrs");
+    let s = t.screen();
+    assert!(s.contains("⌕ zrs▏") && s.contains("z.rs  dizin") && !s.contains("java/"), "{s}");
+    t.keys("esc");
+    assert!(t.screen().contains("▸ java/src/main") && t.a.picked()[0].ends_with("z.rs"));
+}
+
+/// Ayarlar penceresi: bölümler, açma, sayı, tema, arama, tuş atama ve varsayılana dönme.
+#[test]
+fn settings_window() {
+    let mut t = T::new(&[("a.rs", "fn a() {}\n")], 120, 34);
+    t.a.open(&t.path("a.rs"), None);
+    t.keys("alt+y");
+    let s = t.screen();
+    assert!(s.contains(" Ayarlar ") && s.contains("Satır numaraları") && s.contains("Kısayollar"));
+    let file = || std::fs::read_to_string(crate::config::config_path()).unwrap_or_default();
+    // Fareyle kapatılır: hemen uygulanır, dosyaya yazılır, dosyadaki açıklamalar kalır.
+    t.click_on("Satır numaraları");
+    assert!(!t.a.cfg.line_numbers && file().contains("\nline_numbers = false"));
+    assert!(t.screen().contains("• Satır numaraları") && file().contains("# Dil sunucuları"));
+    t.keys("delete");
+    assert!(t.a.cfg.line_numbers && !t.screen().contains("• Satır"), "{}", t.screen());
+    // Tema oklarla gezilir ve varsayılana döner.
+    t.keys("home right");
+    assert_ne!(t.a.theme.id, crate::theme::DARK.id);
+    t.keys("left");
+    assert_eq!(t.a.theme.id, crate::theme::DARK.id);
+    t.keys("right right delete");
+    assert!(t.a.theme.id == crate::theme::DARK.id && t.a.state.theme.is_none());
+    // Sayı: oklar adım adım değiştirir, sınırı aşmaz.
+    t.keys("tab tab down right");
+    assert_eq!(t.a.cfg.server_sleep, 15);
+    t.keys("left left left left left");
+    assert_eq!(t.a.cfg.server_sleep, 0);
+    t.click_on("›");
+    assert!(t.a.cfg.server_sleep > 0 || t.a.cfg.context_limit != 4000);
+    // Yazı: kutu açılır, sonra pencere aynı yere döner.
+    t.keys("home enter").text("/bin/sh").keys("enter");
+    assert_eq!(t.a.cfg.shell.as_deref(), Some("/bin/sh"));
+    assert!(t.screen().contains("• Kabuk"), "{}", t.screen());
+    // Arama bütün bölümlerde bakar; bulunan kısayola yeni tuş verilir.
+    t.text("kenar paneli");
+    assert!(t.screen().contains("Görünüm: Kenar paneli"), "{}", t.screen());
+    t.keys("enter");
+    assert!(t.screen().contains("tuşa bas…"));
+    t.keys("x");
+    assert!(t.toast().contains("Ctrl ya da Alt") && t.screen().contains("tuşa bas…"));
+    t.keys("ctrl+d");
+    let hit = |t: &T, k: &str| t.a.keys.get(crate::keymap::Key::parse(k).unwrap());
+    assert_eq!((hit(&t, "ctrl+d"), hit(&t, "ctrl+b")), (Some(Command::Sidebar), None));
+    assert!(t.screen().contains("Ctrl+D"), "{}", t.screen());
+    t.keys("delete");
+    assert_eq!(hit(&t, "ctrl+b"), Some(Command::Sidebar));
+    assert_ne!(hit(&t, "ctrl+d"), Some(Command::Sidebar));
+    t.keys("esc esc");
+    assert!(t.a.overlay.is_none());
+    // Kaydedilmemiş ayar dosyasının üstüne yazılmaz.
+    t.a.run(Command::OpenConfig);
+    t.keys("ctrl+home").text("#");
+    let before = file();
+    t.a.setting_write(&["vim"], Some("true"));
+    assert!(t.toast().contains("önce onu kaydet") && file() == before);
+    // Dar pencerede taşmaz.
+    let mut t = T::new(&[("a.rs", "")], 42, 20);
+    t.keys("alt+y down down enter");
+    assert!(t.screen().contains("Ayarlar"), "{}", t.screen());
+}
+
+/// Araçlar menüsü ve metin araçları: seçime uygulanır, tek adımda geri alınır.
+#[test]
+fn tools_menu() {
+    let mut t = T::new(&[("a.json", "{\"b\":1,\"a\":[2]}"), ("b.txt", "user name")], 120, 34);
+    t.a.open(&t.path("a.json"), None);
+    t.draw();
+    t.click_on("Araçlar");
+    assert!(t.screen().contains("Metin araçları…") && t.screen().contains("Seri monitör"));
+    // Menüler arasında oklarla dönülür.
+    t.keys("right");
+    assert!(
+        t.screen().contains("Yeni sekme") || t.screen().contains("Dosya bul"),
+        "{}",
+        t.screen()
+    );
+    t.keys("left");
+    t.click_on("Metin araçları…");
+    assert!(t.screen().contains("bütün dosya"), "{}", t.screen());
+    t.text("girintile").keys("enter");
+    assert_eq!(t.body(), "{\n  \"b\": 1,\n  \"a\": [\n    2\n  ]\n}");
+    t.keys("ctrl+z");
+    assert_eq!(t.body(), "{\"b\":1,\"a\":[2]}");
+    t.a.open(&t.path("b.txt"), None);
+    t.keys("shift+right shift+right shift+right shift+right");
+    t.a.run(Command::TextTools);
+    t.draw();
+    assert!(t.screen().contains("seçim") && t.screen().contains("dXNlcg=="), "{}", t.screen());
+    t.text("büyük").keys("enter");
+    assert_eq!(t.body(), "USER name");
 }

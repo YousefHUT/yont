@@ -59,10 +59,11 @@ yont -s work            # Sitzung „work“ öffnen
 | `F9` | Haltepunkt setzen / entfernen |
 | `F6` | Zwischen Bereichen wechseln |
 | `Ctrl+B` | Seitenleiste ein- / ausblenden |
+| `Alt+Y` | Einstellungen |
 | `F1` | Alle Tastenkürzel |
 | `Shift+F1` | Kurznotizen zu dieser Datei |
 
-Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einstellungsdatei ändern (**Datei → Einstellungsdatei öffnen**).
+Die Tastenkürzel orientieren sich am Editor micro und lassen sich in den Einstellungen ändern (**Datei → Einstellungen → Tastenkombinationen**, `Alt+Y`).
 
 ## Screenshots
 
@@ -85,7 +86,9 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Editor:** 221 Syntaxen, mehrere Cursor, automatische Einrückung und Klammern, Suchen und Ersetzen, Projektsuche, Einrückung pro Datei, Minimap. Ungespeicherter Text wird nach einem Absturz wiederhergestellt.
 - **Vim-Tasten:** **Ansicht → Vim-Tasten** aktiviert die Modi Normal, Insert und Visual mit Operatoren, Textobjekten, Registern, `.`, `/` und Befehlen wie `:w` und `:%s`. Standardmäßig aus; keine Makros und keine Blockauswahl.
 - **Git:** Status, Diff, einzelne Abschnitte vormerken, Commit, Branches, Pull und Push.
-- **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen.
+- **Sitzungen:** **Datei → Sitzung speichern** merkt sich Arbeitsbereiche, Bereiche und Tabs unter einem Namen und hält sie beim Arbeiten aktuell. **Datei → Sitzung öffnen** (`Alt+L`) wechselt zwischen ihnen. Die Liste legt auch Sitzungen an, benennt sie um (`F2`) und löscht sie.
+- **Projekt-Panel:** Dateien verschiebst du durch Ziehen, mit `Ctrl` werden sie kopiert; auch `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` und `F2` funktionieren dort. `Ctrl+Klick` und `Shift+↑↓` wählen mehrere Dateien, `Ctrl+Z` macht die letzte Aktion rückgängig, `/` filtert. Ungespeicherte Dateien, Fehler und Git-Status stehen neben dem Namen.
+- **Einstellungen und Werkzeuge:** `Alt+Y` öffnet ein durchsuchbares Einstellungsfenster samt Tastenkürzeln; Änderungen gelten sofort. **Werkzeuge → Textwerkzeuge** formatiert JSON und wandelt Base64, URLs, Hashes, Schreibweisen, Zahlen und Daten in der Auswahl um.
 - **Ausführen:** `F5` oder **▶** findet das Projekt der offenen Datei und zeigt, was sich starten lässt: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker oder die Datei selbst. Die Auswahl wird pro Projekt gemerkt; eigene Befehle und Programmpfade sind möglich. Der Pfeil daneben (`Shift+F5`) öffnet die übrigen Optionen.
 - **Debuggen:** Klicke auf eine Zeilennummer oder drücke `F9` für einen Haltepunkt und starte mit `Ctrl+F5`. Hält das Programm an, siehst du Variablen und Aufrufliste; `F5` setzt fort, `F10` führt die nächste Zeile aus, `F11` springt in den Aufruf. Funktioniert mit Python (debugpy), Go, C, C++ und Rust (gdb 14 oder lldb-dap), JavaScript und TypeScript (js-debug), C# (netcoredbg), PHP (Xdebug), Ruby (rdbg), Zig (gdb), Java (java-debug) sowie GDScript in Godot.
 - **Kurznotizen:** `Shift+F1` öffnet eine Bildschirmseite zur Sprache, zum Prozessor oder zur Bibliothek der offenen Datei: Register und Aufrufregeln, Formate, häufige Funktionen und welche Version was gebracht hat. Das Wort am Cursor ist ausgewählt, Tippen filtert, `Enter` kopiert. Zeilen, die deine Projektversion nicht kennt, sind blass. Notizen sind Markdown-Dateien, die du ändern und ergänzen kannst. Es gibt sie in allen neun Sprachen der Oberfläche. **Datei → Designs, Sprachen und Notizen** listet deine auf; löschst du eine geänderte, kommt das Original zurück.
@@ -101,7 +104,7 @@ Die Tastenkürzel orientieren sich am Editor micro und lassen sich in der Einste
 - **Java und Minecraft-Mods:** Projekte für Fabric, NeoForge und Forge bekommen eigene Startoptionen, je Loader eine. Eine gespeicherte Methode wirkt, ohne das Spiel zu schließen. Beim Debuggen kannst du auch im Code von Minecraft Schritte ausführen und Haltepunkte setzen. `F12` folgt Klassennamen in `fabric.mod.json`, Mixin-Listen und Access-Dateien. Yont wählt ein JDK, mit dem das Gradle des Projekts läuft, und warnt vor Mixins, die in der Liste fehlen.
 - **KI-Kompatibilität:** Kommandozeilenwerkzeuge wie `claude` und `opencode` laufen im eingebauten Terminal. Von anderen Programmen geänderte Zeilen werden markiert und lassen sich abschnittsweise zurücksetzen. Ungespeicherter Text wird nie überschrieben.
 - **Kontextgraph:** zeigt, warum Dateien zusammenhängen. `Alt+B` kopiert eine Zusammenfassung der aktuellen Datei und ihrer Nachbarn. Vorhandene Ausgaben von [graphify](https://github.com/Graphify-Labs/graphify) werden gelesen.
-- **Aussehen:** 16 Designs, eigene Designs als kleine TOML-Dateien (**Datei → Designs, Sprachen und Notizen**) und 9 Oberflächensprachen (**Ansicht → Sprache**). Hohe Fenster haben zwei Menüarten: Die Schaltfläche **Menü** unten öffnet die Panels unter dem Editor; mit **Ansicht → Vollbildmenü** öffnet sie der Knopf oben links im Vollbild. Beide schließen sich, wenn du einen Tab öffnest oder wechselst.
+- **Aussehen:** 28 Designs, eigene Designs als kleine TOML-Dateien (**Datei → Designs, Sprachen und Notizen**) und 9 Oberflächensprachen (**Ansicht → Sprache**). Hohe Fenster haben zwei Menüarten: Die Schaltfläche **Menü** unten öffnet die Panels unter dem Editor; mit **Ansicht → Vollbildmenü** öffnet sie der Knopf oben links im Vollbild. Beide schließen sich, wenn du einen Tab öffnest oder wechselst.
 
 ## Sicherheit und Datenschutz
 

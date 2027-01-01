@@ -72,20 +72,40 @@ pub struct Tree {
     pub show_hidden: bool,
     /// Açılmış klasörler.
     open: HashSet<PathBuf>,
+    /// Süzgeç açıkken ağacın yerine gösterilen dosyalar.
+    found: Option<Vec<PathBuf>>,
+}
+
+/// İçinde yalnızca bir klasör olan klasörün o tek klasörü.
+fn only_dir(dir: &Path, hidden: bool) -> Option<PathBuf> {
+    let seen = |e: &std::fs::DirEntry| {
+        let n = e.file_name();
+        n != ".git" && (hidden || !n.to_string_lossy().starts_with('.'))
+    };
+    let mut v = std::fs::read_dir(dir).ok()?.flatten().filter(seen);
+    let first = v.next()?;
+    let p = first.path();
+    let one = v.next().is_none() && first.file_type().is_ok_and(|t| t.is_dir());
+    (one && (hidden || !is_hidden(&p))).then_some(p)
 }
 
 impl Tree {
     /// Kökü okuyup ağacı kurar.
     pub fn new(root: &Path) -> Self {
-        let mut t =
-            Self { root: root.into(), rows: Vec::new(), show_hidden: false, open: HashSet::new() };
+        let mut t = Self { root: root.into(), ..Self::empty() };
         t.refresh();
         t
     }
 
     /// Klasör açık değilken kullanılan boş ağaç.
     pub fn empty() -> Self {
-        Self { root: PathBuf::new(), rows: Vec::new(), show_hidden: false, open: HashSet::new() }
+        Self {
+            root: PathBuf::new(),
+            rows: Vec::new(),
+            show_hidden: false,
+            open: HashSet::new(),
+            found: None,
+        }
     }
 
     /// Ağacı diskten yeniler; açık klasörler açık kalır.
@@ -94,7 +114,16 @@ impl Tree {
             return;
         }
         let mut rows = Vec::new();
-        self.fill(&self.root.clone(), 0, &mut rows);
+        match &self.found {
+            Some(v) => rows.extend(v.iter().filter(|p| p.is_file()).map(|p| Row {
+                path: p.clone(),
+                name: p.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                depth: 0,
+                dir: false,
+                open: false,
+            })),
+            None => self.fill(&self.root.clone(), 0, &mut rows),
+        }
         self.rows = rows;
     }
 
@@ -112,13 +141,24 @@ impl Tree {
             })
             .collect();
         v.sort_by_cached_key(|(file, name, _)| (*file, name.to_lowercase(), name.clone()));
-        for (file, name, path) in v {
+        for (file, mut name, mut path) in v {
+            // `src/main/java` gibi tek klasörlü yollar tek satırda durur.
+            while !file && let Some(p) = only_dir(&path, self.show_hidden) {
+                name = format!("{name}/{}", p.file_name().unwrap_or_default().to_string_lossy());
+                path = p;
+            }
             let open = !file && self.open.contains(&path);
             out.push(Row { path: path.clone(), name, depth, dir: !file, open });
             if open {
                 self.fill(&path, depth + 1, out);
             }
         }
+    }
+
+    /// Ağacın yerine yalnızca bu dosyaları gösterir; `None` ağaca döner.
+    pub fn only(&mut self, files: Option<Vec<PathBuf>>) {
+        self.found = files;
+        self.refresh();
     }
 
     /// Bütün klasörleri kapatır.

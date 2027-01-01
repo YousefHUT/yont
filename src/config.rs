@@ -255,6 +255,115 @@ pub fn migrate() {
         });
 }
 
+/// Satırın başındaki anahtar; `#` ile kapatılmış satırda da bulunur: (anahtar, kapalı mı).
+fn key_of(line: &str) -> Option<(&str, bool)> {
+    let t = line.trim_start();
+    let off = t.starts_with('#');
+    let t = t.trim_start_matches(['#', ' ']);
+    let (k, _) = t.split_once('=')?;
+    let k = k.trim().trim_matches('"');
+    (!k.is_empty() && !k.contains([' ', '.'])).then_some((k, off))
+}
+
+/// Satırın sonundaki açıklama; tırnak içindeki `#` açıklama değildir.
+fn note_of(line: &str) -> &str {
+    let from = line.find('=').unwrap_or(0);
+    let mut quote = None;
+    for (i, c) in line.char_indices().skip_while(|x| x.0 <= from) {
+        match (quote, c) {
+            (None, '"' | '\'') => quote = Some(c),
+            (Some(q), c) if q == c => quote = None,
+            (None, '#') => return &line[i..],
+            _ => {}
+        }
+    }
+    ""
+}
+
+/// Ayar metninde en üstteki anahtarı değiştirir; yorumlar ve öbür satırlar aynı kalır. `names` anahtarın
+/// adı ve eski adlarıdır. `value` yoksa satır kapatılır, varsayılan değer geçerli olur.
+pub fn set_key(text: &str, names: &[&str], value: Option<&str>) -> String {
+    let mut v: Vec<String> = text.lines().map(String::from).collect();
+    // `[tablo]` başlayınca üst düzey biter; kapatılmış örnek tablolar da sayılır.
+    let table = |l: &String| l.trim_start_matches(['#', ' ']).starts_with('[');
+    let end = v.iter().position(table).unwrap_or(v.len());
+    let is = |l: &String, off: bool| key_of(l).is_some_and(|k| names.contains(&k.0) && k.1 == off);
+    let open = v[..end].iter().position(|l| is(l, false));
+    let at = open.or_else(|| v[..end].iter().position(|l| is(l, true)));
+    let Some(x) = value else {
+        if let Some(i) = open {
+            v[i] = format!("# {}", v[i].trim_start());
+        }
+        return v.join("\n") + "\n";
+    };
+    let mut line = format!("{} = {x}", names[0]);
+    match at {
+        Some(i) => {
+            let note = note_of(&v[i]);
+            if !note.is_empty() {
+                line = format!("{line:<32} {note}");
+            }
+            v[i] = line;
+        }
+        None => {
+            // Tabloların üstündeki açıklama ve boş satırlar onlarla kalır.
+            let back = v[..end].iter().rposition(|l| key_of(l).is_some()).map_or(0, |i| i + 1);
+            v.insert(back, line);
+        }
+    }
+    v.join("\n") + "\n"
+}
+
+/// `[keys]` tablosunda tuşların komutlarını değiştirir; `None` satırı siler.
+pub fn set_binds(text: &str, binds: &[(String, Option<String>)]) -> String {
+    let mut v: Vec<String> = text.lines().map(String::from).collect();
+    let head = |l: &String| matches!(l.trim(), "[keys]" | "[tuslar]");
+    let at = match v.iter().position(head) {
+        Some(i) => i + 1,
+        None => {
+            v.extend([String::new(), "[keys]".into()]);
+            v.len()
+        }
+    };
+    for (key, cmd) in binds {
+        let end = v[at..]
+            .iter()
+            .position(|l| l.trim_start().starts_with('['))
+            .map_or(v.len(), |i| at + i);
+        let same = |l: &String| key_of(l).is_some_and(|k| !k.1 && k.0.to_lowercase() == *key);
+        let old = v[at..end].iter().position(same).map(|i| at + i);
+        let line = cmd
+            .as_ref()
+            .map(|c| format!("\"{}\" = \"{c}\"", key.replace('\\', "\\\\").replace('"', "\\\"")));
+        match (old, line) {
+            (Some(i), Some(l)) => v[i] = l,
+            (Some(i), None) => {
+                v.remove(i);
+            }
+            (None, Some(l)) => v.insert(at, l),
+            (None, None) => {}
+        }
+    }
+    v.join("\n") + "\n"
+}
+
+/// Ayar dosyasını değiştirir. Dosya ya da sonucu okunamıyorsa dokunmaz, nedenini döndürür.
+pub fn edit(f: impl FnOnce(&str) -> String) -> Result<(), String> {
+    let p = config_path();
+    let old = match std::fs::read_to_string(&p) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if crate::lang::en() { TEMPLATE_EN } else { TEMPLATE }.to_string()
+        }
+        Err(e) => return Err(crate::document::io_text(&e)),
+    };
+    let new = f(&old);
+    match [&old, &new].into_iter().find_map(|s| Config::parse(s).1) {
+        Some(w) => Err(w),
+        None => write_atomic(&p, new.as_bytes()).map_err(|e| crate::document::io_text(&e)),
+    }
+}
+
 impl Config {
     /// Ayar dosyasını okur. Dosya yoksa varsayılanlar, hatalıysa bir uyarı da döner.
     pub fn load() -> (Self, Option<String>) {
@@ -481,6 +590,49 @@ pub fn hash(bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ayar yazılırken yorumlar, eski adlar ve tablolar yerinde kalır.
+    #[test]
+    fn edits_settings_text() {
+        let names = &["line_numbers", "satir_no"][..];
+        for t in [TEMPLATE, TEMPLATE_EN] {
+            // Kapalı örnek satır açılır, açıklaması durur; varsayılana dönünce yeniden kapanır.
+            let on = set_key(t, names, Some("false"));
+            let (c, w) = Config::parse(&on);
+            assert!(w.is_none() && !c.line_numbers, "{on}");
+            assert_eq!(on.lines().count(), t.lines().count());
+            let off = set_key(&on, names, None);
+            assert!(Config::parse(&off).0.line_numbers);
+            assert_eq!(set_key(&off, names, None), off);
+            let b = set_binds(t, &[("ctrl+b".into(), Some("save".into()))]);
+            assert_eq!(Config::parse(&b).0.keys["ctrl+b"], "save");
+        }
+        assert!(set_key(TEMPLATE, names, Some("false")).contains("line_numbers = false"));
+        // Eski Türkçe ad yenisiyle değişir, iki kez yazılmaz; tablodaki aynı ad ayrıdır.
+        let t = "satir_no = true # not \"x\"\nkabuk = \"a # b\" # k\n\n# açıklama\n[diller.js]\ngirinti = 2\n";
+        let s = set_key(t, names, Some("false"));
+        assert!(
+            s.starts_with("line_numbers = false")
+                && s.contains("# not \"x\"")
+                && !s.contains("satir_no")
+        );
+        let s = set_key(&s, &["shell", "kabuk"], Some("\"fish\""));
+        assert!(s.contains("shell = \"fish\"") && s.contains(" # k") && !s.contains("# b"), "{s}");
+        let s = set_key(&s, &["vim"], Some("true"));
+        assert!(s.find("vim = true").unwrap() < s.find("# açıklama").unwrap(), "{s}");
+        let (c, w) = Config::parse(&s);
+        assert!(w.is_none() && c.vim && !c.line_numbers && c.languages["js"].indent == Some(2));
+        // Tuşlar kendi tablosunda değişir, silinir ve eklenir.
+        let t = "vim = true\n[keys]\n\"Ctrl+W\" = \"close-tab\"\n[servers]\nzig = [\"zls\"]\n";
+        let s = set_binds(t, &[("ctrl+w".into(), None), ("alt+\"".into(), Some("save".into()))]);
+        let (c, w) = Config::parse(&s);
+        assert!(w.is_none() && c.keys.len() == 1 && c.keys["alt+\""] == "save", "{s}");
+        assert_eq!(c.servers["zig"], ["zls"]);
+        // Okunamayan dosyaya dokunulmaz.
+        write_atomic(&config_path(), b"vim = ").unwrap();
+        assert!(edit(|t| set_key(t, &["vim"], Some("true"))).is_err());
+        assert_eq!(std::fs::read_to_string(config_path()).unwrap(), "vim = ");
+    }
 
     /// Hatalı ayar dosyası uyarı verir ve varsayılanlar kullanılır.
     #[test]

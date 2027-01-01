@@ -29,6 +29,8 @@ pub enum Drag {
     Term(bool),
     /// Sekme: (bölme, sıra) ve basılan yer.
     Tab((usize, usize), (u16, u16)),
+    /// Ağaçtaki dosyalar: basılan satır ve yerinden oynadı mı.
+    Files(usize, bool),
 }
 
 /// Ok ve sayfa tuşlarının `h` satırlık alanı kaç satır kaydırdığı; başka tuşta 0.
@@ -332,8 +334,14 @@ impl App {
                             return self.act(Act::AskDeleteSession(n));
                         }
                     }
-                    KeyCode::Left if menu.is_some() => self.open_menu((menu.unwrap() + 2) % 3),
-                    KeyCode::Right if menu.is_some() => self.open_menu((menu.unwrap() + 1) % 3),
+                    KeyCode::Left if menu.is_some() => {
+                        let n = super::menus::titles().len();
+                        self.open_menu((menu.unwrap() + n - 1) % n)
+                    }
+                    KeyCode::Right if menu.is_some() => {
+                        let n = super::menus::titles().len();
+                        self.open_menu((menu.unwrap() + 1) % n)
+                    }
                     // Aynı tuş açık listede sonraki satıra geçer.
                     _ if cmd == Some(Command::FindFile) && n > 0 => p.step(true),
                     _ if cmd == Some(Command::Menu) => self.cancel_overlay(),
@@ -344,6 +352,7 @@ impl App {
                 self.try_theme();
             }
             Some(Overlay::Note(_)) => self.note_key(k, cmd),
+            Some(Overlay::Settings(_)) => self.settings_key(k, cmd),
             Some(Overlay::Prompt(_)) => match k.code {
                 KeyCode::Esc => self.overlay = None,
                 KeyCode::Enter => {
@@ -412,6 +421,10 @@ impl App {
             }
             l.follow = true;
         };
+        if panel == Panel::Files && !self.empty && self.file_key(k, cmd) {
+            return true;
+        }
+        let l = self.lists.entry(panel).or_default();
         if !k.modifiers.is_empty() {
             return false;
         }
@@ -520,6 +533,104 @@ impl App {
                 self.outline_query.clear();
             }
             KeyCode::Char(_) => {}
+            _ => return false,
+        }
+        true
+    }
+
+    /// Ağaçta satıra basma. Açma işi, sürükleme olabileceği için düğme bırakılınca yapılır.
+    fn file_down(&mut self, b: MouseButton, i: usize, was: usize, mods: KeyModifiers) -> bool {
+        let Some(p) = self.tree.rows.get(i).map(|r| r.path.clone()) else { return false };
+        let marked = self.filer.marked.contains(&p);
+        match b {
+            MouseButton::Left if mods.contains(KeyModifiers::CONTROL) => self.mark_row(i),
+            MouseButton::Left if mods.contains(KeyModifiers::SHIFT) => self.mark_range(was, i),
+            MouseButton::Left => {
+                // İşaretli satırdan sürükleyince hepsi birlikte gider.
+                if !marked {
+                    self.unmark();
+                }
+                self.drag = Some(Drag::Files(i, false));
+            }
+            MouseButton::Middle if p.is_file() => self.act(Act::OpenBeside(p)),
+            _ => {
+                if !marked {
+                    self.unmark();
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Ağaçtaki dosya tuşları: pano, seçim, ad değiştirme, geri alma ve süzgeç.
+    fn file_key(&mut self, k: &KeyEvent, cmd: Option<Command>) -> bool {
+        let sel = self.lists.get(&Panel::Files).map_or(0, |l| l.sel);
+        let plain = !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        if self.filer.filter.is_some() {
+            match k.code {
+                KeyCode::Char(c) if plain => self.filter_edit(|q| q.push(c)),
+                KeyCode::Backspace => self.filter_edit(|q| {
+                    q.pop();
+                }),
+                KeyCode::Esc => self.filter_close(),
+                _ => return self.file_command(k, cmd, sel),
+            }
+            return true;
+        }
+        self.file_command(k, cmd, sel)
+    }
+
+    /// Süzgeçten bağımsız dosya tuşları.
+    fn file_command(&mut self, k: &KeyEvent, cmd: Option<Command>, sel: usize) -> bool {
+        let shift = k.modifiers == KeyModifiers::SHIFT;
+        match (k.code, cmd) {
+            (_, Some(Command::Find)) | (KeyCode::Char('/'), None) => self.filter_open(),
+            (_, Some(Command::Undo)) => self.file_undo(),
+            (_, Some(Command::SelectAll)) => {
+                self.filer.marked = self.tree.rows.iter().map(|r| r.path.clone()).collect();
+            }
+            (_, Some(Command::Cut)) => self.file_clip(true),
+            (_, Some(Command::Copy)) => self.file_clip(false),
+            (_, Some(Command::Paste)) => {
+                let dir = self.new_dir();
+                self.file_paste(dir);
+            }
+            (KeyCode::Char('d'), _) if k.modifiers == KeyModifiers::CONTROL => {
+                self.file_duplicate()
+            }
+            (KeyCode::F(2), _) if k.modifiers.is_empty() => {
+                if let Some(r) = self.tree.rows.get(sel) {
+                    let p = r.path.clone();
+                    self.act(Act::RenamePath(p));
+                }
+            }
+            (KeyCode::Up | KeyCode::Down, _) if shift => {
+                let n = self.tree.rows.len();
+                let to = if k.code == KeyCode::Up { sel.saturating_sub(1) } else { sel + 1 };
+                let to = to.min(n.saturating_sub(1));
+                self.mark_range(sel, to);
+                let l = self.lists.entry(Panel::Files).or_default();
+                (l.sel, l.follow) = (to, true);
+            }
+            // Başka satıra geçince eski işaretler kalmaz; silme görünmeyen dosyaya uygulanmaz.
+            (
+                KeyCode::Up
+                | KeyCode::Down
+                | KeyCode::Home
+                | KeyCode::End
+                | KeyCode::PageUp
+                | KeyCode::PageDown,
+                _,
+            ) if k.modifiers.is_empty() => {
+                self.unmark();
+                return false;
+            }
+            (KeyCode::Delete, _) if k.modifiers.is_empty() => self.ask_delete_picked(),
+            (KeyCode::Esc, _) if self.filer.clip.is_some() || !self.filer.marked.is_empty() => {
+                self.unmark();
+                self.filer.clip = None;
+            }
             _ => return false,
         }
         true
@@ -791,6 +902,15 @@ impl App {
                         (s.sidebar_width, s.terminal_height, s.panel_height) = v;
                     });
                 }
+                Some(Drag::Files(_, true)) => {
+                    self.drop_files(x, y, m.modifiers.contains(KeyModifiers::CONTROL));
+                }
+                Some(Drag::Files(i, false)) => {
+                    self.unmark();
+                    if let Some(a) = self.rows(self.panel).get(i).and_then(|r| r.act.clone()) {
+                        self.act(a);
+                    }
+                }
                 Some(Drag::Tab(from, _)) => {
                     if let Some(to) = self.drop.take() {
                         self.move_tab(from, to);
@@ -853,7 +973,7 @@ impl App {
     fn mouse_down(&mut self, b: MouseButton, x: u16, y: u16, n: u8, mods: KeyModifiers) {
         self.hover = None;
         // Düğmenin bırakıldığı görülmeyen eski sürükleme biter.
-        (self.drag, self.drop) = (None, None);
+        (self.drag, self.drop, self.filer.over) = (None, None, None);
         let Some((r, h)) = self.hit(x, y) else { return };
         // Açık kutunun dışına basmak kutuyu kapatır.
         if self.overlay.is_some()
@@ -979,6 +1099,9 @@ impl App {
             Hit::List => {
                 self.focus = Focus::Sidebar;
                 (self.search_focus, self.commit_focus) = (false, false);
+                if b == MouseButton::Left {
+                    self.unmark();
+                }
                 if b == MouseButton::Right {
                     let items = self.row_menu(&Default::default());
                     if !items.is_empty() {
@@ -989,7 +1112,10 @@ impl App {
             Hit::ListRow(i) => {
                 self.focus = Focus::Sidebar;
                 (self.search_focus, self.commit_focus) = (false, false);
-                self.lists.entry(self.panel).or_default().sel = i;
+                let was = std::mem::replace(&mut self.lists.entry(self.panel).or_default().sel, i);
+                if self.panel == Panel::Files && !self.empty && self.file_down(b, i, was, mods) {
+                    return;
+                }
                 let rows = self.rows(self.panel);
                 let Some(row) = rows.get(i) else { return };
                 match b {
@@ -1283,6 +1409,17 @@ impl App {
             Some(Drag::Tab(from, at)) => {
                 self.drop = if (x, y) == at { None } else { self.drop_at(from.0, x, y) };
             }
+            Some(Drag::Files(i, moved)) => {
+                // Basarken elin bir hücre kayması sürükleme sayılmaz.
+                let from = self.click.map_or((x, y), |c| (c.1, c.2));
+                if moved || from.1 != y || from.0.abs_diff(x) > 2 {
+                    self.drag = Some(Drag::Files(i, true));
+                    // Hedef durum satırında yazar; eski bildirim onu örtmesin.
+                    self.toast = None;
+                    self.drag_scroll(y);
+                    self.filer.over = self.drop_dir(x, y);
+                }
+            }
             Some(Drag::SplitX) => {
                 self.state.sidebar_width = Some(x.clamp(18, self.size.0.saturating_sub(20).max(18)))
             }
@@ -1340,6 +1477,9 @@ impl App {
             _ if self.overlay.is_some() => {
                 if matches!(self.overlay, Some(Overlay::Note(_))) {
                     return self.note_wheel(d > 0);
+                }
+                if matches!(self.overlay, Some(Overlay::Settings(_))) {
+                    return self.settings_wheel(d > 0);
                 }
                 if let Some(Overlay::Pick(p)) = &mut self.overlay
                     && !p.shown.is_empty()

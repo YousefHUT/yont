@@ -438,7 +438,7 @@ impl Viewer {
             let t = text(l);
             // Her satır bir boşlukla başlar; fazlası girintidir.
             if !t.starts_with("   ") {
-                (head, shown) = (Some(l).filter(|_| !t.trim().is_empty()), false);
+                (head, shown) = ((!t.trim().is_empty()).then_some(l), false);
                 continue;
             }
             let all = head.map(text).unwrap_or_default() + &t;

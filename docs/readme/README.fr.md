@@ -59,10 +59,11 @@ yont -s work            # ouvre la session « work »
 | `F9` | Ajouter / retirer un point d'arrêt |
 | `F6` | Changer de zone |
 | `Ctrl+B` | Afficher / masquer le panneau latéral |
+| `Alt+Y` | Réglages |
 | `F1` | Tous les raccourcis |
 | `Shift+F1` | Notes rapides de ce fichier |
 
-Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier de réglages (**Fichier → Ouvrir le fichier de réglages**).
+Les raccourcis suivent ceux de l'éditeur micro et se changent dans les réglages (**Fichier → Réglages → Raccourcis**, `Alt+Y`).
 
 ## Captures d'écran
 
@@ -85,7 +86,9 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Éditeur :** 221 syntaxes, curseurs multiples, indentation et parenthèses automatiques, rechercher et remplacer, recherche dans le projet, indentation par fichier, minicarte. Le texte non enregistré est restauré après un plantage.
 - **Touches Vim :** **Affichage → Touches Vim** active les modes Normal, Insert et Visual avec opérateurs, objets texte, registres, `.`, `/` et des commandes comme `:w` et `:%s`. Désactivé par défaut ; ni macros ni sélection par bloc.
 - **Git :** état, diff, indexation bloc par bloc, commit, branches, pull et push.
-- **Sessions :** **Fichier → Enregistrer la session** conserve sous un nom les espaces de travail, volets et onglets, et les met à jour pendant le travail. **Fichier → Ouvrir une session** (`Alt+L`) passe de l'une à l'autre.
+- **Sessions :** **Fichier → Enregistrer la session** conserve sous un nom les espaces de travail, volets et onglets, et les met à jour pendant le travail. **Fichier → Ouvrir une session** (`Alt+L`) passe de l'une à l'autre. La liste permet aussi de créer, renommer (`F2`) et supprimer des sessions.
+- **Panneau du projet :** glissez les fichiers pour les déplacer, avec `Ctrl` pour les copier ; `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` et `F2` y fonctionnent aussi. `Ctrl+clic` et `Shift+↑↓` sélectionnent plusieurs fichiers, `Ctrl+Z` annule la dernière opération, `/` filtre. Les fichiers non enregistrés, les erreurs et l'état Git s'affichent près du nom.
+- **Réglages et outils :** `Alt+Y` ouvre une fenêtre de réglages avec recherche, raccourcis compris ; chaque changement s'applique aussitôt. **Outils → Outils de texte** met en forme le JSON et convertit Base64, URL, hachages, casse, nombres et dates dans la sélection.
 - **Exécuter :** `F5` ou **▶** trouve le projet du fichier ouvert et liste ce qui peut être lancé : Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ou le fichier lui-même. Le choix est mémorisé par projet ; vous pouvez saisir votre commande ou le chemin d'un outil. La flèche voisine (`Maj+F5`) ouvre les autres options.
 - **Débogage :** cliquez sur un numéro de ligne ou appuyez sur `F9` pour poser un point d'arrêt, puis lancez avec `Ctrl+F5`. À l'arrêt, vous voyez les variables et la pile d'appels ; `F5` continue, `F10` exécute la ligne suivante, `F11` entre dans l'appel. Fonctionne avec Python (debugpy), Go, C, C++ et Rust (gdb 14 ou lldb-dap), JavaScript et TypeScript (js-debug), C# (netcoredbg), PHP (Xdebug), Ruby (rdbg), Zig (gdb), Java (java-debug) et GDScript de Godot.
 - **Notes rapides :** `Shift+F1` ouvre un aide-mémoire d'un écran pour le langage, le processeur ou la bibliothèque du fichier ouvert : registres et règles d'appel, formats, fonctions courantes et nouveautés de chaque version. Le mot sous le curseur est sélectionné, la saisie filtre, `Entrée` copie. Les lignes absentes de la version de votre projet sont estompées. Ce sont des fichiers Markdown que vous pouvez modifier ou ajouter. Elles existent dans les neuf langues de l'interface. **Fichier → Thèmes, langages et notes** liste les vôtres ; supprimer une note modifiée rétablit l'originale.
@@ -101,7 +104,7 @@ Les raccourcis suivent ceux de l'éditeur micro et se changent dans le fichier d
 - **Java et mods Minecraft :** les projets Fabric, NeoForge et Forge ont leurs propres options de lancement, une par chargeur. Une méthode enregistrée s'applique sans fermer le jeu. Pendant le débogage, vous pouvez avancer pas à pas et poser des points d'arrêt dans le code de Minecraft. `F12` suit les noms de classe dans `fabric.mod.json`, les listes de mixins et les fichiers d'accès. Yont choisit un JDK compatible avec le Gradle du projet et signale les mixins absents de la liste.
 - **Compatibilité IA :** les outils en ligne de commande comme `claude` et `opencode` fonctionnent dans le terminal intégré. Les lignes modifiées par un autre programme sont signalées et peuvent être annulées bloc par bloc. Votre texte non enregistré n'est jamais écrasé.
 - **Graphe de contexte :** montre pourquoi les fichiers sont liés. `Alt+B` copie un résumé du fichier courant et de ses voisins. La sortie de [graphify](https://github.com/Graphify-Labs/graphify) est lue si elle existe.
-- **Apparence :** 16 thèmes, vos propres thèmes sous forme de petits fichiers TOML (**Fichier → Thèmes, langages et notes**) et 9 langues (**Affichage → Langue**). Une fenêtre verticale propose deux types de menu : le bouton **Menu** en bas ouvre les panneaux sous l'éditeur ; avec **Affichage → Menu plein écran**, le bouton en haut à gauche les ouvre en plein écran. Les deux se ferment quand vous ouvrez ou changez d'onglet.
+- **Apparence :** 28 thèmes, vos propres thèmes sous forme de petits fichiers TOML (**Fichier → Thèmes, langages et notes**) et 9 langues (**Affichage → Langue**). Une fenêtre verticale propose deux types de menu : le bouton **Menu** en bas ouvre les panneaux sous l'éditeur ; avec **Affichage → Menu plein écran**, le bouton en haut à gauche les ouvre en plein écran. Les deux se ferment quand vous ouvrez ou changez d'onglet.
 
 ## Sécurité et vie privée
 

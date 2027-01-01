@@ -6,6 +6,7 @@ mod completion;
 pub mod debug;
 mod editing;
 pub mod editor_view;
+pub mod filer;
 mod files;
 pub mod hexview;
 pub mod input;
@@ -24,6 +25,7 @@ pub mod run;
 mod search;
 mod serial;
 mod servers;
+pub mod settings;
 pub mod shell;
 #[cfg(test)]
 mod tests;
@@ -196,6 +198,12 @@ pub enum Act {
     NoteTurn(isize),
     /// Notun seçili kodunu imlece yazar ya da kopyalar.
     NoteUse(bool),
+    /// Ayarlarda bölüm seçer.
+    SettingsGroup(usize),
+    /// Ayarı değiştirir: satırı ve yönü; 0 `Enter` gibidir.
+    SettingsRow(usize, i32),
+    /// Metin aracını uygular.
+    TextTool(&'static str),
     /// Notu düzenlemeye açar.
     NoteEdit,
     /// Kullanıcının notunu silmeyi sorar.
@@ -342,6 +350,26 @@ pub enum Act {
     AskDeleteSession(String),
     /// Oturumu siler.
     DeleteSession(String),
+    /// Ağacın süzgecini kapatır.
+    FilterClose,
+    /// Seçilen dosyaları panoya alır; `true` ise keser.
+    FileClip(bool),
+    /// Panodaki dosyaları klasöre yapıştırır.
+    FilePaste(PathBuf),
+    /// Seçilen dosyaların kopyasını yanlarına koyar.
+    FileDuplicate,
+    /// Dosyaları klasöre taşır ya da kopyalar: (dosyalar, klasör, taşı, aynı ad varsa).
+    Transfer(Vec<PathBuf>, PathBuf, bool, Option<filer::Clash>),
+    /// Seçilen dosyaları silmeyi sorar.
+    AskDeletePicked,
+    /// Dosyaları siler.
+    DeleteAll(Vec<PathBuf>),
+    /// Terminali bu klasörde açar.
+    TerminalIn(PathBuf),
+    /// Klasörü sistemin dosya yöneticisinde açar.
+    ShowFolder(PathBuf),
+    /// Dosyayı öbür bölmede açar.
+    OpenBeside(PathBuf),
     /// Dosyayı varsayılan programda açar.
     External(PathBuf),
 }
@@ -784,6 +812,8 @@ pub struct App {
     pub space_sel: Option<(usize, usize)>,
     /// Dosya ağacı.
     pub tree: Tree,
+    /// Ağaçtaki seçim, pano ve dosya işlerinin geçmişi.
+    pub filer: filer::Filer,
     /// Ağaç, kök satırından kapatılmış.
     pub folded: bool,
     /// Özet panelinin süzgeci.
@@ -1009,6 +1039,7 @@ impl App {
             drawer: true,
             panel: Panel::Files,
             space_sel: None,
+            filer: Default::default(),
             python: None,
             vim: Default::default(),
             debug: Default::default(),
@@ -1639,7 +1670,17 @@ impl App {
         let covered = self.layout.as_ref().is_some_and(|l| l.covered);
         let before = (self.vertical() && self.drawer)
             .then(|| (self.tabs_key(), self.focus == Focus::Editor));
+        let shown = self.current_path();
         self.dispatch(m);
+        // Öndeki dosya değişince ağaçta da o seçilir; panelde gezinirken seçim oynamaz.
+        if self.panel == Panel::Files
+            && self.focus != Focus::Sidebar
+            && let Some(p) = self.current_path().filter(|p| Some(p) != shown.as_ref())
+            && let Some(i) = self.tree.reveal(&p)
+        {
+            let l = self.lists.entry(Panel::Files).or_default();
+            (l.sel, l.follow) = (i, true);
+        }
         if let Some((key, editor)) = before
             && (self.tabs_key() != key || (covered && !editor && self.focus == Focus::Editor))
         {
@@ -1690,7 +1731,7 @@ impl App {
             Msg::Files(f) => {
                 self.scanned = true;
                 self.files = f.clone();
-                self.tree.refresh();
+                self.filter_apply();
                 let new = std::mem::take(&mut self.maybe_new);
                 self.note_changes(new, true);
                 if let Some(g) = &self.grapher {

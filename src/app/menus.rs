@@ -14,8 +14,8 @@ use unicode_width::UnicodeWidthStr;
 pub const SEPARATOR: &str = "─";
 
 /// Üst menülerin adları.
-pub fn titles() -> [&'static str; 3] {
-    [s!("Dosya", "File"), s!("Düzen", "Edit"), s!("Görünüm", "View")]
+pub fn titles() -> [&'static str; 4] {
+    [s!("Dosya", "File"), s!("Düzen", "Edit"), s!("Görünüm", "View"), s!("Araçlar", "Tools")]
 }
 
 /// Paneli açıp kapatan düğme ile menü adlarının toplam genişliği.
@@ -131,7 +131,7 @@ impl App {
                 if self.session.is_some() {
                     v.push(e(C::RenameSession));
                 }
-                v.extend([sep(), e(C::Manage), e(C::OpenConfig), e(C::CloseTab), e(C::Quit)]);
+                v.extend([sep(), e(C::Settings), e(C::Manage), e(C::CloseTab), e(C::Quit)]);
                 v
             }
             1 => vec![
@@ -151,6 +151,33 @@ impl App {
                 e(C::Restructure),
                 e(C::IndentSettings),
             ],
+            3 => {
+                // Bu satırlar başka konulardandır; grubunun adı da yazar.
+                let full =
+                    |c: C| Item::new(format!("  {}", c.text()), self.keys.label(c), Act::Cmd(c));
+                let term = s!("Yeni terminal", "New terminal");
+                let debug = if self.debugging() { C::DebugStop } else { C::Debug };
+                vec![
+                    e(C::Run),
+                    e(C::RunPick),
+                    e(debug),
+                    sep(),
+                    Item::new(format!("  {term}"), "", Act::Cmd(C::NewTerminal)),
+                    full(C::SerialMonitor),
+                    full(C::PythonEnv),
+                    full(C::AsmArch),
+                    full(C::Server),
+                    sep(),
+                    e(C::TextTools),
+                    e(C::Notes),
+                    e(C::AllNotes),
+                    sep(),
+                    e(C::CopyContext),
+                    e(C::ShowGraph),
+                    sep(),
+                    e(C::Tools),
+                ]
+            }
             _ => {
                 let wrap = self.current().and_then(|i| self.doc(i)).is_some_and(|d| d.d.wrap);
                 let preview = self.tab().is_some_and(|t| t.peek() != super::PeekMode::Off);

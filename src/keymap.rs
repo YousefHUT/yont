@@ -38,6 +38,7 @@ commands! {
     Quit, "cik", "yont: Çık", "yont: Quit", ["f10"];
     Palette, "komutlar", "yont: Komut paleti", "yont: Command palette", ["ctrl+e"];
     Help, "yardim", "yont: Kısayollar ve yardım", "yont: Shortcuts and help", ["f1", "ctrl+g"];
+    Settings, "", "yont: Ayarlar…", "yont: Settings…", ["alt+y"];
     OpenConfig, "ayarlar", "yont: Ayar dosyasını aç", "yont: Open settings file", [];
     ToggleTheme, "tema", "Görünüm: Tema…", "View: Theme…", [];
     Language, "dil", "Görünüm: Dil…", "View: Language…", [];
@@ -47,6 +48,8 @@ commands! {
     CloseWorkspace, "calisma-alanini-kapat", "Dosya: Çalışma alanını kapat", "File: Close workspace", [];
     OpenSession, "oturum-ac", "Dosya: Oturum aç…", "File: Open session…", ["alt+l"];
     SaveSession, "oturum-kaydet", "Dosya: Oturumu kaydet…", "File: Save session…", [];
+    FilterTree, "", "Dosya: Proje ağacında süz", "File: Filter the project tree", [];
+    FileUndo, "", "Dosya: Son dosya işini geri al", "File: Undo the last file operation", [];
     RenameSession, "", "Dosya: Oturum adını değiştir…", "File: Rename session…", [];
     NextWorkspace, "sonraki-alan", "Dosya: Sonraki çalışma alanı", "File: Next workspace", ["alt+e"];
     OpenExternal, "disarida-ac", "Dosya: Varsayılan programda aç", "File: Open in default program", [];
@@ -138,6 +141,7 @@ commands! {
     MachineCode, "", "Hata ayıklama: Makine kodunu göster", "Debug: Show machine code", [];
     Server, "", "Kod: Tamamlama sunucusu…", "Code: Completion server…", [];
     Tools, "", "yont: İndirilen araçlar…", "yont: Downloaded tools…", [];
+    TextTools, "", "Araçlar: Metin araçları…", "Tools: Text tools…", [];
     SerialMonitor, "", "Kart: Seri monitör…", "Board: Serial monitor…", [];
     AsmArch, "", "Assembly: İşlemciyi seç…", "Assembly: Choose the processor…", [];
     PythonEnv, "", "Python: Sürüm ve sanal ortam…", "Python: Version and environment…", [];
@@ -192,6 +196,11 @@ impl Command {
     pub fn text(self) -> String {
         let (g, t) = self.parts();
         format!("{g}: {t}")
+    }
+
+    /// Varsayılan tuşları.
+    pub fn defaults(self) -> impl Iterator<Item = Key> {
+        self.keys().iter().filter_map(|k| Key::parse(k))
     }
 
     /// Ayar dosyasındaki ad: `DeleteWordLeft` → `delete-word-left`.
@@ -287,6 +296,32 @@ impl Key {
         Some(Self(code, m))
     }
 
+    /// Ayar dosyasındaki yazılış, ör. `ctrl+shift+left`.
+    pub fn name(&self) -> String {
+        let mut s = String::new();
+        for (m, n) in [
+            (KeyModifiers::CONTROL, "ctrl+"),
+            (KeyModifiers::ALT, "alt+"),
+            (KeyModifiers::SHIFT, "shift+"),
+        ] {
+            if self.1.contains(m) {
+                s.push_str(n);
+            }
+        }
+        s + &match self.0 {
+            KeyCode::Char(' ') => "space".into(),
+            KeyCode::Char(c) => c.to_string(),
+            KeyCode::F(n) => format!("f{n}"),
+            c => format!("{c:?}").to_lowercase(),
+        }
+    }
+
+    /// Kısayol olabilir: tek başına yazı ya da gezinme tuşu değildir.
+    pub fn assignable(&self) -> bool {
+        matches!(self.0, KeyCode::F(_))
+            || self.1.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+    }
+
     /// Menülerde görünen yazılış, ör. `Ctrl+Shift+←`.
     pub fn label(&self) -> String {
         let mut s = String::new();
@@ -318,8 +353,8 @@ impl Key {
 pub struct Keymap {
     /// Tuştan komuta tablo.
     map: HashMap<Key, Command>,
-    /// Komutun menüde gösterilecek tuşu.
-    labels: HashMap<Command, String>,
+    /// Komutun menüde gösterilecek tuşu ve yazılışı.
+    labels: HashMap<Command, (Key, String)>,
 }
 
 impl Default for Keymap {
@@ -356,11 +391,11 @@ impl Keymap {
         }
         let mut labels = HashMap::new();
         for &c in Command::ALL {
-            // Tablodaki ilk geçerli tuş gösterilir; yoksa kullanıcının atadığı.
-            let own =
-                c.keys().iter().filter_map(|k| Key::parse(k)).find(|k| map.get(k) == Some(&c));
-            if let Some(k) = own.or_else(|| map.iter().find(|(_, v)| **v == c).map(|(k, _)| *k)) {
-                labels.insert(c, k.label());
+            // Önce kullanıcının atadığı, yoksa tablodaki ilk geçerli tuş gösterilir.
+            let own = user.keys().map(String::as_str);
+            let all = own.chain(c.keys().iter().copied()).filter_map(Key::parse);
+            if let Some(k) = all.into_iter().find(|k| map.get(k) == Some(&c)) {
+                labels.insert(c, (k, k.label()));
             }
         }
         (Self { map, labels }, warn)
@@ -373,7 +408,17 @@ impl Keymap {
 
     /// Komutun tuşu; atanmamışsa boş.
     pub fn label(&self, c: Command) -> &str {
-        self.labels.get(&c).map_or("", String::as_str)
+        self.labels.get(&c).map_or("", |k| &k.1)
+    }
+
+    /// Komutun gösterilen tuşu.
+    pub fn key(&self, c: Command) -> Option<Key> {
+        self.labels.get(&c).map(|k| k.0)
+    }
+
+    /// Tuşun bağlı olduğu komut.
+    pub fn get(&self, k: Key) -> Option<Command> {
+        self.map.get(&k).copied()
     }
 }
 
@@ -441,6 +486,6 @@ mod tests {
             Some(Command::Quit)
         );
         assert_eq!(w.len(), 2);
-        assert_eq!(m.label(Command::Save), "F2");
+        assert_eq!(m.label(Command::Save), "Alt+Q");
     }
 }

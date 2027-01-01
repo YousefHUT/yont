@@ -59,10 +59,11 @@ yont -s work            # "work" adlı oturumu aç
 | `F9` | Breakpoint koy / kaldır |
 | `F6` | Bölümler arasında geç |
 | `Ctrl+B` | Kenar panelini aç / kapat |
+| `Alt+Y` | Ayarlar |
 | `F1` | Bütün kısayollar |
 | `Shift+F1` | Bu dosyanın hatırlatma notu |
 
-Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar dosyasını aç**).
+Kısayollar micro düzenindedir ve ayarlardan değişir (**Dosya → Ayarlar → Kısayollar**, `Alt+Y`).
 
 ## Ekran görüntüleri
 
@@ -85,7 +86,9 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Editör:** 221 sözdizimi, çoklu imleç, otomatik girinti ve parantez, bul/değiştir, projede arama, dosya bazında girinti, minimap. Kaydedilmemiş metin çökme sonrası geri yüklenir.
 - **Vim tuşları:** **Görünüm → Vim tuşları** Normal, Insert ve Visual kiplerini açar: işlemler, metin nesneleri, yazmaçlar, `.`, `/` ve `:w`, `:%s` gibi komutlar. Varsayılan olarak kapalıdır; makro ve blok seçim yoktur.
 - **Git:** durum, fark, parça hazırlama, commit, dal, pull ve push.
-- **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
+- **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar. Listeden oturum oluşturabilir, adını değiştirebilir (`F2`) ve silebilirsin.
+- **Proje paneli:** dosyaları sürükleyerek taşırsın, `Ctrl` basılıyken kopyalarsın; `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` ve `F2` de çalışır. `Ctrl+tık` ve `Shift+↑↓` birden çok dosya seçer, `Ctrl+Z` son taşıma ya da kopyayı geri alır, `/` süzer. Kaydedilmemiş dosyalar, hatalar ve Git durumu adın yanında görünür.
+- **Ayarlar ve araçlar:** `Alt+Y` kısayolları da içeren, aranabilen ayarlar penceresini açar; her değişiklik hemen uygulanır. **Araçlar → Metin araçları** seçimdeki JSON'u düzenler; Base64, URL, özet, harf büyüklüğü, sayı ve tarih çevirir.
 - **Çalıştır:** `F5` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin. Yanındaki ok (`Shift+F5`) diğer seçenekleri açar.
 - **Hata ayıklama:** Satır numarasına tıklayarak ya da `F9` ile breakpoint koy, `Ctrl+F5` ile başlat. Program durunca değişkenleri ve çağrı yığınını görürsün; `F5` sürdürür, `F10` sonraki satıra geçer, `F11` fonksiyonun içine girer. Python (debugpy), Go, C, C++ ve Rust (gdb 14 ya da lldb-dap), JavaScript ve TypeScript (js-debug), C# (netcoredbg), PHP (Xdebug), Ruby (rdbg), Zig (gdb), Java (java-debug) ve Godot'un GDScript'iyle çalışır.
 - **Hatırlatma notları:** `Shift+F1` açık dosyanın dili, işlemcisi ya da kütüphanesi için tek ekranlık not açar: yazmaçlar ve çağrı kuralları, biçimler, sık fonksiyonlar, hangi özelliğin hangi sürümde geldiği. İmleçteki sözcük seçili gelir, yazınca süzülür, `Enter` kopyalar. Projenin sürümünde olmayan satırlar soluk görünür. Notlar değiştirip ekleyebileceğin Markdown dosyalarıdır; dokuz arayüz dilinin hepsinde vardır. **Dosya → Temalar, diller ve notlar** seninkileri listeler; değiştirdiğin notu silince ilk hâli geri gelir.
@@ -101,7 +104,7 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Java ve Minecraft modları:** Fabric, NeoForge ve Forge projelerinde her yükleyicinin kendi çalıştırma seçeneği vardır. Kaydettiğin yöntem oyun kapanmadan işler. Hata ayıklarken Minecraft'ın kendi kodunda da adım atabilir, breakpoint koyabilirsin. `F12`, `fabric.mod.json`, mixin listesi ve erişim dosyalarındaki sınıf adlarını açar. yont, projenin Gradle'ının çalışabildiği JDK'yı seçer ve listede unutulan mixin'leri söyler.
 - **AI uyumluluğu:** `claude` ve `opencode` gibi komut satırı araçları yerleşik terminalde çalışır. Başka bir programın değiştirdiği satırlar işaretlenir ve parça parça geri alınabilir. Kaydetmediğin metnin üzerine yazılmaz.
 - **Bağlam grafı:** dosyaların birbirine neden bağlı olduğunu gösterir. `Alt+B` açık dosyanın ve komşularının özetini kopyalar. Varsa [graphify](https://github.com/Graphify-Labs/graphify) çıktısı da okunur.
-- **Görünüm:** 16 tema, küçük TOML dosyalarıyla kendi temaların (**Dosya → Temalar, diller ve notlar**) ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
+- **Görünüm:** 28 tema, küçük TOML dosyalarıyla kendi temaların (**Dosya → Temalar, diller ve notlar**) ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
 
 ## Güvenlik ve gizlilik
 

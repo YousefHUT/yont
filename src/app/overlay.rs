@@ -103,6 +103,8 @@ pub enum Ask {
     ThemeName,
     /// Yeni dil paketinin adı.
     PackName,
+    /// Ayarın yeni değeri.
+    Setting(&'static str),
     /// Yeni hızlı notun adı.
     NoteName,
     /// Hex'te aranacak metin ya da baytlar.
@@ -147,6 +149,8 @@ pub enum Overlay {
     Confirm(Confirm),
     /// Hatırlatma notu.
     Note(super::notes::View),
+    /// Ayarlar.
+    Settings(super::settings::View),
 }
 
 impl Picker {

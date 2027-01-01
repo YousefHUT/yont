@@ -59,10 +59,11 @@ yont -s work            # abre la sesión «work»
 | `F9` | Poner / quitar punto de interrupción |
 | `F6` | Cambiar de zona |
 | `Ctrl+B` | Mostrar / ocultar el panel lateral |
+| `Alt+Y` | Ajustes |
 | `F1` | Todos los atajos |
 | `Shift+F1` | Notas rápidas de este archivo |
 
-Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archivo → Abrir archivo de ajustes**).
+Los atajos siguen al editor micro y se cambian en los ajustes (**Archivo → Ajustes → Atajos**, `Alt+Y`).
 
 ## Capturas de pantalla
 
@@ -85,7 +86,9 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Editor:** 221 sintaxis, varios cursores, sangría y paréntesis automáticos, buscar y reemplazar, búsqueda en el proyecto, sangría por archivo y minimapa. El texto sin guardar se recupera tras un fallo.
 - **Teclas de Vim:** **Ver → Teclas de Vim** activa los modos Normal, Insert y Visual con operadores, objetos de texto, registros, `.`, `/` y comandos como `:w` y `:%s`. Desactivado por defecto; sin macros ni selección en bloque.
 - **Git:** estado, diferencias, preparar fragmentos sueltos, commit, ramas, pull y push.
-- **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas.
+- **Sesiones:** **Archivo → Guardar sesión** guarda con un nombre los espacios de trabajo, paneles y pestañas, y los actualiza mientras trabajas. **Archivo → Abrir sesión** (`Alt+L`) cambia entre ellas. La lista también crea, renombra (`F2`) y elimina sesiones.
+- **Panel del proyecto:** arrastra archivos para moverlos, con `Ctrl` se copian; también funcionan `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` y `F2`. `Ctrl+clic` y `Shift+↑↓` seleccionan varios, `Ctrl+Z` deshace la última operación y `/` filtra. Junto al nombre se ven los archivos sin guardar, los errores y el estado de Git.
+- **Ajustes y herramientas:** `Alt+Y` abre una ventana de ajustes con búsqueda, atajos incluidos; los cambios se aplican al instante. **Herramientas → Herramientas de texto** da formato a JSON y convierte Base64, URL, hashes, mayúsculas, números y fechas en la selección.
 - **Ejecutar:** `F5` o **▶** encuentra el proyecto del archivo abierto y muestra lo que se puede ejecutar: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker o el propio archivo. La elección se recuerda por proyecto; también puedes escribir tu comando o la ruta de la herramienta. La flecha de al lado (`Shift+F5`) abre las demás opciones.
 - **Depuración:** pulsa un número de línea o `F9` para poner un punto de interrupción e inicia con `Ctrl+F5`. Cuando el programa se detiene ves sus variables y la pila de llamadas; `F5` continúa, `F10` ejecuta la línea siguiente y `F11` entra en la llamada. Funciona con Python (debugpy), Go, C, C++ y Rust (gdb 14 o lldb-dap), JavaScript y TypeScript (js-debug), C# (netcoredbg), PHP (Xdebug), Ruby (rdbg), Zig (gdb), Java (java-debug) y GDScript de Godot.
 - **Notas rápidas:** `Shift+F1` abre un recordatorio de una pantalla para el lenguaje, procesador o biblioteca del archivo abierto: registros y reglas de llamada, formatos, funciones comunes y qué llegó en cada versión. La palabra bajo el cursor queda seleccionada, escribir filtra, `Enter` copia. Las líneas que no existen en la versión de tu proyecto aparecen atenuadas. Son archivos Markdown que puedes cambiar o añadir. Están en los nueve idiomas de la interfaz. **Archivo → Temas, lenguajes y notas** muestra las tuyas; al borrar una modificada vuelve la original.
@@ -101,7 +104,7 @@ Los atajos siguen al editor micro y se cambian en el archivo de ajustes (**Archi
 - **Java y mods de Minecraft:** los proyectos de Fabric, NeoForge y Forge tienen sus propias opciones de ejecución, una por cargador. Un método guardado se aplica sin cerrar el juego. Al depurar puedes avanzar paso a paso y poner puntos de interrupción en el código de Minecraft. `F12` sigue los nombres de clase en `fabric.mod.json`, las listas de mixins y los archivos de acceso. Yont elige un JDK compatible con el Gradle del proyecto y avisa de los mixins que faltan en la lista.
 - **Compatibilidad con IA:** herramientas de línea de comandos como `claude` y `opencode` funcionan en la terminal integrada. Las líneas cambiadas por otro programa se marcan y se pueden revertir por partes. Tu texto sin guardar nunca se sobrescribe.
 - **Grafo de contexto:** muestra por qué se relacionan los archivos. `Alt+B` copia un resumen del archivo actual y sus vecinos. También lee la salida de [graphify](https://github.com/Graphify-Labs/graphify) si existe.
-- **Aspecto:** 16 temas, tus propios temas como pequeños archivos TOML (**Archivo → Temas, lenguajes y notas**) y 9 idiomas (**Ver → Idioma**). Las ventanas verticales tienen dos tipos de menú: el botón **Menú** de abajo abre los paneles debajo del editor; con **Ver → Menú a pantalla completa** los abre el botón de arriba a la izquierda. Ambos se cierran al abrir o cambiar de pestaña.
+- **Aspecto:** 28 temas, tus propios temas como pequeños archivos TOML (**Archivo → Temas, lenguajes y notas**) y 9 idiomas (**Ver → Idioma**). Las ventanas verticales tienen dos tipos de menú: el botón **Menú** de abajo abre los paneles debajo del editor; con **Ver → Menú a pantalla completa** los abre el botón de arriba a la izquierda. Ambos se cierran al abrir o cambiar de pestaña.
 
 ## Seguridad y privacidad
 

@@ -145,6 +145,10 @@ impl App {
             }
             C::CloseWorkspace => self.ask_close(),
             C::OpenSession => self.session_menu(),
+            C::Settings => self.settings_open(),
+            C::TextTools => self.text_tools(),
+            C::FilterTree => self.filter_open(),
+            C::FileUndo => self.file_undo(),
             C::RenameSession => {
                 if let Some(n) = self.session.clone() {
                     self.act(Act::AskRenameSession(n));
@@ -509,7 +513,7 @@ impl App {
         match &mut self.overlay {
             Some(Overlay::Pick(p)) => return Some(&mut p.query),
             Some(Overlay::Prompt(p)) => return Some(&mut p.input),
-            Some(Overlay::Confirm(_) | Overlay::Note(_)) => return None,
+            Some(Overlay::Confirm(_) | Overlay::Note(_) | Overlay::Settings(_)) => return None,
             None => {}
         }
         match self.focus {
@@ -569,6 +573,10 @@ impl App {
         }
         if self.overlay.is_some() {
             return;
+        }
+        if self.focus == Focus::Sidebar && self.panel == Panel::Files && self.filer.filter.is_some()
+        {
+            return self.filter_edit(|q| q.push_str(s.lines().next().unwrap_or("")));
         }
         if self.focus == Focus::Editor
             && let Some(Tab::View(v)) = self.tab_mut()
@@ -636,6 +644,23 @@ impl App {
 
     /// Yeni terminal açar; `cmd` verilirse içinde çalıştırır.
     pub fn new_terminal(&mut self, cmd: Option<&str>) {
+        // Klasörsüz pencerede terminal, açık dosyanın yanında başlar.
+        let dir = self
+            .current_path()
+            .filter(|_| self.empty)
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| self.root.clone());
+        self.spawn_terminal(cmd, &dir);
+    }
+
+    /// Terminali verilen klasörde açar.
+    pub fn terminal_in(&mut self, dir: &Path) {
+        self.spawn_terminal(None, dir);
+        self.focus = Focus::Terminal;
+    }
+
+    /// Kabuğu klasörde başlatır; `cmd` varsa yazar.
+    fn spawn_terminal(&mut self, cmd: Option<&str>, dir: &Path) {
         if cmd.is_none() && self.python_offer_terminal() {
             return;
         }
@@ -646,13 +671,7 @@ impl App {
         } else {
             (10, 80)
         };
-        // Klasörsüz pencerede terminal, açık dosyanın yanında başlar.
-        let dir = self
-            .current_path()
-            .filter(|_| self.empty)
-            .and_then(|p| p.parent().map(Path::to_path_buf))
-            .unwrap_or_else(|| self.root.clone());
-        match Terminal::spawn(id, &shell, &[], &dir, &self.python_vars(), size, self.tx.clone()) {
+        match Terminal::spawn(id, &shell, &[], dir, &self.python_vars(), size, self.tx.clone()) {
             Ok(mut t) => {
                 t.set_colors(self.theme.fg, self.theme.deep);
                 if let Some(c) = cmd {
@@ -865,6 +884,9 @@ impl App {
             Act::NoteUse(insert) => self.note_use(insert),
             Act::NoteEdit => self.note_edit(),
             Act::NoteDelete => self.note_delete(),
+            Act::SettingsGroup(i) => self.settings_group(i),
+            Act::SettingsRow(i, by) => self.settings_row(i, by),
+            Act::TextTool(id) => self.text_tool(id),
             Act::NoteDocs => self.note_docs(),
             Act::SerialPort(p) => self.serial_speed(p),
             Act::SerialOpen(p, n) => self.serial_open(p, n),
@@ -1098,6 +1120,34 @@ impl App {
                 );
             }
             Act::Delete(p) => self.delete(&p),
+            Act::FilterClose => self.filter_close(),
+            Act::FileClip(cut) => self.file_clip(cut),
+            Act::FilePaste(dir) => self.file_paste(dir),
+            Act::FileDuplicate => self.file_duplicate(),
+            Act::Transfer(v, dir, cut, c) => self.transfer(v, dir, cut, c),
+            Act::AskDeletePicked => self.ask_delete_picked(),
+            Act::DeleteAll(v) => {
+                v.iter().for_each(|p| self.delete(p));
+                self.unmark();
+            }
+            Act::TerminalIn(d) => self.terminal_in(&d),
+            Act::ShowFolder(d) => self.open_external(&d),
+            Act::OpenBeside(p) => {
+                if self.panes.len() > 1 {
+                    self.pane = 1 - self.pane.min(1);
+                } else {
+                    self.panes.push(Pane { follow: true, ..Default::default() });
+                    self.pane = 1;
+                }
+                let back = self.pane;
+                if self.open(&p, None) && self.panes[back].tabs.is_empty() {
+                    // Dosya öbür bölmede zaten açıktı; burada da sekmesi olur.
+                    let id = self.current();
+                    self.pane = back;
+                    self.panes[back].tabs.extend(id.map(Tab::doc));
+                }
+                self.tidy_panes();
+            }
             Act::CopyText(s) => {
                 self.copy(&s);
                 self.say(Level::Good, s!("Kopyalandı", "Copied"));
@@ -1185,6 +1235,11 @@ impl App {
             Ask::PackName => self.new_pack(t),
             Ask::ThemeName => self.new_theme(t),
             Ask::NoteName => self.new_note(t),
+            Ask::Setting(n) => {
+                let v = toml::Value::String(t.into()).to_string();
+                self.setting_write(&[n, "kabuk"], (!t.is_empty()).then_some(v.as_str()));
+                self.settings_at(n);
+            }
             Ask::Vim => self.vim_command(t),
             Ask::PythonEnv(base) => self.python_create(base, t),
             Ask::PythonPath => {
@@ -1285,19 +1340,14 @@ impl App {
                         f!("Adlandırılamadı: {}", "Could not rename: {}", io_text(&e)),
                     );
                 }
-                for i in 0..self.docs.len() {
-                    let d = &mut self.docs[i];
-                    let Some(p) = d.d.path.clone().filter(|p| p.starts_with(&old)) else {
-                        continue;
-                    };
-                    let rest = p.strip_prefix(&old).unwrap();
-                    let np = if rest.as_os_str().is_empty() { new.clone() } else { new.join(rest) };
-                    d.d.remove_recovery();
-                    self.set_path(i, np);
+                self.relocate(&old, &new);
+                self.unmark();
+                self.files_changed();
+                if let Some(i) = self.tree.reveal(&new) {
+                    let l = self.lists.entry(Panel::Files).or_default();
+                    (l.sel, l.follow) = (i, true);
                 }
-                self.tree.refresh();
-                let _ = self.project.send(ProjectCmd::Rescan);
-                self.refresh_git();
+                self.renamed(old, new);
             }
             Ask::RenameSymbol => {
                 self.lsp_ask(Req2::Rename, t.into());
@@ -1315,8 +1365,8 @@ impl App {
             "{}\n\n{}\n{}\n",
             s!("yont kısayolları", "yont shortcuts"),
             s!(
-                "Tuşlar ayar dosyasından değişir (Dosya → Ayar dosyasını aç).",
-                "Keys can be changed in the settings file (File → Open settings file)."
+                "Tuşlar ayarlardan değişir (Dosya → Ayarlar → Kısayollar).",
+                "Keys can be changed in the settings (File → Settings → Shortcuts)."
             ),
             s!(
                 "Sağdaki ad, ayarda yazılan komut adıdır.",

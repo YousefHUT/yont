@@ -35,6 +35,7 @@ pub mod setup;
 pub mod syntax;
 pub mod terminal;
 pub mod text;
+pub mod textools;
 pub mod theme;
 pub mod vim;
 pub mod window;

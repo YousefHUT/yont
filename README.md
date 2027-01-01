@@ -59,10 +59,11 @@ yont -s work            # open the session named "work"
 | `F9` | Set / clear a breakpoint |
 | `F6` | Move between areas |
 | `Ctrl+B` | Show / hide the side panel |
+| `Alt+Y` | Settings |
 | `F1` | All shortcuts |
 | `Shift+F1` | Quick notes for this file |
 
-Shortcuts follow the micro editor and can be changed in the settings file (**File → Open settings file**).
+Shortcuts follow the micro editor and can be changed in the settings (**File → Settings → Shortcuts**, `Alt+Y`).
 
 ## Screenshots
 
@@ -85,7 +86,9 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Editor:** 221 syntaxes, multiple cursors, automatic indentation and brackets, find and replace, project search, per-file indentation, a minimap. Unsaved text is restored after a crash.
 - **Vim keys:** **View → Vim keys** turns on Normal, Insert and Visual modes with operators, text objects, registers, `.`, `/` and commands such as `:w` and `:%s`. Off by default; no macros or block selection.
 - **Git:** status, diff, staging single hunks, commit, branches, pull and push.
-- **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
+- **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them. The list also creates, renames (`F2`) and deletes sessions.
+- **Project panel:** drag files to move them, hold `Ctrl` to copy; `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` and `F2` work there too. `Ctrl+click` and `Shift+↑↓` select several files, `Ctrl+Z` undoes the last move or copy, `/` filters. Unsaved files, errors and Git state show next to the name.
+- **Settings and tools:** `Alt+Y` opens a searchable settings window, shortcuts included; every change applies at once. **Tools → Text tools** formats JSON and converts Base64, URLs, hashes, letter case, numbers and dates in the selection.
 - **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool. The arrow next to it (`Shift+F5`) opens the other options.
 - **Debugging:** click a line number or press `F9` to set a breakpoint, then start with `Ctrl+F5`. When the program stops you see its variables and call stack; `F5` continues, `F10` runs the next line, `F11` steps into a call. Works with Python (debugpy), Go, C, C++ and Rust (gdb 14 or lldb-dap), JavaScript and TypeScript (js-debug), C# (netcoredbg), PHP (Xdebug), Ruby (rdbg), Zig (gdb), Java (java-debug) and Godot's GDScript.
 - **Quick notes:** `Shift+F1` opens a one-screen reminder for the language, processor or library of the open file: registers and call rules, formats, common functions, and what came in which version. The word under the cursor is selected, typing filters, `Enter` copies. Lines your project's version does not have are dimmed. Notes are Markdown files you can change or add. They come in all nine interface languages. **File → Themes, languages and notes** lists yours; deleting a changed note brings back the original.
@@ -101,7 +104,7 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Java and Minecraft mods:** Fabric, NeoForge and Forge projects get their own run options, one per loader. A saved method applies without closing the game. While debugging you can step into and set breakpoints in Minecraft's own code. `F12` follows class names in `fabric.mod.json`, mixin lists and access files. Yont picks a JDK that the project's Gradle can run on and warns about mixins missing from the list.
 - **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
 - **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
-- **Look:** 16 themes, your own themes as small TOML files (**File → Themes, languages and notes**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
+- **Look:** 28 themes, your own themes as small TOML files (**File → Themes, languages and notes**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
 
 ## Security and privacy
 

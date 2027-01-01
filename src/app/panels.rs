@@ -24,6 +24,8 @@ pub struct RowItem {
     pub del: Option<Act>,
     /// Sağ tık menüsünün ilgili olduğu dosya.
     pub path: Option<PathBuf>,
+    /// Satırın zemini; yoksa panelinki.
+    pub bg: Option<Color>,
 }
 
 /// Geçen süre, ör. `5 dk`.
@@ -113,11 +115,12 @@ impl App {
                 s!("Tüm klasörleri kapat", "Collapse all folders"),
                 Act::Cmd(Command::CollapseAll),
             ),
+            ("⌕".into(), s!("Dosyaları süz", "Filter files"), Act::Cmd(Command::FilterTree)),
         ]
     }
 
     /// Yeni dosyanın oluşacağı klasör: ağaçta seçili olan, yoksa açık dosyanınki, yoksa kök.
-    fn new_dir(&self) -> PathBuf {
+    pub(super) fn new_dir(&self) -> PathBuf {
         let sel = self.lists.get(&Panel::Files).map_or(0, |l| l.sel);
         let row = self.tree.rows.get(sel).filter(|_| self.focus == super::Focus::Sidebar);
         let dir = match row {
@@ -202,6 +205,23 @@ impl App {
         }
         let t = &self.theme;
         let cur = self.current_path();
+        let fl = &self.filer;
+        let found = fl.filter.as_ref().is_some_and(|q| !q.trim().is_empty());
+        if found && self.tree.rows.is_empty() {
+            return vec![self.note(s!("Eşleşme yok", "No matches"))];
+        }
+        let dirty: std::collections::HashSet<&Path> = self
+            .docs
+            .iter()
+            .filter(|d| d.d.is_dirty())
+            .filter_map(|d| d.d.path.as_deref())
+            .collect();
+        let errors = |p: &Path| {
+            self.problems.get(p).map_or(0, |v| v.iter().filter(|d| d.severity == 1).count())
+        };
+        let cut = |p: &Path| {
+            fl.clip.as_ref().is_some_and(|(v, c)| *c && v.iter().any(|x| p.starts_with(x)))
+        };
         // Klasör, içindeki değişikliğin rengini taşır.
         let mut dirs: std::collections::HashSet<&Path> = Default::default();
         for p in self.git_letters.keys() {
@@ -222,18 +242,35 @@ impl App {
                 if cur.as_deref() == Some(&r.path) {
                     st = st.add_modifier(Modifier::BOLD);
                 }
+                if cut(&r.path) {
+                    st = st.fg(t.faint).add_modifier(Modifier::ITALIC);
+                }
                 let mark = if r.dir { if r.open { "▾ " } else { "▸ " } } else { "  " };
+                // Git harfinin solunda kaydedilmemiş dosyanın ve hataların işareti durur.
+                let mut right = Vec::new();
+                let e = if r.dir { 0 } else { errors(&r.path) };
+                if e > 0 {
+                    right.push((format!("{e} "), Style::new().fg(t.red), Act::None));
+                }
+                if dirty.contains(r.path.as_path()) {
+                    right.push(("● ".into(), Style::new().fg(t.accent), Act::None));
+                }
+                right.extend(
+                    l.map(|c| (format!("{c} "), Style::new().fg(self.letter_color(c)), Act::None)),
+                );
+                let mut left = vec![
+                    (format!("{}{mark}", "  ".repeat(r.depth)), Style::new().fg(t.dim)),
+                    (r.name.clone(), st),
+                ];
+                if found && let Some(d) = r.path.parent() {
+                    left.push((format!("  {}", self.rel(d)), Style::new().fg(t.faint)));
+                }
+                let over = fl.over.as_ref().is_some_and(|d| r.path.starts_with(d));
+                let bg = (over || fl.marked.contains(&r.path)).then_some(t.select);
                 RowItem {
-                    left: vec![
-                        (format!("{}{mark}", "  ".repeat(r.depth)), Style::new().fg(t.dim)),
-                        (r.name.clone(), st),
-                    ],
-                    right: l
-                        .map(|c| {
-                            (format!("{c} "), Style::new().fg(self.letter_color(c)), Act::None)
-                        })
-                        .into_iter()
-                        .collect(),
+                    left,
+                    right,
+                    bg,
                     act: Some(if r.dir {
                         Act::ToggleDir(r.path.clone())
                     } else {
@@ -462,6 +499,7 @@ impl App {
                 alt: Some(toggle),
                 del: (!staged).then(|| Act::AskDiscard(e.path.clone())),
                 path: Some(g.top.join(&e.path)),
+                bg: None,
             }
         };
         let staged: Vec<_> = g.entries.iter().filter(|e| e.staged()).collect();
@@ -625,7 +663,7 @@ impl App {
                 act: Some(Act::ShowChange(c.path.clone())),
                 alt: Some(Act::Seen(c.path.clone())),
                 path: Some(c.path.clone()),
-                del: None,
+                ..Default::default()
             }
         }));
         v
@@ -683,21 +721,10 @@ impl App {
 
     /// Satırın sağ tık menüsü.
     pub fn row_menu(&self, r: &RowItem) -> Vec<Item> {
-        let mut v = Vec::new();
-        let dir = match &r.path {
-            Some(p) if p.is_dir() => p.clone(),
-            Some(p) => p.parent().unwrap_or(&self.root).to_path_buf(),
-            None => self.root.clone(),
-        };
-        if self.panel == Panel::Files {
-            v.push(Item::new(s!("Yeni dosya…", "New file…"), "", Act::NewFileIn(dir.clone())));
-            v.push(Item::new(s!("Yeni klasör…", "New folder…"), "", Act::NewDirIn(dir)));
-            v.push(Item::new(
-                s!("Gizlileri göster / sakla", "Show / hide hidden files"),
-                "",
-                Act::Cmd(Command::ToggleHidden),
-            ));
+        if self.panel == Panel::Files && !self.empty {
+            return self.file_menu(r.path.as_deref());
         }
+        let mut v = Vec::new();
         if let Some(p) = &r.path {
             let rel = self.rel(p);
             if p.is_file() {
@@ -714,14 +741,92 @@ impl App {
                 ));
             }
             v.push(Item::new(s!("Yolu kopyala", "Copy path"), "", Act::CopyText(rel)));
-            if self.panel == Panel::Files {
+        }
+        v
+    }
+
+    /// Ağacın sağ tık menüsü; `p` yoksa boş yere basılmıştır.
+    fn file_menu(&self, p: Option<&Path>) -> Vec<Item> {
+        let sep = || Item::new(super::menus::SEPARATOR, "", Act::None);
+        let dir = match p {
+            Some(p) if p.is_dir() => p.to_path_buf(),
+            Some(p) => p.parent().unwrap_or(&self.root).to_path_buf(),
+            None => self.root.clone(),
+        };
+        let n = self.picked().len().max(1);
+        let many = p.is_some() && n > 1;
+        let mut v = Vec::new();
+        if let Some(p) = p.filter(|p| p.is_file() && !many) {
+            v.push(Item::new(s!("Aç", "Open"), "Enter", Act::Open(p.into(), None)));
+            v.push(Item::new(
+                s!("Yan bölmede aç", "Open in the other pane"),
+                "",
+                Act::OpenBeside(p.into()),
+            ));
+            v.push(sep());
+        }
+        if !many {
+            v.push(Item::new(s!("Yeni dosya…", "New file…"), "", Act::NewFileIn(dir.clone())));
+            v.push(Item::new(s!("Yeni klasör…", "New folder…"), "", Act::NewDirIn(dir.clone())));
+            v.push(sep());
+        }
+        if p.is_some() {
+            let of = |one: &str| if many { format!("{one} ({n})") } else { one.into() };
+            v.push(Item::new(of(s!("Kes", "Cut")), "Ctrl+X", Act::FileClip(true)));
+            v.push(Item::new(of(s!("Kopyala", "Copy")), "Ctrl+C", Act::FileClip(false)));
+        }
+        if self.filer.clip.is_some() {
+            v.push(Item::new(s!("Yapıştır", "Paste"), "Ctrl+V", Act::FilePaste(dir.clone())));
+        }
+        if let Some(p) = p {
+            v.push(Item::new(s!("Çoğalt", "Duplicate"), "Ctrl+D", Act::FileDuplicate));
+            if !many {
                 v.push(Item::new(
                     s!("Yeniden adlandır…", "Rename…"),
-                    "",
-                    Act::RenamePath(p.clone()),
+                    "F2",
+                    Act::RenamePath(p.into()),
                 ));
-                v.push(Item::new(s!("Sil…", "Delete…"), "", Act::AskDelete(p.clone())));
             }
+            v.push(Item::new(s!("Sil…", "Delete…"), "Delete", Act::AskDeletePicked));
+            v.push(sep());
+            if !many {
+                let rel = self.rel(p);
+                v.push(Item::new(s!("Yolu kopyala", "Copy path"), "", Act::CopyText(rel.clone())));
+                v.push(Item::new(
+                    s!("Tam yolu kopyala", "Copy full path"),
+                    "",
+                    Act::CopyText(p.display().to_string()),
+                ));
+                if p.is_file() {
+                    v.push(Item::new(
+                        s!("AI bağlamını kopyala", "Copy AI context"),
+                        "",
+                        Act::ContextOf(rel.clone(), false),
+                    ));
+                    v.push(Item::new(
+                        s!("AI bağlamını terminale yapıştır", "Paste AI context into terminal"),
+                        "",
+                        Act::ContextOf(rel, true),
+                    ));
+                }
+            }
+        }
+        if !many {
+            v.push(Item::new(
+                s!("Burada terminal aç", "Open terminal here"),
+                "",
+                Act::TerminalIn(dir.clone()),
+            ));
+            v.push(Item::new(
+                s!("Dosya yöneticisinde göster", "Show in file manager"),
+                "",
+                Act::ShowFolder(dir),
+            ));
+            v.push(Item::new(
+                s!("Gizlileri göster / sakla", "Show / hide hidden files"),
+                "",
+                Act::Cmd(Command::ToggleHidden),
+            ));
         }
         v
     }

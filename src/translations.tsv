@@ -1,5 +1,109 @@
 // English	Deutsch	Español	Français	Português (Brasil)	Русский	简体中文	日本語
 // Columns are separated by tabs. Write line breaks as \n and keep {placeholders} unchanged.
++ New session…	+ Neue Sitzung…	+ Nueva sesión…	+ Nouvelle session…	+ Nova sessão…	+ Новый сеанс…	+ 新建会话…	+ 新しいセッション…
+A folder cannot be moved or copied into itself	Ein Ordner kann nicht in sich selbst verschoben oder kopiert werden	No se puede mover ni copiar una carpeta dentro de sí misma	Impossible de déplacer ou copier un dossier dans lui-même	Não é possível mover ou copiar uma pasta para dentro dela mesma	Нельзя переместить или скопировать папку саму в себя	无法将文件夹移动或复制到其自身中	フォルダーを自分自身の中に移動またはコピーできません
+A small view of the file on the right	Kleine Dateiansicht am rechten Rand	Vista en miniatura del archivo a la derecha	Vue réduite du fichier sur la droite	Pequena visualização do arquivo à direita	Миниатюрный вид файла справа	右侧的文件缩略视图	右側にファイルの縮小表示を表示
+AI context limit	KI-Kontextlimit	Límite de contexto de IA	Limite de contexte IA	Limite de contexto de IA	Лимит контекста ИИ	AI 上下文限制	AI コンテキスト上限
+Approximate size of the copied context	Ungefähre Größe des kopierten Kontexts	Tamaño aproximado del contexto copiado	Taille approximative du contexte copié	Tamanho aproximado do contexto copiado	Примерный размер скопированного контекста	复制上下文的大致大小	コピーされるコンテキストのおおよそのサイズ
+Background	Hintergrund	Fondo	Arrière-plan	Fundo	Фон	背景	背景
+Base64: decode	Base64: dekodieren	Base64: decodificar	Base64 : décoder	Base64: decodificar	Base64: декодировать	Base64: 解码	Base64: デコード
+Base64: encode	Base64: kodieren	Base64: codificar	Base64 : encoder	Base64: codificar	Base64: кодировать	Base64: 编码	Base64: エンコード
+Browse with ← →; colors change at once	Mit ← → wechseln; Farben ändern sich sofort	Navega con ← →; los colores cambian al instante	Parcourez avec ← → ; les couleurs changent aussitôt	Navegue com ← →; as cores mudam na hora	Переключайте ← →; цвета меняются сразу	使用 ← → 浏览；颜色立即生效	← → で切り替え。色はすぐに反映されます
+Choose a key with Ctrl or Alt, or an F key	Taste mit Ctrl oder Alt oder eine F-Taste wählen	Elige una tecla con Ctrl o Alt, o una tecla F	Choisissez une touche avec Ctrl ou Alt, ou une touche F	Escolha uma tecla com Ctrl ou Alt, ou uma tecla F	Выберите клавишу с Ctrl или Alt либо клавишу F	选择带 Ctrl 或 Alt 的组合键，或 F 功能键	Ctrl または Alt との組み合わせ、または F キーを選択
+Close brackets and quotes	Klammern und Anführungszeichen schließen	Cerrar corchetes y comillas	Fermer les parenthèses et guillemets	Fechar colchetes e aspas	Закрывать скобки и кавычки	自动闭合括号和引号	括弧と引用符を自動で閉じる
+Completion servers stop after this many idle minutes; 0 keeps them	Vervollständigungsserver stoppen nach so vielen Minuten Leerlauf; 0 behält sie	Los servidores de completado se detienen tras estos minutos de inactividad; 0 los mantiene	Les serveurs de complétion s'arrêtent après ce nombre de minutes d'inactivité ; 0 les conserve	Servidores de autocompletar param após estes minutos de inatividade; 0 os mantém ativos	Серверы автодополнения останавливаются после стольких минут простоя; 0 — не останавливать	补全服务器在空闲此分钟数后停止；0 表示保持运行	この分数アイドル状態が続くと補完サーバーを停止します。0 で維持
+Copied {n} to {place} · Ctrl+Z undoes	{n} nach {place} kopiert · Ctrl+Z macht rückgängig	Copiado {n} a {place} · Ctrl+Z deshace	{n} copié vers {place} · Ctrl+Z annule	{n} copiado para {place} · Ctrl+Z desfaz	Скопировано {n} в {place} · Ctrl+Z отменяет	已将 {n} 复制到 {place} · Ctrl+Z 撤销	{n} を {place} にコピーしました · Ctrl+Z で元に戻す
+Copy full path	Vollständigen Pfad kopieren	Copiar ruta completa	Copier le chemin complet	Copiar caminho completo	Копировать полный путь	复制完整路径	完全なパスをコピー
+Copy or cut a file first	Kopiere oder schneide zuerst eine Datei aus	Copia o corta un archivo primero	Copiez ou coupez d'abord un fichier	Copie ou recorte um arquivo primeiro	Сначала скопируйте или вырежьте файл	请先复制或剪切文件	先にファイルをコピーまたは切り取りしてください
+Could not finish: {e}	Konnte nicht abgeschlossen werden: {e}	No se pudo completar: {e}	Impossible de terminer : {e}	Não foi possível concluir: {e}	Не удалось завершить: {e}	无法完成：{e}	完了できませんでした: {e}
+Could not undo: {e}	Konnte nicht rückgängig gemacht werden: {e}	No se pudo deshacer: {e}	Impossible d'annuler : {e}	Não foi possível desfazer: {e}	Не удалось отменить: {e}	无法撤销：{e}	元に戻せませんでした: {e}
+Delete {n} items permanently? This cannot be undone.	{n} Elemente dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.	¿Eliminar {n} elementos permanentemente? Esta acción no se puede deshacer.	Supprimer définitivement {n} éléments ? Cette action est irréversible.	Excluir {n} itens permanentemente? Isso não pode ser desfeito.	Удалить навсегда {n} элементов? Это действие нельзя отменить.	永久删除 {n} 个项目？此操作无法撤销。	{n} 個の項目を完全に削除しますか？この操作は元に戻せません。
+Duplicate	Duplizieren	Duplicar	Dupliquer	Duplicar	Дублировать	创建副本	複製
+Editing	Bearbeitung	Edición	Édition	Edição	Редактирование	编辑	編集
+Empty	Leer	Vacío	Vide	Vazio	Пусто	空	空
+Enter changes · ← → adjusts · Tab section · Delete default	Enter ändert · ← → passt an · Tab Bereich · Entf Standard	Enter cambia · ← → ajusta · Tab sección · Supr predeterminado	Enter modifie · ← → ajuste · Tab section · Suppr défaut	Enter altera · ← → ajusta · Tab seção · Delete padrão	Enter изменить · ← → настроить · Tab раздел · Delete по умолчанию	Enter 修改 · ← → 调整 · Tab 切换分组 · Delete 恢复默认	Enter で変更 · ← → で調整 · Tab でセクション · Delete で既定値
+Everything here is stored there; indentation by language is set there too	Alles hier wird dort gespeichert; die Einrückung pro Sprache wird dort ebenfalls festgelegt	Todo lo de aquí se guarda allí; la sangría por lenguaje también se configura allí	Tout ce qui est ici y est enregistré ; l'indentation par langage s'y définit aussi	Tudo daqui fica salvo lá; a indentação por linguagem também é definida lá	Всё отсюда хранится там; отступы по языкам тоже задаются там	此处的所有设置都保存在该处；各语言的缩进也在那里设置	ここの設定はすべてそこに保存されます。言語ごとのインデントもそこで設定します
+File operation undone	Dateiaktion rückgängig gemacht	Operación de archivo deshecha	Opération sur fichier annulée	Operação de arquivo desfeita	Файловая операция отменена	已撤销文件操作	ファイル操作を元に戻しました
+Filter files	Dateien filtern	Filtrar archivos	Filtrer les fichiers	Filtrar arquivos	Фильтровать файлы	筛选文件	ファイルを絞り込む
+Filter the project tree	Projektbaum filtern	Filtrar el árbol del proyecto	Filtrer l'arborescence du projet	Filtrar a árvore do projeto	Фильтровать дерево проекта	筛选项目树	プロジェクトツリーを絞り込む
+Filter · F2 renames · Delete removes	Filtern · F2 benennt um · Entf löscht	Filtrar · F2 renombra · Supr elimina	Filtrer · F2 renomme · Suppr supprime	Filtrar · F2 renomeia · Delete exclui	Фильтр · F2 переименовывает · Delete удаляет	筛选 · F2 重命名 · Delete 删除	絞り込み · F2 で名前変更 · Delete で削除
+Fix structure on save	Struktur beim Speichern korrigieren	Corregir estructura al guardar	Corriger la structure à l'enregistrement	Corrigir estrutura ao salvar	Исправлять структуру при сохранении	保存时修复结构	保存時に構造を修正
+Full-screen menu	Vollbildmenü	Menú a pantalla completa	Menu plein écran	Menu em tela cheia	Полноэкранное меню	全屏菜单	全画面メニュー
+In a tall window panels open full screen instead of at the bottom	In einem hohen Fenster öffnen Panels im Vollbild statt unten	En una ventana alta, los paneles se abren a pantalla completa en lugar de abajo	Dans une fenêtre haute, les panneaux s'ouvrent en plein écran plutôt qu'en bas	Em uma janela alta, os painéis abrem em tela cheia em vez de na parte inferior	В высоком окне панели открываются на весь экран вместо нижней части	在较高的窗口中，面板会全屏打开而非在底部打开	縦長のウィンドウではパネルを下部ではなく全画面で開きます
+Indent guides	Einzugslinien	Guías de sangría	Guides d'indentation	Guias de indentação	Направляющие отступов	缩进参考线	インデントガイド
+Interface language	Oberflächensprache	Idioma de la interfaz	Langue de l'interface	Idioma da interface	Язык интерфейса	界面语言	インターフェース言語
+invalid Base64	ungültiges Base64	Base64 no válido	Base64 invalide	Base64 inválido	некорректный Base64	无效的 Base64	無効な Base64
+JSON: indent	JSON: einrücken	JSON: indentar	JSON : indenter	JSON: indentar	JSON: с отступами	JSON: 缩进	JSON: インデント
+JSON: one line	JSON: eine Zeile	JSON: una línea	JSON : une ligne	JSON: uma linha	JSON: в одну строку	JSON: 单行	JSON: 1行
+Keep both	Beide behalten	Conservar ambos	Garder les deux	Manter ambos	Оставить оба	保留两者	両方残す
+Leave empty to use the system shell	Leer lassen, um die System-Shell zu verwenden	Déjalo vacío para usar el shell del sistema	Laissez vide pour utiliser le shell système	Deixe vazio para usar o shell do sistema	Оставьте пустым для системной оболочки	留空以使用系统 Shell	空欄にするとシステムのシェルを使用します
+Legacy Backspace	Legacy-Backspace	Backspace heredado	Backspace hérité	Backspace legado	Устаревший Backspace	传统 Backspace	レガシー Backspace
+Line numbers	Zeilennummern	Números de línea	Numéros de ligne	Números de linha	Номера строк	行号	行番号
+Lines: remove duplicates	Zeilen: Duplikate entfernen	Líneas: eliminar duplicados	Lignes : supprimer les doublons	Linhas: remover duplicatas	Строки: удалить дубликаты	行: 删除重复行	行: 重複を削除
+Lines: reverse	Zeilen: umkehren	Líneas: invertir	Lignes : inverser	Linhas: inverter	Строки: обратить порядок	行: 反转	行: 逆順にする
+Lines: sort	Zeilen: sortieren	Líneas: ordenar	Lignes : trier	Linhas: ordenar	Строки: сортировать	行: 排序	行: 並べ替え
+lower case	kleinbuchstaben	minúsculas	minuscules	minúsculas	нижний регистр	全部小写	小文字
+min	Min.	min	min	min	мин	分钟	分
+Move {n} items to the trash?	{n} Elemente in den Papierkorb verschieben?	¿Mover {n} elementos a la papelera?	Déplacer {n} éléments vers la corbeille ?	Mover {n} itens para a lixeira?	Переместить {n} элементов в корзину?	将 {n} 个项目移到回收站？	{n} 個の項目をゴミ箱に移動しますか？
+Moved {n} to {place} · Ctrl+Z undoes	{n} nach {place} verschoben · Ctrl+Z macht rückgängig	Movido {n} a {place} · Ctrl+Z deshace	{n} déplacé vers {place} · Ctrl+Z annule	{n} movido para {place} · Ctrl+Z desfaz	Перемещено {n} в {place} · Ctrl+Z отменяет	已将 {n} 移动到 {place} · Ctrl+Z 撤销	{n} を {place} に移動しました · Ctrl+Z で元に戻す
+New session	Neue Sitzung	Nueva sesión	Nouvelle session	Nova sessão	Новый сеанс	新建会话	新しいセッション
+New session name	Name der neuen Sitzung	Nombre de la nueva sesión	Nom de la nouvelle session	Nome da nova sessão	Название нового сеанса	新会话名称	新しいセッション名
+No file operation to undo	Keine Dateiaktion zum Rückgängigmachen	No hay ninguna operación de archivo para deshacer	Aucune opération sur fichier à annuler	Nenhuma operação de arquivo para desfazer	Нет файловых операций для отмены	没有可撤销的文件操作	元に戻すファイル操作はありません
+no trash: {}	kein Papierkorb: {}	sin papelera: {}	pas de corbeille : {}	sem lixeira: {}	нет корзины: {}	无回收站: {}	ゴミ箱なし: {}
+Normal, Insert and Visual modes	Normal-, Insert- und Visual-Modus	Modos Normal, Insert y Visual	Modes Normal, Insert et Visual	Modos Normal, Insert e Visual	Режимы Normal, Insert и Visual	Normal、Insert 和 Visual 模式	Normal、Insert、Visual モード
+not a number	keine Zahl	no es un número	pas un nombre	não é um número	не число	不是数字	数値ではありません
+not a number or a date	keine Zahl und kein Datum	no es un número ni una fecha	ni un nombre ni une date	não é um número nem uma data	не число и не дата	不是数字或日期	数値でも日付でもありません
+Nothing to change	Nichts zu ändern	Nada que cambiar	Rien à modifier	Nada para alterar	Нечего изменять	无需更改	変更する項目はありません
+Number: decimal ↔ hex	Zahl: dezimal ↔ hex	Número: decimal ↔ hex	Nombre : décimal ↔ hex	Número: decimal ↔ hex	Число: десятичное ↔ hex	数字: 十进制 ↔ 十六进制	数値: 10進数 ↔ 16進数
+Numbers to the left of the text	Nummern links neben dem Text	Números a la izquierda del texto	Numéros à gauche du texte	Números à esquerda do texto	Номера слева от текста	文本左侧的行号	テキストの左側に番号を表示
+Open a file first	Öffne zuerst eine Datei	Abre un archivo primero	Ouvrez d'abord un fichier	Abra um arquivo primeiro	Сначала откройте файл	请先打开一个文件	先にファイルを開いてください
+Open folders	Offene Ordner	Carpetas abiertas	Dossiers ouverts	Pastas abertas	Открытые папки	打开的文件夹	開いているフォルダー
+Open in the other pane	Im anderen Bereich öffnen	Abrir en la otra división	Ouvrir dans l'autre volet	Abrir na outra divisão	Открыть в другой области	在另一窗格中打开	もう一方のペインで開く
+Open terminal here	Terminal hier öffnen	Abrir terminal aquí	Ouvrir un terminal ici	Abrir terminal aqui	Открыть терминал здесь	在此处打开终端	ここでターミナルを開く
+press a key…	Taste drücken…	pulsa una tecla…	appuyez sur une touche…	pressione uma tecla…	нажмите клавишу…	请按任意键…	キーを押してください…
+Press Enter, then the new key; Delete restores the default	Enter drücken, dann die neue Taste; Entf stellt den Standard wieder her	Pulsa Enter y luego la nueva tecla; Supr restaura el valor predeterminado	Appuyez sur Enter, puis sur la nouvelle touche ; Suppr rétablit la valeur par défaut	Pressione Enter e depois a nova tecla; Delete restaura o padrão	Нажмите Enter, затем новую клавишу; Delete сбрасывает по умолчанию	按 Enter，然后按新按键；Delete 恢复默认	Enter を押してから新しいキーを押す。Delete で既定値に戻す
+Program that runs in the terminal panel	Programm, das im Terminal-Panel läuft	Programa que se ejecuta en el panel de terminal	Programme exécuté dans le panneau du terminal	Programa executado no painel do terminal	Программа, запускаемая на панели терминала	在终端面板中运行的程序	ターミナルパネルで実行するプログラム
+Rename session…	Sitzung umbenennen…	Renombrar sesión…	Renommer la session…	Renomear sessão…	Переименовать сеанс…	重命名会话…	セッション名を変更…
+Repairs indentation and braces	Korrigiert Einrückung und Klammern	Corrige la sangría y las llaves	Corrige l'indentation et les accolades	Corrige indentação e chaves	Исправляет отступы и фигурные скобки	修复缩进和大括号	インデントと波括弧を修正
+Server sleep	Server-Ruhezustand	Reposo del servidor	Mise en veille du serveur	Suspensão do servidor	Спящий режим сервера	服务器休眠	サーバーのスリープ
+Servers downloaded by Yont	Von Yont heruntergeladene Server	Servidores descargados por Yont	Serveurs téléchargés par Yont	Servidores baixados pelo Yont	Серверы, загруженные Yont	由 Yont 下载的服务器	Yont がダウンロードしたサーバー
+Session: {new}	Sitzung: {new}	Sesión: {new}	Session : {new}	Sessão: {new}	Сеанс: {new}	会话:{new}	セッション: {new}
+Settings	Einstellungen	Ajustes	Réglages	Configurações	Настройки	设置	設定
+Settings…	Einstellungen…	Ajustes…	Réglages…	Configurações…	Настройки…	设置…	設定…
+SHA-256 hash	SHA-256-Hash	Hash SHA-256	Hachage SHA-256	Hash SHA-256	Хеш SHA-256	SHA-256 哈希	SHA-256 ハッシュ
+Shell	Shell	Shell	Shell	Shell	Оболочка	Shell	シェル
+Shortcuts	Tastenkombinationen	Atajos	Raccourcis	Atalhos	Сочетания клавиш	快捷键	ショートカット
+Show in file manager	Im Dateimanager anzeigen	Mostrar en el gestor de archivos	Afficher dans le gestionnaire de fichiers	Mostrar no gerenciador de arquivos	Показать в файловом менеджере	在文件管理器中显示	ファイルマネージャーで表示
+system	System	sistema	système	sistema	система	系统	システム
+Text tools · selection	Textwerkzeuge · Auswahl	Herramientas de texto · selección	Outils de texte · sélection	Ferramentas de texto · seleção	Инструменты для текста · выделение	文本工具 · 选中内容	テキストツール · 選択範囲
+Text tools · whole file	Textwerkzeuge · ganze Datei	Herramientas de texto · archivo completo	Outils de texte · fichier entier	Ferramentas de texto · arquivo inteiro	Инструменты для текста · весь файл	文本工具 · 整个文件	テキストツール · ファイル全体
+Text tools…	Textwerkzeuge…	Herramientas de texto…	Outils de texte…	Ferramentas de texto…	Инструменты для текста…	文本工具…	テキストツール…
+The current session is kept as it is	Die aktuelle Sitzung bleibt unverändert	La sesión actual se mantiene como está	La session actuelle est conservée telle quelle	A sessão atual é mantida como está	Текущий сеанс останется без изменений	当前会话保持不变	現在のセッションはそのまま保持されます
+the result is not text	das Ergebnis ist kein Text	el resultado no es texto	le résultat n'est pas du texte	o resultado não é texto	результат не является текстом	结果不是文本	結果がテキストではありません
+The settings file is open and not saved; save it first	Die Einstellungsdatei ist geöffnet und nicht gespeichert; speichere sie zuerst	El archivo de ajustes está abierto y sin guardar; guárdalo primero	Le fichier de réglages est ouvert et non enregistré ; enregistrez-le d'abord	O arquivo de configurações está aberto e não salvo; salve-o primeiro	Файл параметров открыт и не сохранён; сначала сохраните его	设置文件已打开但未保存；请先保存	設定ファイルが開かれており未保存です。先に保存してください
+The target already has {} items with the same name:\n{}\nReplaced ones go to the trash.	Das Ziel enthält bereits {} Elemente mit demselben Namen:\n{}\nErsetzte landen im Papierkorb.	El destino ya tiene {} elementos con el mismo nombre:\n{}\nLos reemplazados van a la papelera.	La cible contient déjà {} éléments portant le même nom :\n{}\nLes éléments remplacés vont à la corbeille.	O destino já tem {} itens com o mesmo nome:\n{}\nOs substituídos vão para a lixeira.	В папке назначения уже есть {} элементов с таким же именем:\n{}\nЗаменённые отправятся в корзину.	目标位置已有 {} 个同名项目:\n{}\n被替换的项目会移至回收站。	移動先には同じ名前の項目がすでに {} 件あります:\n{}\n置き換えられた項目はゴミ箱へ移動します。
+There is already a session named {n}.	Es gibt bereits eine Sitzung namens {n}.	Ya existe una sesión llamada {n}.	Il existe déjà une session nommée {n}.	Já existe uma sessão chamada {n}.	Сеанс с именем {n} уже существует.	已存在名为 {n} 的会话。	{n} という名前のセッションはすでにあります。
+Tools	Werkzeuge	Herramientas	Outils	Ferramentas	Инструменты	工具	ツール
+Turn on if Backspace deletes whole words	Aktivieren, wenn Backspace ganze Wörter löscht	Actívalo si Backspace borra palabras enteras	Activez si Backspace supprime des mots entiers	Ative se Backspace apagar palavras inteiras	Включите, если Backspace удаляет целые слова	如果 Backspace 会删除整个单词，请开启	Backspace で単語ごと削除される場合にオンにします
+Type a file name	Dateinamen eingeben	Escribe un nombre de archivo	Saisissez un nom de fichier	Digite um nome de arquivo	Введите имя файла	输入文件名	ファイル名を入力
+Type to search	Zum Suchen tippen	Escribe para buscar	Tapez pour rechercher	Digite para pesquisar	Введите для поиска	输入以搜索	入力して検索
+Typing the opening one adds the closing one	Tippen der öffnenden fügt die schließende hinzu	Al escribir el de apertura se añade el de cierre	Saisir le caractère ouvrant ajoute le fermant	Digitar o de abertura adiciona o de fechamento	Ввод открывающего символа добавляет закрывающий	输入左半符号时自动补全右半符号	開始記号を入力すると終了記号を自動追加
+Undo the last file operation	Letzte Dateiaktion rückgängig machen	Deshacer la última operación de archivo	Annuler la dernière opération sur les fichiers	Desfazer a última operação de arquivo	Отменить последнюю файловую операцию	撤销上次文件操作	最後のファイル操作を元に戻す
+Unix time ↔ date (UTC)	Unix-Zeit ↔ Datum (UTC)	Tiempo Unix ↔ fecha (UTC)	Heure Unix ↔ date (UTC)	Tempo Unix ↔ data (UTC)	Время Unix ↔ дата (UTC)	Unix 时间 ↔ 日期 (UTC)	Unix 時刻 ↔ 日時 (UTC)
+UPPER CASE	GROSSBUCHSTABEN	MAYÚSCULAS	MAJUSCULES	MAIÚSCULAS	ВЕРХНИЙ РЕГИСТР	全部大写	大文字
+URL: decode	URL: dekodieren	URL: decodificar	URL : décoder	URL: decodificar	URL: декодировать	URL: 解码	URL: デコード
+URL: encode	URL: kodieren	URL: codificar	URL : encoder	URL: codificar	URL: кодировать	URL: 编码	URL: エンコード
+Vertical lines in nested blocks	Vertikale Linien in verschachtelten Blöcken	Líneas verticales en bloques anidados	Lignes verticales dans les blocs imbriqués	Linhas verticais em blocos aninhados	Вертикальные линии во вложенных блоках	嵌套块中的竖线	ネストされたブロックの縦線
+What should {name} start with?	Womit soll {name} beginnen?	¿Con qué debe empezar {name}?	Avec quoi {name} doit-il commencer ?	Com o que {name} deve começar?	С чего должен начинаться {name}?	{name} 应从什么开始？	{name} は何から始めますか？
+Your own themes, language packs and notes	Deine eigenen Designs, Sprachpakete und Notizen	Tus propios temas, paquetes de lenguaje y notas	Vos propres thèmes, packs de langage et notes	Seus próprios temas, pacotes de linguagem e notas	Ваши собственные темы, языковые пакеты и заметки	您自己的主题、语言包和笔记	独自のテーマ、言語パック、メモ
+{k} no longer does: {o}	{k} führt nicht mehr aus: {o}	{k} ya no hace: {o}	{k} n'exécute plus : {o}	{k} não faz mais: {o}	{k} больше не выполняет: {o}	{k} 不再执行: {o}	{k} の割り当てを解除: {o}
+{n} items	{n} Elemente	{n} elementos	{n} éléments	{n} itens	{n} элементов	{n} 项	{n} 件
+{what} copied; select a folder and paste	{what} kopiert; Ordner wählen und einfügen	{what} copiado; selecciona una carpeta y pega	{what} copié ; sélectionnez un dossier et collez	{what} copiado; selecione uma pasta e cole	{what} скопировано; выберите папку и вставьте	已复制 {what}；选择文件夹并粘贴	{what} をコピーしました。フォルダーを選択して貼り付けてください
+{what} cut; select a folder and paste	{what} ausgeschnitten; Ordner wählen und einfügen	{what} cortado; selecciona una carpeta y pega	{what} coupé ; sélectionnez un dossier et collez	{what} recortado; selecione uma pasta e cole	{what} вырезано; выберите папку и вставьте	已剪切 {what}；选择文件夹并粘贴	{what} を切り取りました。フォルダーを選択して貼り付けてください
+{what} → {place} · Ctrl copies	{what} → {place} · Ctrl kopiert	{what} → {place} · Ctrl copia	{what} → {place} · Ctrl copie	{what} → {place} · Ctrl copia	{what} → {place} · Ctrl копирует	{what} → {place} · Ctrl 复制	{what} → {place} · Ctrl でコピー
+{} is not saved	{} ist nicht gespeichert	{} no está guardado	{} n'est pas enregistré	{} não está salvo	{} не сохранён	{} 未保存	{} は保存されていません
+{} is taken by another file	{} wird bereits von einer anderen Datei verwendet	{} ya está ocupado por otro archivo	{} est déjà utilisé par un autre fichier	{} já está em uso por outro arquivo	{} уже занято другим файлом	{} 已被另一个文件占用	{} は別のファイルで使用されています
+{} items	{} Elemente	{} elementos	{} éléments	{} itens	{} элементов	{} 项	{} 件
 {} · replaces Yont's note	{} · ersetzt die Notiz von Yont	{} · sustituye la nota de Yont	{} · remplace la note de Yont	{} · substitui a nota do Yont	{} · заменяет заметку Yont	{} · 替换 Yont 的笔记	{} · Yont のメモの代わり
 \nYont's own note comes back.	\nDie Notiz von Yont kommt zurück.	\nVuelve la nota propia de Yont.	\nLa note d'origine de Yont revient.	\nA nota original do Yont volta.	\nВернётся собственная заметка Yont.	\nYont 自带的笔记将恢复。	\nYont 本来のメモに戻ります。
 # Context: {file}\n	# Kontext: {file}\n	# Contexto: {file}\n	# Contexte : {file}\n	# Contexto: {file}\n	# Контекст: {file}\n	# 上下文:{file}\n	# コンテキスト: {file}\n
@@ -243,7 +347,7 @@ installed on the system	im System installiert	instalado en el sistema	installé 
 Invalid regular expression	Ungültiger regulärer Ausdruck	Expresión regular no válida	Expression régulière invalide	Expressão regular inválida	Неверное регулярное выражение	正则表达式无效	正規表現が正しくありません
 JSON error, line {}, column {}:\n{e}	JSON-Fehler, Zeile {}, Spalte {}:\n{e}	Error de JSON, línea {}, columna {}:\n{e}	Erreur JSON, ligne {}, colonne {} :\n{e}	Erro de JSON, linha {}, coluna {}:\n{e}	Ошибка JSON, строка {}, столбец {}:\n{e}	JSON 错误,第 {} 行第 {} 列:\n{e}	JSON エラー、{} 行 {} 列:\n{e}
 Keeping your text. Saving will overwrite the version on disk.	Dein Text bleibt. Speichern überschreibt die Version auf der Festplatte.	Se conserva tu texto. Al guardar se sobrescribirá la versión del disco.	Votre texte est gardé. Enregistrer écrasera la version du disque.	Seu texto foi mantido. Salvar vai sobrescrever a versão do disco.	Ваш текст сохранён в редакторе. Запись заменит версию на диске.	保留你的文本。保存时会覆盖磁盘上的版本。	あなたの文章を残します。保存するとディスク上の版を上書きします。
-Keys can be changed in the settings file (File → Open settings file).	Tasten lassen sich in der Einstellungsdatei ändern (Datei → Einstellungsdatei öffnen).	Las teclas se cambian en el archivo de ajustes (Archivo → Abrir archivo de ajustes).	Les touches se changent dans le fichier de réglages (Fichier → Ouvrir le fichier de réglages).	As teclas podem ser alteradas nas configurações (Arquivo → Abrir configurações).	Клавиши меняются в файле настроек (Файл → Открыть файл настроек).	可在设置文件中更改按键(文件 → 打开设置文件)。	キーは設定ファイルで変更できます(ファイル → 設定ファイルを開く)。
+Keys can be changed in the settings (File → Settings → Shortcuts).	Tasten lassen sich in den Einstellungen ändern (Datei → Einstellungen → Tastenkombinationen).	Las teclas se cambian en los ajustes (Archivo → Ajustes → Atajos).	Les touches se changent dans les réglages (Fichier → Réglages → Raccourcis).	As teclas podem ser alteradas nas configurações (Arquivo → Configurações → Atalhos).	Клавиши меняются в настройках (Файл → Настройки → Сочетания клавиш).	可在设置中更改按键(文件 → 设置 → 快捷键)。	キーは設定で変更できます(ファイル → 設定 → ショートカット)。
 Kind	Art	Clase	Nature	Espécie	Вид	种类	区分
 Language	Sprache	Idioma	Langue	Idioma	Язык	语言	言語
 Language · {name}	Sprache · {name}	Lenguaje · {name}	Langage · {name}	Linguagem · {name}	Язык · {name}	语言 · {name}	言語 · {name}
@@ -319,7 +423,6 @@ No outside changes.	Keine externen Änderungen.	Sin cambios externos.	Aucune mod
 No problems in this file	Keine Probleme in dieser Datei	Sin problemas en este archivo	Aucun problème dans ce fichier	Sem problemas neste arquivo	В этом файле проблем нет	此文件没有问题	このファイルに問題はありません
 No problems	Keine Probleme	Sin problemas	Aucun problème	Sem problemas	Проблем нет	没有问题	問題なし
 No results	Keine Ergebnisse	Sin resultados	Aucun résultat	Sem resultados	Ничего не найдено	没有结果	結果なし
-No saved sessions. Create one with File > Save session.	Keine gespeicherten Sitzungen. Erstelle eine mit Datei > Sitzung speichern.	No hay sesiones guardadas. Crea una con Archivo > Guardar sesión.	Aucune session enregistrée. Créez-en une avec Fichier > Enregistrer la session.	Nenhuma sessão salva. Crie uma em Arquivo > Salvar sessão.	Нет сохранённых сеансов. Создайте через Файл > Сохранить сеанс.	没有已保存的会话。可通过 文件 > 保存会话 创建。	保存済みセッションはありません。ファイル > セッションを保存 で作成できます。
 No saved sessions\n	Keine gespeicherten Sitzungen\n	No hay sesiones guardadas\n	Aucune session enregistrée\n	Nenhuma sessão salva\n	Нет сохранённых сеансов\n	没有已保存的会话\n	保存済みセッションはありません\n
 No server is known for this language; you can add one in the settings file	Für diese Sprache ist kein Server bekannt; du kannst einen in der Einstellungsdatei eintragen	No se conoce un servidor para este lenguaje; puedes añadirlo en el archivo de ajustes	Aucun serveur connu pour ce langage ; vous pouvez en ajouter un dans le fichier de réglages	Nenhum servidor conhecido para esta linguagem; você pode adicionar um no arquivo de configurações	Для этого языка сервер неизвестен; его можно добавить в файле настроек	没有已知的服务器支持此语言;可在设置文件中添加	この言語のサーバーは登録されていません。設定ファイルで追加できます
 No uses found	Keine Verwendungen gefunden	No se encontraron usos	Aucune utilisation trouvée	Nenhum uso encontrado	Использования не найдены	未找到用法	使用箇所が見つかりません
@@ -713,6 +816,8 @@ Changed files: {}	{} Dateien geändert	{} archivos cambiados	{} fichiers modifi�
 ‹ Commit	‹ Commit	‹ Commit	‹ Commit	‹ Commit	‹ Коммит	‹ 提交	‹ コミット
 ↑ {} lines back	↑ {} Zeilen zurück	↑ {} líneas atrás	↑ {} lignes plus haut	↑ {} linhas acima	↑ строк назад: {}	↑ 向上 {} 行	↑ {} 行前
 ◆ changed files: {}	◆ {} Dateien geändert	◆ {} archivos cambiados	◆ {} fichiers modifiés	◆ {} arquivos alterados	◆ изменено файлов: {}	◆ {} 个文件已更改	◆ {} 個のファイルが変更
+○ off	○ aus	○ desactivado	○ désactivé	○ desativado	○ выкл	○ 关	○ オフ
+● on	● ein	● activado	● activé	● ativado	● вкл	● 开	● オン
 ⚠ cannot be read · {}	⚠ nicht lesbar · {}	⚠ no se puede leer · {}	⚠ illisible · {}	⚠ não pode ser lido · {}	⚠ не читается · {}	⚠ 无法读取 · {}	⚠ 読み込めません · {}
 ✓ Open this folder: {}	✓ Diesen Ordner öffnen: {}	✓ Abrir esta carpeta: {}	✓ Ouvrir ce dossier : {}	✓ Abrir esta pasta: {}	✓ Открыть эту папку: {}	✓ 打开此文件夹:{}	✓ このフォルダーを開く: {}
 ⧉ copy	⧉ kopieren	⧉ copiar	⧉ copier	⧉ copiar	⧉ копировать	⧉ 复制	⧉ コピー
