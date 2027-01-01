@@ -31,6 +31,19 @@ pub enum Drag {
     Tab((usize, usize), (u16, u16)),
 }
 
+/// Ok ve sayfa tuşlarının `h` satırlık alanı kaç satır kaydırdığı; başka tuşta 0.
+fn rows_of(k: &KeyEvent, h: usize) -> isize {
+    match k.code {
+        KeyCode::Up => -1,
+        KeyCode::Down => 1,
+        KeyCode::PageUp => 1 - h as isize,
+        KeyCode::PageDown | KeyCode::Char(' ') => h as isize - 1,
+        KeyCode::Home => isize::MIN / 2,
+        KeyCode::End => isize::MAX / 2,
+        _ => 0,
+    }
+}
+
 impl App {
     /// Terminalden gelen olayı işler.
     pub fn input(&mut self, e: Event) {
@@ -91,6 +104,9 @@ impl App {
         // Kapanan açıklama kutusu Vim'in Esc'ini yutmaz.
         if self.vim_on() && self.focus == Focus::Editor {
             self.hover = None;
+        }
+        if self.focus == Focus::Editor && self.completion.is_none() && self.peek_key(&k) {
+            return;
         }
         if self.vim_key(&k) {
             return;
@@ -298,6 +314,14 @@ impl App {
                         {
                             let p = p.clone();
                             return self.act(Act::AskDelete(p));
+                        }
+                    }
+                    KeyCode::F(2) if p.kind == Kind::Sessions => {
+                        if let Some((Item { act: Act::OpenSession(n, _), .. }, _)) =
+                            p.shown.get(p.sel)
+                        {
+                            let n = n.clone();
+                            return self.act(Act::AskRenameSession(n));
                         }
                     }
                     KeyCode::Delete if p.kind == Kind::Sessions => {
@@ -574,18 +598,48 @@ impl App {
         }
     }
 
+    /// Tıklanmış yarım önizlemeyi kaydırır; başka bir tuş klavyeyi metne geri verir.
+    fn peek_key(&mut self, k: &KeyEvent) -> bool {
+        let p = &mut self.panes[self.pane];
+        let h = p.peek.height as usize;
+        let Some(Tab::Doc { peek, .. }) = p.tabs.get_mut(p.active).filter(|_| h > 0) else {
+            return false;
+        };
+        if peek.mode != PeekMode::Half || !peek.held {
+            return false;
+        }
+        let d = rows_of(k, h);
+        peek.held = d != 0 && k.modifiers.is_empty() && k.code != KeyCode::Char(' ');
+        if peek.held {
+            peek.top = (peek.top as isize).saturating_add(d).max(0) as usize;
+        }
+        peek.held
+    }
+
+    /// Yazınca süzülen sayfanın süzgecine giden tuşlar.
+    fn filter_key(&mut self, k: &KeyEvent, cmd: Option<Command>) -> bool {
+        let Some(Tab::View(v)) = self.tab_mut() else { return false };
+        let Some(f) = &v.filter else { return false };
+        let plain = !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        match k.code {
+            _ if matches!(cmd, Some(Command::Find)) => {}
+            KeyCode::Char(c) if plain => v.search(|q| q.push(c)),
+            KeyCode::Backspace => v.search(|q| {
+                q.pop();
+            }),
+            KeyCode::Esc if !f.query.is_empty() => v.search(String::clear),
+            _ => return false,
+        }
+        true
+    }
+
     /// Metin olmayan sekmelerdeki tuşlar; işlenmeyen tuşta `false`.
     fn viewer_key(&mut self, k: &KeyEvent, cmd: Option<Command>) -> bool {
+        if self.filter_key(k, cmd) {
+            return true;
+        }
         let h = self.panes[self.pane].area.height.max(2) as usize;
-        let d: isize = match k.code {
-            KeyCode::Up => -1,
-            KeyCode::Down => 1,
-            KeyCode::PageUp => -(h as isize - 1),
-            KeyCode::PageDown | KeyCode::Char(' ') => h as isize - 1,
-            KeyCode::Home => isize::MIN / 2,
-            KeyCode::End => isize::MAX / 2,
-            _ => 0,
-        };
+        let d = rows_of(k, h);
         if matches!(self.tab(), Some(Tab::Graph)) {
             if !self.graph_started() && k.code == KeyCode::Enter {
                 self.want_graph();
@@ -626,6 +680,12 @@ impl App {
         match p.tabs.get_mut(p.active) {
             Some(Tab::View(v)) => {
                 let last = v.lines.len().saturating_sub(1);
+                // Düz metinde seçili satır yoktur; ok tuşu sayfayı kaydırır.
+                if d != 0 && v.source == Source::Text {
+                    let end = v.lines.len().saturating_sub(h) as isize;
+                    v.scroll = (v.scroll as isize).saturating_add(d).clamp(0, end) as usize;
+                    return true;
+                }
                 if d != 0 {
                     v.sel = (v.sel as isize + d).clamp(0, last as isize) as usize;
                     if v.sel < v.scroll {
@@ -855,6 +915,9 @@ impl App {
             Hit::Text(p) => {
                 self.pane = p.min(self.panes.len() - 1);
                 self.focus = Focus::Editor;
+                if let Some(Tab::Doc { peek, .. }) = self.tab_mut() {
+                    peek.held = false;
+                }
                 self.text_down(b, x, y, n, mods);
             }
             Hit::Gutter(p) => {
@@ -891,6 +954,9 @@ impl App {
                 self.focus = Focus::Editor;
                 let i = (y - r.y) as usize;
                 let pane = &mut self.panes[p];
+                if let Some(Tab::Doc { peek, .. }) = pane.tabs.get_mut(pane.active) {
+                    peek.held = true;
+                }
                 if let Some(Tab::View(v)) = pane.tabs.get_mut(pane.active) {
                     let l = v.scroll + i;
                     if l < v.lines.len() {

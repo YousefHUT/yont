@@ -204,6 +204,8 @@ impl Shell {
                 }
                 SpaceReq::OpenSession(n, how) => self.switch_session(&n, how),
                 SpaceReq::SaveSession(n, over) => self.name_session(n, over),
+                SpaceReq::NewSession(n, keep) => self.new_session(n, keep),
+                SpaceReq::RenameSession(old, new) => self.rename_session(old, new),
                 SpaceReq::DeleteSession(n) => {
                     if self.session.as_ref() == Some(&n) {
                         self.session = None;
@@ -436,6 +438,69 @@ impl Shell {
         self.app().clip = clip;
         self.persist();
         drop(old);
+    }
+
+    /// Adı verilen oturumu oluşturup geçer; açık klasör varsa taşınıp taşınmayacağını sorar.
+    fn new_session(&mut self, name: String, keep: Option<bool>) {
+        if Sessions::load().find(&name).is_some() {
+            return self.taken(&name);
+        }
+        let open = self.apps.iter().any(|(_, a)| !a.empty);
+        if keep.is_none() && open {
+            let act = |k| Act::NewSession(name.clone(), Some(k));
+            return self.app().confirm(
+                f!("{name} neyle başlasın?", "What should {name} start with?"; name),
+                vec![
+                    (s!("Açık klasörlerle", "Open folders"), act(true)),
+                    (s!("Boş", "Empty"), act(false)),
+                    (s!("Vazgeç", "Cancel"), Act::None),
+                ],
+            );
+        }
+        if keep == Some(true) {
+            self.persist();
+            return self.name_session(name, false);
+        }
+        let v = Saved { used: sessions::now(), ..Default::default() };
+        let r = Sessions::update(|s| {
+            s.named.insert(name.clone(), v);
+        });
+        self.report(r);
+        self.switch_session(&name, None);
+    }
+
+    /// Ad başka bir oturumda kullanılıyor.
+    fn taken(&mut self, n: &str) {
+        let t = f!("{n} adında oturum var.", "There is already a session named {n}."; n);
+        self.app().say(Level::Bad, t);
+    }
+
+    /// Oturumun adını değiştirir; içeriği aynı kalır.
+    fn rename_session(&mut self, old: String, new: String) {
+        let all = Sessions::load();
+        // Yalnızca harf büyüklüğü değişebilir.
+        if all.find(&new).is_some_and(|n| n != old) {
+            return self.taken(&new);
+        }
+        if new == old {
+            return;
+        }
+        let r = Sessions::update(|s| {
+            if let Some(v) = s.named.remove(&old) {
+                s.named.insert(new.clone(), v);
+            }
+            if let Some((Some(n), _)) = &mut s.last
+                && *n == old
+            {
+                n.clone_from(&new);
+            }
+        });
+        self.report(r);
+        if self.session.as_ref() == Some(&old) {
+            self.session = Some(new.clone());
+        }
+        self.app().saved = Sessions::load().list();
+        self.app().say(Level::Good, f!("Oturum: {new}", "Session: {new}"; new));
     }
 
     /// Oturuma ad verir; ad kullanılıyorsa üzerine yazmayı sorar.

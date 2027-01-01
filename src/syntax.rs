@@ -4,6 +4,7 @@
 //! durumdan başlar ve yalnızca ekrana gereken yere kadar ilerler.
 
 use crate::document::ext_of;
+use crate::theme::Theme as Look;
 use crate::{Msg, Tx};
 use ratatui::style::{Color, Modifier};
 use ropey::Rope;
@@ -18,7 +19,6 @@ use syntect::highlighting::{
 use syntect::parsing::{
     ParseState, ScopeStack, SyntaxDefinition, SyntaxReference, SyntaxSet, SyntaxSetBuilder,
 };
-pub use two_face::theme::EmbeddedThemeName as ThemeName;
 
 /// Aynı biçimdeki yan yana karakterler.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -111,11 +111,66 @@ fn by_name(name: &str) -> Option<&'static SyntaxReference> {
         .or_else(|| set().find_syntax_by_name(name))
 }
 
-/// Adı verilen renk teması.
-fn theme(name: ThemeName) -> &'static Theme {
+/// Temanın kod renkleri: hazır bir temadan ya da kendi paletinden.
+fn theme(t: &Look) -> &'static Theme {
     /// Gömülü temalar.
     static T: OnceLock<two_face::theme::EmbeddedLazyThemeSet> = OnceLock::new();
-    T.get_or_init(two_face::theme::extra).get(name)
+    /// Paletlerden kurulanlar; aynı palet bellekte ikinci kez yer tutmaz.
+    static OWN: Mutex<Vec<([Color; 10], &'static Theme)>> = Mutex::new(Vec::new());
+    if let Some(name) = t.syntax {
+        return T.get_or_init(two_face::theme::extra).get(name);
+    }
+    let key = [t.fg, t.dim, t.sub, t.accent, t.blue, t.teal, t.green, t.yellow, t.orange, t.red];
+    let mut own = OWN.lock().unwrap();
+    if let Some(x) = own.iter().find(|x| x.0 == key) {
+        return x.1;
+    }
+    let made: &'static Theme = Box::leak(Box::new(from_palette(t)));
+    own.push((key, made));
+    made
+}
+
+/// Arayüz paletinden kod renkleri kurar; anahtar sözcükler vurgu rengindedir.
+fn from_palette(t: &Look) -> Theme {
+    use syntect::highlighting::{Color as Rgba, StyleModifier, ThemeItem, ThemeSettings};
+    let rgb = |c: Color| match c {
+        Color::Rgb(r, g, b) => Some(Rgba { r, g, b, a: 255 }),
+        _ => None,
+    };
+    let item = |scope: &str, c: Color, font: FontStyle| ThemeItem {
+        scope: scope.parse().expect("kapsam"),
+        style: StyleModifier { foreground: rgb(c), background: None, font_style: Some(font) },
+    };
+    let (no, it, bold) = (FontStyle::empty(), FontStyle::ITALIC, FontStyle::BOLD);
+    Theme {
+        settings: ThemeSettings { foreground: rgb(t.fg), ..Default::default() },
+        scopes: vec![
+            item("punctuation, meta.brace", t.sub, no),
+            item("keyword, storage", t.accent, no),
+            item("keyword.operator", t.teal, no),
+            item("string, markup.raw", t.green, no),
+            item("constant, support.constant", t.orange, no),
+            item("constant.character.escape, string.regexp", t.teal, no),
+            item("entity.name.function, support.function, variable.function", t.blue, no),
+            item("entity.name.type, entity.name.class, entity.name.struct", t.yellow, no),
+            item("entity.name.enum, entity.name.trait, entity.name.interface", t.yellow, no),
+            item("entity.name.namespace, entity.name.module", t.yellow, no),
+            item("support.type, support.class, entity.other.inherited-class", t.yellow, no),
+            item("variable.parameter", t.fg, it),
+            item("variable.language, variable.annotation", t.red, no),
+            item("meta.annotation, meta.decorator, meta.attribute", t.orange, no),
+            item("entity.name.tag", t.red, no),
+            item("entity.other.attribute-name", t.yellow, no),
+            item("markup.heading, entity.name.section", t.accent, bold),
+            item("markup.bold", t.orange, bold),
+            item("markup.italic", t.orange, it),
+            item("markup.underline.link", t.blue, no),
+            item("markup.inserted", t.green, no),
+            item("markup.deleted, invalid", t.red, no),
+            item("comment, punctuation.definition.comment", t.dim, it),
+        ],
+        ..Default::default()
+    }
 }
 
 /// Dosyanın kuralı; uzantısı yetmeyen dosyada metnine de bakılır.
@@ -232,8 +287,8 @@ impl St {
 }
 
 /// Küçük metinler için eşzamanlı renklendirme (önizlemedeki kod blokları, fark görünümü).
-pub fn highlight_text(text: &str, syn: &SyntaxReference, name: ThemeName) -> Vec<Spans> {
-    let h = Hl::new(theme(name));
+pub fn highlight_text(text: &str, syn: &SyntaxReference, look: &Look) -> Vec<Spans> {
+    let h = Hl::new(theme(look));
     let mut st = St::new(syn, &h);
     text.split_inclusive('\n').map(|l| st.line(l, &h)).collect()
 }
@@ -265,7 +320,7 @@ pub enum Req {
     /// Belge kapandı.
     Close(u64),
     /// Renk teması değişti.
-    Theme(ThemeName),
+    Theme(Look),
 }
 
 /// Bir belgenin renklendirme işi.
@@ -294,11 +349,11 @@ pub struct Highlighter {
 
 impl Highlighter {
     /// İş parçacığını başlatır.
-    pub fn spawn(out: Tx, name: ThemeName) -> Self {
+    pub fn spawn(out: Tx, look: Look) -> Self {
         let (tx, rx) = channel();
         std::thread::Builder::new()
             .name("highlight".into())
-            .spawn(move || work(rx, out, name))
+            .spawn(move || work(rx, out, look))
             .expect("iş parçacığı");
         Self { tx }
     }
@@ -309,7 +364,7 @@ impl Highlighter {
 }
 
 /// İstekleri alır, görünen satırlardan başlayarak renklendirir.
-fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
+fn work(rx: Receiver<Req>, out: Tx, mut look: Look) {
     let mut jobs: HashMap<u64, Job> = HashMap::new();
     'main: loop {
         let busy = jobs.values().any(|j| j.done < j.view.end.min(j.rope.len_lines()));
@@ -349,7 +404,7 @@ fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
                     jobs.remove(&d);
                 }
                 Req::Theme(d) => {
-                    name = d;
+                    look = d;
                     for j in jobs.values_mut() {
                         j.states.clear();
                         (j.done, j.guessed) = (0, 0..0);
@@ -358,7 +413,7 @@ fn work(rx: Receiver<Req>, out: Tx, mut name: ThemeName) {
             }
             next = rx.try_recv().ok();
         }
-        let h = Hl::new(theme(name));
+        let h = Hl::new(theme(&look));
         for (&doc, j) in &mut jobs {
             let total = j.rope.len_lines();
             let end = j.view.end.min(total);
@@ -411,7 +466,7 @@ mod tests {
     /// Metni, düzenlemelerle birlikte renklendirip sonucu bekler.
     fn all(text: &str, syn: &'static str, edits: &[(usize, &str)]) -> Vec<Spans> {
         let (tx, rx) = crate::test_channel();
-        let h = Highlighter::spawn(tx, ThemeName::CatppuccinMacchiato);
+        let h = Highlighter::spawn(tx, crate::theme::DARK);
         let mut rope = Rope::from_str(text);
         let n = |r: &Rope| 0..r.len_lines();
         h.send(Req::Update {
@@ -473,7 +528,7 @@ mod tests {
         let want = highlight_text(
             &r.to_string(),
             set().find_syntax_by_name("Rust").unwrap(),
-            ThemeName::CatppuccinMacchiato,
+            &crate::theme::DARK,
         );
         assert_eq!(got[..want.len()], want[..]);
         assert!(want[0].len() > 3);

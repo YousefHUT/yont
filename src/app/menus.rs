@@ -128,6 +128,9 @@ impl App {
                 if !self.empty {
                     v.push(e(C::SaveSession));
                 }
+                if self.session.is_some() {
+                    v.push(e(C::RenameSession));
+                }
                 v.extend([sep(), e(C::Manage), e(C::OpenConfig), e(C::CloseTab), e(C::Quit)]);
                 v
             }
@@ -242,7 +245,7 @@ impl App {
             return;
         }
         self.theme = t;
-        self.high.send(crate::syntax::Req::Theme(t.syntax));
+        self.high.send(crate::syntax::Req::Theme(t));
         for x in &mut self.terms {
             x.set_colors(t.fg, t.deep);
         }
@@ -309,28 +312,20 @@ impl App {
     /// Kayıtlı oturumları listeler.
     pub fn session_menu(&mut self) {
         self.saved = Sessions::load().list();
-        if self.saved.is_empty() {
-            return self.say(
-                Level::Info,
-                s!(
-                    "Kayıtlı oturum yok. Dosya > Oturumu kaydet ile oluştur.",
-                    "No saved sessions. Create one with File > Save session."
-                ),
-            );
-        }
-        let items = self
-            .saved
-            .iter()
-            .map(|(n, dirs, used)| {
+        let new = Item::new(s!("+ Yeni oturum…", "+ New session…"), "", Act::AskNewSession);
+        let items = std::iter::once(new)
+            .chain(self.saved.iter().map(|(n, dirs, used)| {
                 let mut d = format!("{dirs}  {}", crate::git::ago(&used.to_string()));
                 if self.session.as_ref() == Some(n) {
                     d = f!("{d} · açık", "{d} · open"; d);
                 }
                 Item::new(n.clone(), d, Act::OpenSession(n.clone(), None))
-            })
+            }))
             .collect();
         let mut p = Picker::list(s!("Oturum aç", "Open session"), items);
         p.kind = Kind::Sessions;
+        // Enter, son kullanılan oturumu açar.
+        p.sel = usize::from(!self.saved.is_empty());
         self.overlay = Some(Overlay::Pick(p));
     }
 

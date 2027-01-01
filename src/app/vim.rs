@@ -73,6 +73,7 @@ impl App {
         let typing = self.search_focus || self.commit_focus || self.panel == super::Panel::Outline;
         let all = match (self.focus, self.tab()) {
             (Focus::Sidebar, _) if !typing => true,
+            (Focus::Editor, Some(Tab::View(v))) if v.filter.is_some() => return k,
             // Fark görünümünde `h` parçayı hazırlar.
             (Focus::Editor, Some(Tab::View(_))) => false,
             (Focus::Editor, Some(Tab::Doc { .. })) if !self.editing() => false,

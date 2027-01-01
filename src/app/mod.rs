@@ -332,6 +332,12 @@ pub enum Act {
     OpenSession(String, Option<bool>),
     /// Oturumu adıyla kaydeder; `true` ise aynı addakinin üstüne yazar.
     SaveSession(String, bool),
+    /// Yeni oturumun adını sorar.
+    AskNewSession,
+    /// Yeni oturuma geçer; açık klasörler taşınsın mı, `None` gerekirse sorar.
+    NewSession(String, Option<bool>),
+    /// Oturumun yeni adını sorar.
+    AskRenameSession(String),
     /// Oturumu silmeden önce sorar.
     AskDeleteSession(String),
     /// Oturumu siler.
@@ -355,6 +361,10 @@ pub enum SpaceReq {
     OpenSession(String, Option<bool>),
     /// Aynı adda başka oturum varsa üzerine yazılsın mı.
     SaveSession(String, bool),
+    /// Yeni oturuma geçer; açık klasörler taşınsın mı, `None` gerekirse sorar.
+    NewSession(String, Option<bool>),
+    /// Oturumun adını değiştirir: (eski, yeni).
+    RenameSession(String, String),
     /// Oturumu siler.
     DeleteSession(String),
 }
@@ -448,6 +458,8 @@ pub struct Peek {
     pub sync: Option<usize>,
     /// Sonraki çizimde başa gelecek kaynak satırı.
     pub want: Option<usize>,
+    /// Yarım önizlemeye tıklandı; ok tuşları metni değil onu kaydırır.
+    pub held: bool,
 }
 
 /// Editör sekmesi.
@@ -954,7 +966,7 @@ impl App {
         let theme = theme::by_name(state.theme.as_deref().unwrap_or(&cfg.theme));
         let breakpoints = state.breakpoints.clone();
         let mut a = Self {
-            high: Highlighter::spawn(tx.clone(), theme.syntax),
+            high: Highlighter::spawn(tx.clone(), theme),
             // Klasörsüz ekranda taranacak bir şey yoktur; kanalın alıcısı hemen düşer.
             project: project::spawn((!empty).then(|| root.clone()), tx.clone()),
             grapher: None,
@@ -1245,6 +1257,12 @@ impl App {
     pub fn tab(&self) -> Option<&Tab> {
         let p = &self.panes[self.pane];
         p.tabs.get(p.active)
+    }
+
+    /// Etkin sekme, değiştirmek için.
+    pub fn tab_mut(&mut self) -> Option<&mut Tab> {
+        let p = &mut self.panes[self.pane];
+        p.tabs.get_mut(p.active)
     }
 
     /// Etkin sekmedeki belge; tam önizlemede de kaynağıdır.

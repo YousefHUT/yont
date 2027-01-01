@@ -261,7 +261,7 @@ mod tests {
         // Renklendirme uzantıdan bulunur ve sözcüğü renklendirir.
         let s = syntax::syntax_for(Some(Path::new("a.blt")), "").unwrap();
         assert_eq!(s.name, "Balta");
-        let h = syntax::highlight_text("islev x\n", s, crate::theme::DARK.syntax);
+        let h = syntax::highlight_text("islev x\n", s, &crate::theme::DARK);
         assert!(h[0].len() >= 2 && h[0][0].len == 5, "{h:?}");
     }
 

@@ -489,20 +489,16 @@ impl App {
             w += usize::from(d.severity == 2);
         }
         if e + w > 0 {
-            item(
-                self,
-                c,
-                &format!(" ●{e} "),
-                base.fg(t.red),
-                Some(Act::Cmd(Command::ShowProblems)),
-            );
-            item(
-                self,
-                c,
-                &format!("●{w} "),
-                base.fg(t.yellow),
-                Some(Act::Cmd(Command::ShowProblems)),
-            );
+            // Aynı paneli açan iki sayı tek düğmedir.
+            let act = Act::Cmd(Command::ShowProblems);
+            let parts = [(format!(" ●{e} "), t.red), (format!("●{w} "), t.yellow)];
+            item(self, c, &parts.iter().map(|p| p.0.as_str()).collect::<String>(), base, Some(act));
+            if let Some((b, _)) = self.hits.last().cloned() {
+                let mut at = b.x;
+                for (s, col) in parts {
+                    at += put(c, at, b.y, b.right().saturating_sub(at), &s, base.fg(col));
+                }
+            }
         }
         if e + w == 0 && self.lsp_error.is_some() {
             item(
@@ -690,6 +686,10 @@ impl App {
                 // Metnin bu çizimdeki kaydırması izlensin diye sonra çizilir.
                 if let Some(a) = peek {
                     self.draw_preview(c, a, k, id);
+                    let held = |t: &Tab| matches!(t, Tab::Doc { peek, .. } if peek.held);
+                    if self.panes[k].tabs.get(active).is_some_and(held) {
+                        cur = None;
+                    }
                 }
             }
             Some(Tab::View(_)) => self.draw_viewer(c, r, k),
@@ -1180,6 +1180,25 @@ impl App {
         let Tab::View(v) = &mut pane.tabs[active] else { return };
         v.build_commit(r.width as usize, &t);
         let mut r = r;
+        if let Some(f) = v.filter.as_ref().filter(|_| r.height > 3) {
+            let bar = Rect { height: 1, ..r };
+            (r.y, r.height) = (r.y + 1, r.height - 1);
+            fill(c, bar, Style::new().bg(t.panel));
+            let (text, col) = if f.query.is_empty() {
+                (s!("Aramak için yaz", "Type to search").to_string(), t.faint)
+            } else {
+                (f.query.clone() + "▏", t.fg)
+            };
+            let st = Style::new().bg(t.panel);
+            put(c, bar.x + 1, bar.y, 2, "⌕", st.fg(t.accent));
+            put(c, bar.x + 3, bar.y, bar.width.saturating_sub(4), &text, st.fg(col));
+            if v.lines.is_empty() {
+                fill(c, r, Style::new().bg(t.bg));
+                put(c, r.x + 1, r.y, r.width - 1, s!("Eşleşme yok", "No matches"), {
+                    Style::new().bg(t.bg).fg(t.dim)
+                });
+            }
+        }
         let head = match &v.commit {
             Some((c, Some(i))) if r.height > 3 => {
                 let bar = Rect { height: 1, ..r };
@@ -2100,9 +2119,11 @@ impl App {
                         }
                         Kind::Branches => s!("Dal adı", "Branch name"),
                         Kind::Run => s!("Süz ya da komut yaz", "Filter or type a command"),
-                        Kind::Sessions | Kind::Manage => {
-                            s!("Süz · Delete siler", "Filter · Delete removes")
-                        }
+                        Kind::Sessions => s!(
+                            "Süz · F2 ad değiştirir · Delete siler",
+                            "Filter · F2 renames · Delete removes"
+                        ),
+                        Kind::Manage => s!("Süz · Delete siler", "Filter · Delete removes"),
                         Kind::Folders => s!(
                             "Süz ya da yol yaz: ~/Projeler/…",
                             "Filter or type a path: ~/projects/…"

@@ -145,6 +145,11 @@ impl App {
             }
             C::CloseWorkspace => self.ask_close(),
             C::OpenSession => self.session_menu(),
+            C::RenameSession => {
+                if let Some(n) = self.session.clone() {
+                    self.act(Act::AskRenameSession(n));
+                }
+            }
             C::SaveSession if self.empty => {
                 self.say(Level::Info, s!("Önce bir çalışma alanı aç", "Open a workspace first"))
             }
@@ -564,6 +569,11 @@ impl App {
         }
         if self.overlay.is_some() {
             return;
+        }
+        if self.focus == Focus::Editor
+            && let Some(Tab::View(v)) = self.tab_mut()
+        {
+            return v.search(|q| q.push_str(s.lines().next().unwrap_or("")));
         }
         if self.focus == Focus::Terminal
             && let Some(t) = self.terms.get_mut(self.term)
@@ -1114,6 +1124,19 @@ impl App {
             Act::OpenSession(n, how) => self.request = Some(SpaceReq::OpenSession(n, how)),
             Act::SaveSession(n, over) => self.request = Some(SpaceReq::SaveSession(n, over)),
             Act::DeleteSession(n) => self.request = Some(SpaceReq::DeleteSession(n)),
+            Act::AskNewSession => self.prompt(
+                s!("Yeni oturum", "New session"),
+                "",
+                Ask::NewSession,
+                s!("Şimdiki oturum olduğu gibi saklanır", "The current session is kept as it is"),
+            ),
+            Act::NewSession(n, keep) => self.request = Some(SpaceReq::NewSession(n, keep)),
+            Act::AskRenameSession(n) => self.prompt(
+                s!("Oturumun yeni adı", "New session name"),
+                &n.clone(),
+                Ask::RenameSession(n),
+                "",
+            ),
             Act::AskDeleteSession(n) => self.confirm(
                 f!(
                     "{n} oturumu silinsin mi?\nDosyalara dokunulmaz.",
@@ -1175,6 +1198,10 @@ impl App {
             Ask::Program(i) => {
                 let p = full(self, &self.root.clone());
                 self.run_set_program(i, p);
+            }
+            Ask::NewSession => self.act(Act::NewSession(t.into(), None)),
+            Ask::RenameSession(n) => {
+                self.request = Some(SpaceReq::RenameSession(n, t.into()));
             }
             Ask::SessionName => self.act(Act::SaveSession(t.into(), false)),
             Ask::Line => {
@@ -1296,15 +1323,20 @@ impl App {
                 "The name on the right is the command name used there."
             )
         );
-        let mut group = "";
+        // Grup adı bir kez yazar; gruplar komut listesindeki ilk yerlerine göre sıralanır.
+        let mut groups: Vec<&str> = Vec::new();
         for c in Command::ALL {
-            let (g, t) = c.parts();
-            if g != group {
-                group = g;
-                s.push_str(&format!("\n{g}\n"));
+            let g = c.parts().0;
+            if !groups.contains(&g) {
+                groups.push(g);
             }
-            let name = c.name();
-            s.push_str(&format!("  {}{}{name}\n", pad(self.keys.label(*c), 18), pad(t, 44)));
+        }
+        for g in groups {
+            s.push_str(&format!("\n{g}\n"));
+            for c in Command::ALL.iter().filter(|c| c.parts().0 == g) {
+                let (name, t) = (c.name(), c.parts().1);
+                s.push_str(&format!("  {}{}{name}\n", pad(self.keys.label(*c), 18), pad(t, 44)));
+            }
         }
         s.push_str(&format!("\n{}\n", s!("Fare", "Mouse")));
         for (k, t) in [
@@ -1329,7 +1361,7 @@ impl App {
         ] {
             s.push_str(&format!("  {}{t}\n", pad(k, 18)));
         }
-        let v = Viewer::text(s!("Yardım", "Help").into(), &s, &self.theme);
+        let v = Viewer::text(s!("Yardım", "Help").into(), &s, &self.theme).filtered();
         self.show_viewer(v);
         self.focus = Focus::Editor;
     }

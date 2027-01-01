@@ -47,6 +47,7 @@ commands! {
     CloseWorkspace, "calisma-alanini-kapat", "Dosya: Çalışma alanını kapat", "File: Close workspace", [];
     OpenSession, "oturum-ac", "Dosya: Oturum aç…", "File: Open session…", ["alt+l"];
     SaveSession, "oturum-kaydet", "Dosya: Oturumu kaydet…", "File: Save session…", [];
+    RenameSession, "", "Dosya: Oturum adını değiştir…", "File: Rename session…", [];
     NextWorkspace, "sonraki-alan", "Dosya: Sonraki çalışma alanı", "File: Next workspace", ["alt+e"];
     OpenExternal, "disarida-ac", "Dosya: Varsayılan programda aç", "File: Open in default program", [];
     Undo, "geri-al", "Düzen: Geri al", "Edit: Undo", ["ctrl+z"];

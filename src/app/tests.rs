@@ -1167,6 +1167,18 @@ fn preview_inside_tab() {
     t.mouse(MouseEventKind::Up(MouseButton::Left), 0, 0, KeyModifiers::NONE);
     assert!(line(&t).0 == 12 && line(&t).1 > 40, "{:?}", line(&t));
 
+    // Tıklanan önizlemeyi oklar kaydırır, imleç yerinde kalır; yazınca klavye metne döner.
+    let head = |t: &mut T| t.a.current_doc().unwrap().d.buffer.primary().head;
+    t.keys("ctrl+home");
+    let at = head(&mut t);
+    t.click(peek.x + 20, peek.y + 1);
+    let top = line(&t).1;
+    t.keys("down down up down");
+    assert_eq!((line(&t).1, head(&mut t)), (top + 2, at));
+    t.text("z").keys("ctrl+z down");
+    assert!(head(&mut t) != at && line(&t).1 <= top + 2);
+    t.keys("ctrl+home");
+
     // Tam önizleme: metin görünmez, yazılan tuş metne gitmez, oklar kaydırır.
     let body = t.body();
     t.keys("f4");
@@ -3805,4 +3817,98 @@ fn servers_sleep_when_unused() {
     assert!(t.a.lsp.is_empty());
     t.keys("down");
     assert_eq!(t.a.lsp.len(), 1);
+}
+
+/// Yardım sayfası yazınca süzülür; ok tuşları görünmeyen bir seçimi değil sayfayı oynatır.
+#[test]
+fn help_search() {
+    let mut t = T::new(&[("a.txt", "x\n")], 110, 30);
+    t.keys("f1");
+    let top = |t: &T| match t.a.tab() {
+        Some(Tab::View(v)) => v.scroll,
+        _ => panic!("sekme"),
+    };
+    assert!(t.screen().contains("Aramak için yaz"));
+    t.keys("down down up");
+    assert_eq!(top(&t), 1);
+    t.keys("end");
+    let end = top(&t);
+    t.keys("down");
+    assert!(top(&t) == end && t.screen().contains("Shift+sürükle"), "{}", t.screen());
+    // Başlığın adı da aranır; yalnızca uyan satırlar başlığıyla kalır.
+    t.text("görünüm tema");
+    let s = t.screen();
+    assert!(s.contains("⌕ görünüm tema▏") && s.contains("tema") && !s.contains("Kes "), "{s}");
+    assert_eq!(s.lines().filter(|l| l.trim_end().ends_with(" Görünüm")).count(), 1, "{s}");
+    t.keys("esc").text("yokboyle");
+    assert!(t.screen().contains("Eşleşme yok"));
+    t.keys("down end esc");
+    t.a.paste("geri al");
+    t.draw();
+    assert!(t.screen().contains("Ctrl+Z"), "{}", t.screen());
+}
+
+/// Hata ve uyarı sayısı tek düğmedir: boyu eşit, ikisi de sorunları açar.
+#[test]
+fn problem_counter_is_one_button() {
+    let mut t = T::new(&[("a.txt", "x\n")], 110, 30);
+    let at = lsp::Pos { line: 0, utf16: 0 };
+    let d = |severity| lsp::Diagnostic { start: at, end: at, severity, message: "x".into() };
+    t.a.problems.insert(t.path("a.txt"), vec![d(1), d(2), d(2)]);
+    t.draw();
+    let (x, y) = t.find(" ●1 ●2 ");
+    let hit = t.a.hit(x, y).unwrap();
+    assert_eq!((hit.0.x, hit.0.width), (x, 7));
+    assert_eq!(t.a.hit(x + 6, y).unwrap(), hit);
+}
+
+/// Oturum listesi: yeni oturum, ad değiştirme, kullanılan ad.
+#[test]
+fn new_and_renamed_sessions() {
+    use crate::sessions::Sessions;
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    s.sh.add(Some(real(&a)), (120, 30));
+    // Kayıtlı oturum yokken de liste açılır.
+    s.act(Act::Cmd(Command::OpenSession));
+    assert!(s.screen().contains("+ Yeni oturum…"), "{}", s.screen());
+    s.sh.app().overlay = None;
+    s.act(Act::SaveSession("bir".into(), false));
+    // Yeni oturum açık klasörlerle ya da boş başlar.
+    s.act(Act::NewSession("iki".into(), None));
+    assert!(s.screen().contains("iki neyle başlasın?"), "{}", s.screen());
+    s.sh.app().overlay = None;
+    s.act(Act::NewSession("iki".into(), Some(true)));
+    assert_eq!((s.sh.app().empty, s.sh.session.as_deref()), (false, Some("iki")));
+    s.act(Act::NewSession("üç".into(), Some(false)));
+    assert_eq!((s.sh.app().empty, s.sh.session.as_deref()), (true, Some("üç")));
+    s.act(Act::AddSpace(real(&b)));
+    s.sh.persist();
+    let dirs = |n: &str| Sessions::load().named[n].spaces.len();
+    assert_eq!((dirs("bir"), dirs("iki"), dirs("üç")), (1, 1, 1));
+    // Ad değişince içerik aynı kalır; kullanılan ad reddedilir.
+    s.sh.app().request = Some(SpaceReq::RenameSession("üç".into(), "iki".into()));
+    s.act(Act::None);
+    assert!(s.sh.session.as_deref() == Some("üç") && dirs("iki") == 1);
+    s.sh.app().request = Some(SpaceReq::RenameSession("üç".into(), "dört".into()));
+    s.act(Act::None);
+    assert!(s.sh.session.as_deref() == Some("dört") && dirs("dört") == 1);
+    assert!(!Sessions::load().named.contains_key("üç"));
+    s.act(Act::Cmd(Command::OpenSession));
+    s.act(Act::AskRenameSession("bir".into()));
+    assert!(s.screen().contains("Oturumun yeni adı"), "{}", s.screen());
+}
+
+/// Paletli temada kod, temanın kendi renkleriyle boyanır.
+#[test]
+fn palette_themes_color_code() {
+    let t = crate::theme::find("ember-forest").unwrap();
+    let syn = crate::syntax::syntax_by_token("rs").unwrap();
+    let h = crate::syntax::highlight_text("fn a() { \"x\"; 5 } // y\n", syn, &t);
+    let fg: Vec<_> = h[0].iter().map(|s| s.fg).collect();
+    for c in [t.accent, t.green, t.orange, t.dim, t.blue] {
+        assert!(fg.contains(&c), "{fg:?}");
+    }
+    assert!(t.syntax.is_none() && t.accent == t.orange);
 }

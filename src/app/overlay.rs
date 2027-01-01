@@ -87,6 +87,10 @@ pub enum Ask {
     RenameSymbol,
     /// Oturumun adı.
     SessionName,
+    /// Yeni açılacak oturumun adı.
+    NewSession,
+    /// Var olan oturumun yeni adı.
+    RenameSession(String),
     /// Aracın yolu; seçenek sırasıyla.
     Program(usize),
     /// Vim'in `:` satırı.

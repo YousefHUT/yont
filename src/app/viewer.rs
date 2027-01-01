@@ -47,6 +47,7 @@ pub enum Source {
 }
 
 /// Görünümün bir satırı.
+#[derive(Clone)]
 pub struct Line {
     /// Yazılar ve biçimleri.
     pub spans: Vec<(String, Style)>,
@@ -88,6 +89,16 @@ pub struct Viewer {
     pub wanted: Option<usize>,
     /// Dosya listesinin kurulduğu genişlik.
     width: usize,
+    /// Yazınca süzülen sayfanın süzgeci.
+    pub filter: Option<Filter>,
+}
+
+/// Başlıklı satırlardan oluşan sayfanın süzgeci.
+pub struct Filter {
+    /// Yazılan sözcükler.
+    pub query: String,
+    /// Süzülmemiş satırlar.
+    all: Vec<Line>,
 }
 
 /// Rengi zemine karıştırır; `k` yüzde olarak rengin payıdır.
@@ -126,6 +137,7 @@ impl Viewer {
             back: (0, 0),
             wanted: None,
             width: 0,
+            filter: None,
         };
         v.build(t);
         v
@@ -143,7 +155,7 @@ impl Viewer {
         // Çok büyük dosyada renk hesaplanmaz; fark yine gösterilir.
         let hl = |s: &str| {
             syn.filter(|_| s.len() < 300_000)
-                .map(|x| syntax::highlight_text(s, x, t.syntax))
+                .map(|x| syntax::highlight_text(s, x, t))
                 .unwrap_or_default()
         };
         let (ha, hb) = (hl(&self.old), hl(&self.new));
@@ -400,6 +412,45 @@ impl Viewer {
             back: (0, 0),
             wanted: None,
             width: 0,
+            filter: None,
         }
+    }
+
+    /// Sayfayı yazınca süzülür yapar. Girintisiz satırlar, altındakilerin başlığıdır.
+    pub fn filtered(mut self) -> Self {
+        self.filter = Some(Filter { query: String::new(), all: self.lines.clone() });
+        self
+    }
+
+    /// Süzgeci değiştirir ve uyan satırları başlıklarıyla gösterir.
+    pub fn search(&mut self, edit: impl FnOnce(&mut String)) {
+        let Some(f) = &mut self.filter else { return };
+        edit(&mut f.query);
+        let words: Vec<String> = f.query.split_whitespace().map(str::to_lowercase).collect();
+        (self.scroll, self.sel) = (0, 0);
+        if words.is_empty() {
+            self.lines = f.all.clone();
+            return;
+        }
+        let text = |l: &Line| l.spans.iter().map(|s| s.0.as_str()).collect::<String>();
+        let (mut out, mut head, mut shown) = (Vec::new(), None, false);
+        for l in &f.all {
+            let t = text(l);
+            // Her satır bir boşlukla başlar; fazlası girintidir.
+            if !t.starts_with("   ") {
+                (head, shown) = (Some(l).filter(|_| !t.trim().is_empty()), false);
+                continue;
+            }
+            let all = head.map(text).unwrap_or_default() + &t;
+            let all = all.to_lowercase();
+            if !words.iter().all(|w| all.contains(w.as_str())) {
+                continue;
+            }
+            if let Some(h) = head.filter(|_| !std::mem::replace(&mut shown, true)) {
+                out.push(h.clone());
+            }
+            out.push(l.clone());
+        }
+        self.lines = out;
     }
 }

@@ -916,7 +916,7 @@ pub fn render_preview(text: &str, width: usize, t: &Theme) -> Vec<PLine> {
                     if let Some((lang, body)) = code.take() {
                         let hl = syntax::syntax_by_token(&lang)
                             .filter(|_| !lang.is_empty())
-                            .map(|s| syntax::highlight_text(&body, s, t.syntax));
+                            .map(|s| syntax::highlight_text(&body, s, t));
                         let bg = Style::new().bg(t.deep).fg(t.fg);
                         for (i, l) in body.lines().enumerate() {
                             o.begin(src + 1 + i);

@@ -112,7 +112,7 @@ fn json(text: &str, t: &Theme) -> Vec<PLine> {
         }
     }
     let hl = syntax::syntax_by_token("json")
-        .map(|s| syntax::highlight_text(&pretty, s, t.syntax))
+        .map(|s| syntax::highlight_text(&pretty, s, t))
         .unwrap_or_default();
     pretty
         .lines()

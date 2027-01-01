@@ -15,8 +15,8 @@ pub struct Theme {
     pub id: &'static str,
     /// Listede görünen ad.
     pub name: &'static str,
-    /// Kod renkleri.
-    pub syntax: Syn,
+    /// Kod renklerinin alındığı hazır tema; yoksa kod bu temanın kendi renkleriyle yazılır.
+    pub syntax: Option<Syn>,
     /// Koyu tema.
     pub dark: bool,
     /// Editörün zemini.
@@ -88,7 +88,7 @@ const fn make(
     Theme {
         id,
         name,
-        syntax,
+        syntax: Some(syntax),
         dark,
         bg: c(bg),
         panel,
@@ -107,6 +107,24 @@ const fn make(
         orange: c(v[4]),
         red: c(v[5]),
         mauve: c(v[6]),
+    }
+}
+
+/// Kod renkleri de kendi paletinden gelen tema. Vurgu, seçimi ve anahtar sözcükleri boyar.
+const fn paint(
+    id: &'static str,
+    name: &'static str,
+    dark: bool,
+    bg: u32,
+    fg: u32,
+    accent: u32,
+    v: [u32; 7],
+) -> Theme {
+    Theme {
+        syntax: None,
+        accent: c(accent),
+        select: toward(bg, accent, 26),
+        ..make(id, name, Syn::Base16, dark, bg, fg, v)
     }
 }
 
@@ -239,6 +257,78 @@ pub const ALL: &[Theme] = &[
         0x93a1a1,
         [0x268bd2, 0x2aa198, 0x859900, 0xb58900, 0xcb4b16, 0xdc322f, 0x6c71c4],
     ),
+    paint(
+        "ember-forest",
+        "Ember Forest",
+        true,
+        0x17301f,
+        0xe3e6d0,
+        0xf28c38,
+        [0x7fb8a8, 0x6fc2a0, 0xa3c76d, 0xe8c468, 0xf28c38, 0xe5695a, 0xd3a0b4],
+    ),
+    paint(
+        "coral-navy",
+        "Coral Navy",
+        true,
+        0x10203f,
+        0xd6e0f0,
+        0xff7f6e,
+        [0x7fb0ff, 0x6fd3d6, 0x9fd694, 0xf3cf7c, 0xffa66b, 0xff7f6e, 0xc8a5f5],
+    ),
+    paint(
+        "royal-gold",
+        "Royal Gold",
+        true,
+        0x2a1a45,
+        0xe6def2,
+        0xf2c14e,
+        [0x9fb4ff, 0x86d6d0, 0xa9d68c, 0xf2c14e, 0xf5a65b, 0xf27a93, 0xcfa2ff],
+    ),
+    paint(
+        "mint-mocha",
+        "Mint Mocha",
+        true,
+        0x33231b,
+        0xeadfd3,
+        0x7fd8b0,
+        [0x8fbfd6, 0x7fd8b0, 0xb3d078, 0xe9c77b, 0xe99a5f, 0xe5786a, 0xd7a3c4],
+    ),
+    paint(
+        "rose-wine",
+        "Rose Wine",
+        true,
+        0x3a1426,
+        0xf0dde2,
+        0xff9db5,
+        [0x9db8f0, 0x8fd0cb, 0xb0d08e, 0xf0cb85, 0xf5a582, 0xff6f86, 0xe0a3ee],
+    ),
+    paint(
+        "petrol-sun",
+        "Petrol Sun",
+        true,
+        0x0a3238,
+        0xd5e8e6,
+        0xffd166,
+        [0x6fc3e8, 0x5fd6c0, 0x9bd882, 0xffd166, 0xf7a35c, 0xf27d72, 0xc3aef2],
+    ),
+    paint(
+        "graphite-lime",
+        "Graphite Lime",
+        true,
+        0x1b1d1c,
+        0xdfe3dc,
+        0xb8e04a,
+        [0x82b8d9, 0x74cfb5, 0xb8e04a, 0xe6d25e, 0xee9f55, 0xe86d6d, 0xbfa3e0],
+    ),
+    paint(
+        "midnight-cyan",
+        "Midnight Cyan",
+        true,
+        0x0a0c10,
+        0xd0d9e2,
+        0x35d6e8,
+        [0x6aaeff, 0x35d6e8, 0x7fd88f, 0xe8cc6a, 0xf09a5a, 0xf0717f, 0xb898f5],
+    ),
     LIGHT,
     CRIMSON_LITE,
     make(
@@ -276,6 +366,42 @@ pub const ALL: &[Theme] = &[
         0xffffff,
         0x24292e,
         [0x0366d6, 0x1b7c83, 0x22863a, 0xb08800, 0xe36209, 0xd73a49, 0x6f42c1],
+    ),
+    paint(
+        "sage-terracotta",
+        "Sage Terracotta",
+        false,
+        0xdfebd0,
+        0x2f3b2c,
+        0xb3501e,
+        [0x2f6690, 0x20766a, 0x45782a, 0x8f6a08, 0xb3501e, 0xb0322f, 0x7d4a86],
+    ),
+    paint(
+        "peach-navy",
+        "Peach Navy",
+        false,
+        0xfde4d0,
+        0x33364d,
+        0x2b4a94,
+        [0x2b4a94, 0x1f7478, 0x4a7a2c, 0x9a6a0a, 0xbb5416, 0xb52f45, 0x77429c],
+    ),
+    paint(
+        "sky-coral",
+        "Sky Coral",
+        false,
+        0xdcecfa,
+        0x24384d,
+        0xc2433a,
+        [0x1f62a8, 0x14757c, 0x397a35, 0x8c6a0c, 0xb85a14, 0xc2433a, 0x7447a8],
+    ),
+    paint(
+        "lavender-plum",
+        "Lavender Plum",
+        false,
+        0xeee3fa,
+        0x3a2d50,
+        0x7a2f8f,
+        [0x3f55b5, 0x1f7481, 0x3f7a3a, 0x916812, 0xb25622, 0xb83055, 0x7a2f8f],
     ),
 ];
 
@@ -393,7 +519,8 @@ fn parse(id: &str, text: &str) -> Result<Theme, String> {
         get(&x.red, base.red)?,
         get(&x.mauve, base.mauve)?,
     ];
-    let mut t = make(keep(id), keep(name), base.syntax, light < 128, bg, fg, v);
+    let made = make(keep(id), keep(name), Syn::Base16, light < 128, bg, fg, v);
+    let mut t = Theme { syntax: base.syntax, ..made };
     // Zemin ve yazı değişmediyse temel temanın elle seçilmiş tonları da gelir.
     if (t.bg, t.fg) == (base.bg, base.fg) {
         (t.panel, t.deep, t.raised, t.select) = (base.panel, base.deep, base.raised, base.select);
@@ -505,7 +632,7 @@ pub fn template(name: &str, t: &Theme, turkish: bool) -> String {
         "# These are derived from the background and text. Remove the # to choose your own:",
     );
     let v = [t.blue, t.teal, t.green, t.yellow, t.orange, t.red, t.mauve].map(number);
-    let d = make("", "", t.syntax, t.dark, number(t.bg), number(t.fg), v);
+    let d = make("", "", Syn::Base16, t.dark, number(t.bg), number(t.fg), v);
     for (k, c, own, note) in [
         ("panel", t.panel, t.panel != d.panel, s("Kenar paneli", "Side panel")),
         ("deep", t.deep, t.deep != d.deep, s("Üst ve alt çubuk", "Top and bottom bars")),
