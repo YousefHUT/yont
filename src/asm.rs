@@ -192,6 +192,9 @@ pub fn output(id: &str) -> PathBuf {
     config::cache_dir().join("asm").join(id).join(name)
 }
 
+/// Programları Linux çekirdeğinin ELF biçimindedir; Android (Termux) de böyledir.
+const ELF: bool = cfg!(any(target_os = "linux", target_os = "android"));
+
 /// Komutun hangi işlemci için derlediği; assembly komutu değilse `None`.
 pub fn of_command(cmd: &str) -> Option<&'static Arch> {
     all().iter().find(|a| cmd.contains(&*output(&a.id).to_string_lossy()))
@@ -259,7 +262,7 @@ impl Arch {
                     (64, _) => "elf64",
                     _ => "elf32",
                 };
-                let info = if cfg!(target_os = "linux") { " -F dwarf" } else { "" };
+                let info = if ELF { " -F dwarf" } else { "" };
                 done(
                     "nasm",
                     format!("{{program}} -f {format} -g{info} {{file}} -o {o} && {}", link()),
@@ -281,18 +284,28 @@ impl Arch {
 
     /// x86 nesne dosyasını programa bağlayan komut.
     fn link(&self, o: &str, x: &str, main: bool, env: &Env) -> String {
+        self.link_on(self.native(), o, x, main, env)
+    }
+
+    /// Bağlama komutu; `native` bilgisayarın işlemcisinin bu programı doğrudan çalıştırdığını söyler.
+    fn link_on(&self, native: bool, o: &str, x: &str, main: bool, env: &Env) -> String {
         let wide = self.bits == 64;
-        if main || !cfg!(target_os = "linux") {
+        // ARM telefon ya da bilgisayarın kendi `cc`'si x86 nesnesini bağlayamaz.
+        let foreign = ELF && !native;
+        let cross = self.gcc.iter().find(|c| env.which(c).is_some());
+        if let Some(cc) = cross.filter(|_| foreign && main) {
+            let m = if wide { "" } else { " -m32" };
+            return format!("{cc}{m} -static {o} -o {x}");
+        }
+        if !foreign && (main || !ELF) {
             let cc = if env.which("cc").is_some() { "cc" } else { "gcc" };
-            let (m, pie) = (
-                if wide { "" } else { " -m32" },
-                if cfg!(target_os = "linux") { " -no-pie" } else { "" },
-            );
+            let (m, pie) = (if wide { "" } else { " -m32" }, if ELF { " -no-pie" } else { "" });
             return format!("{cc}{m}{pie} {o} -o {x}");
         }
         let kind = if wide { "elf_x86_64" } else { "elf_i386" };
-        let own = cfg!(target_arch = "x86_64") && env.which("ld").is_some();
-        format!("{} -m {kind} {o} -o {x}", if own { "ld" } else { "ld.lld" })
+        let entry = if main { " -e main" } else { "" };
+        let ld = if native && env.which("ld").is_some() { "ld" } else { "ld.lld" };
+        format!("{ld} -m {kind}{entry} {o} -o {x}")
     }
 
     /// GNU yazımı: işlemcinin kendi derleyicisi, yoksa clang ve lld.
@@ -468,6 +481,19 @@ pub mod tests {
         ] {
             assert_eq!(dialect(e, t), d, "{t}");
         }
+    }
+
+    /// ARM'da (Termux) x86 nesnesi lld ile bağlanır; oranın kendi `cc`'si kullanılmaz.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn links_x86_on_arm() {
+        let env = Env::default();
+        let link =
+            |id: &str, native, main| by_id(id).unwrap().link_on(native, "a.o", "a", main, &env);
+        assert_eq!(link("x86-64", false, false), "ld.lld -m elf_x86_64 a.o -o a");
+        assert_eq!(link("x86-32", false, false), "ld.lld -m elf_i386 a.o -o a");
+        assert_eq!(link("x86-64", false, true), "ld.lld -m elf_x86_64 -e main a.o -o a");
+        assert_eq!(link("x86-64", true, true), "gcc -no-pie a.o -o a");
     }
 
     /// Özet etiketleri, makroları ve sabitleri listeler; yerel etiketleri atlar.
