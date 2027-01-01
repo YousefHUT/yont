@@ -108,10 +108,7 @@ impl App {
         if self.focus == Focus::Sidebar && self.list_key(&k, cmd) {
             return;
         }
-        if self.focus == Focus::Editor
-            && !matches!(self.tab(), Some(Tab::Doc { .. }))
-            && self.viewer_key(&k, cmd)
-        {
+        if self.focus == Focus::Editor && !self.editing() && self.viewer_key(&k, cmd) {
             return;
         }
         if let Some(c) = cmd {
@@ -677,11 +674,11 @@ impl App {
                 }
                 true
             }
-            Some(Tab::Preview { scroll, .. }) if d != 0 => {
-                *scroll = (*scroll as isize).saturating_add(d).max(0) as usize;
+            Some(Tab::Doc { peek, .. }) if d != 0 => {
+                peek.top = (peek.top as isize).saturating_add(d).max(0) as usize;
                 true
             }
-            Some(Tab::Preview { .. } | Tab::Image(..)) => cmd.is_none(),
+            Some(Tab::Doc { .. } | Tab::Image(..)) => cmd.is_none(),
             _ => false,
         }
     }
@@ -840,6 +837,13 @@ impl App {
                     // Kutudaki düğme kutuyu kapatır.
                     if matches!(self.overlay, Some(Overlay::Confirm(_))) {
                         self.overlay = None;
+                    }
+                    // Önizlemedeki bağlantı ve görev kutusu kendi bölmesinin dosyasına aittir.
+                    if matches!(a, Act::Preview(_))
+                        && let Some(p) =
+                            self.panes.iter().position(|p| p.peek.contains((x, y).into()))
+                    {
+                        (self.pane, self.focus) = (p, Focus::Editor);
                     }
                     if let Act::SelectTab(p, i) = a {
                         self.drag = Some(Drag::Tab((p, i), (x, y)));
@@ -1095,8 +1099,11 @@ impl App {
                         Command::SendContext,
                     ),
                 ];
-                if self.current_path().is_some_and(|p| p.extension().is_some_and(|e| e == "md")) {
+                let ext = self.current_doc().map(|d| d.d.ext()).unwrap_or_default();
+                if self.current_doc().is_some_and(|d| d.previews()) {
                     v.insert(3, it(self, s!("Önizleme", "Preview"), Command::Preview));
+                }
+                if ext == "md" {
                     v.insert(4, it(self, s!("Tabloyu hizala", "Align table"), Command::AlignTable));
                 }
                 self.menu((x, y), v);
@@ -1107,24 +1114,28 @@ impl App {
     /// Kaydırma çubuğunda basılan yere gider.
     fn scroll_to(&mut self, p: usize, r: Rect, y: u16) {
         let h = r.height as usize;
+        // Çubuk sekmenin içindeki önizlemeninse yalnızca o kayar.
+        let peek = self.panes.get(p).is_some_and(|p| p.peek.contains((r.x, r.y).into()));
         let hex = self.panes.get_mut(p).and_then(|p| match p.tabs.get_mut(p.active) {
             Some(Tab::Hex(h)) => Some(Self::hex_lines(h)),
             _ => None,
         });
         let n = match self.panes.get(p).and_then(|p| p.tabs.get(p.active)) {
             Some(Tab::Hex(_)) => hex.unwrap_or(0),
+            Some(Tab::Doc { .. }) if peek => {
+                self.panes[p].preview.as_ref().map_or(0, |v| v.3.len())
+            }
             Some(Tab::Doc { id, .. }) => self.doc(*id).map_or(0, |d| d.d.buffer.len_lines()),
             Some(Tab::View(v)) => v.lines.len(),
-            Some(Tab::Preview { .. }) => self.panes[p].preview.as_ref().map_or(0, |v| v.3.len()),
             _ => 0,
         };
         let line = editor_view::scrollbar_line(r, y, n, h);
         let pane = &mut self.panes[p];
         pane.follow = false;
         match pane.tabs.get_mut(pane.active) {
+            Some(Tab::Doc { peek: k, .. }) if peek => k.top = line,
             Some(Tab::Doc { scroll, .. }) => (scroll.line, scroll.row) = (line, 0),
             Some(Tab::View(v)) => v.scroll = line,
-            Some(Tab::Preview { scroll, .. }) => *scroll = line,
             Some(Tab::Hex(h)) => Self::hex_jump(h, line),
             _ => {}
         }
@@ -1136,7 +1147,7 @@ impl App {
         let (r, top) = pane.mini;
         let line = top + y.saturating_sub(r.y).min(r.height.saturating_sub(1)) as usize * 4;
         pane.follow = false;
-        if let Some(Tab::Doc { id, scroll }) = pane.tabs.get_mut(pane.active)
+        if let Some(Tab::Doc { id, scroll, .. }) = pane.tabs.get_mut(pane.active)
             && let Some(d) = self.docs.iter().find(|d| d.d.id == *id)
         {
             let n = d.d.buffer.len_lines();
@@ -1288,7 +1299,7 @@ impl App {
             | Hit::Scrollbar(p)
             | Hit::Minimap(p)
             | Hit::View(p)
-            | Hit::Hex(p) => self.scroll_pane(p, d),
+            | Hit::Hex(p) => self.scroll_pane(p, (x, y), d),
             Hit::List | Hit::ListRow(_) | Hit::PanelField(..) => {
                 let n = self.rows(self.panel).len();
                 let l = self.lists.entry(self.panel).or_default();
@@ -1308,21 +1319,25 @@ impl App {
                 } else if let Some(p) =
                     self.panes.iter().position(|p| p.area.contains((x, y).into()))
                 {
-                    self.scroll_pane(p, d);
+                    self.scroll_pane(p, (x, y), d);
                 }
             }
         }
     }
 
-    /// Bölmeyi `d` satır kaydırır.
-    fn scroll_pane(&mut self, p: usize, d: isize) {
+    /// Bölmeyi `d` satır kaydırır; önizlemeli sekmede farenin altındaki yarı kayar.
+    fn scroll_pane(&mut self, p: usize, at: (u16, u16), d: isize) {
         let width = self.panes[p].geom.text.width as usize;
         let docs = &self.docs;
         let pane = &mut self.panes[p];
         pane.follow = false;
         let h = pane.area.height as usize;
+        let peeking = pane.peek.contains(at.into());
         match pane.tabs.get_mut(pane.active) {
-            Some(Tab::Doc { id, scroll }) => {
+            Some(Tab::Doc { peek, .. }) if peeking => {
+                peek.top = (peek.top as isize + d).max(0) as usize
+            }
+            Some(Tab::Doc { id, scroll, .. }) => {
                 if let Some(doc) = docs.iter().find(|x| x.d.id == *id) {
                     editor_view::scroll_by(&doc.d.buffer, scroll, d, width, doc.d.wrap);
                 }
@@ -1332,7 +1347,6 @@ impl App {
                     .clamp(0, v.lines.len().saturating_sub(h.max(1)) as isize)
                     as usize
             }
-            Some(Tab::Preview { scroll, .. }) => *scroll = (*scroll as isize + d).max(0) as usize,
             Some(Tab::Graph) => {
                 self.graph_scroll = (self.graph_scroll as isize + d).max(0) as usize
             }
@@ -1343,6 +1357,6 @@ impl App {
 
     /// Belge olmayan sekmelerde yok sayılan komutlar.
     pub fn view_command(&mut self, _c: Command) -> bool {
-        !matches!(self.tab(), Some(Tab::Doc { .. }))
+        !self.editing()
     }
 }

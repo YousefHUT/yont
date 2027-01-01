@@ -184,9 +184,19 @@ impl App {
         match hit {
             Some(p) => {
                 self.remember();
-                if self.open(&p, None)
+                // Önizlemeden açılan dosya da aynı kipte görünür.
+                let mode = self.tab().map_or(PeekMode::Off, Tab::peek);
+                let opened = self.open(&p, None);
+                let id = self.current().filter(|_| opened);
+                let keep = mode != PeekMode::Off
+                    && id.and_then(|i| self.doc(i)).is_some_and(Doc::previews);
+                let pane = &mut self.panes[self.pane];
+                if keep && let Some(Tab::Doc { peek, .. }) = pane.tabs.get_mut(pane.active) {
+                    peek.mode = mode;
+                }
+                if let Some(id) = id
                     && let Some(h) = heading
-                    && let Some(d) = self.current_doc()
+                    && let Some(d) = self.doc_mut(id)
                 {
                     let text = d.d.buffer.text();
                     let anchor =
@@ -197,6 +207,10 @@ impl App {
                         Some(l) => {
                             let at = d.d.buffer.pos_at(l, 0);
                             d.d.buffer.set_caret(at, false);
+                            let pane = &mut self.panes[self.pane];
+                            if let Some(Tab::Doc { peek, .. }) = pane.tabs.get_mut(pane.active) {
+                                peek.want = Some(l);
+                            }
                         }
                         None => self.say(
                             Level::Info,

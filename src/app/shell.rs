@@ -283,7 +283,8 @@ impl Shell {
                 for t in &p.tabs {
                     std::mem::discriminant(t).hash(&mut h);
                     match t {
-                        super::Tab::Doc { id, .. } | super::Tab::Preview { id, .. } => {
+                        super::Tab::Doc { id, peek, .. } => {
+                            peek.mode.hash(&mut h);
                             a.doc(*id).and_then(|d| d.d.path.as_ref()).hash(&mut h)
                         }
                         super::Tab::Image(p, _) => p.hash(&mut h),

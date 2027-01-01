@@ -8,6 +8,7 @@ impl App {
     /// Dosyada arama alanını açar; seçili metin aranacak metin olur.
     pub(super) fn open_find(&mut self, replace: bool) {
         self.focus = Focus::Editor;
+        self.show_text();
         let Some(d) = self.current_doc() else { return };
         let sel = d.d.buffer.selected_text().filter(|s| !s.contains('\n'));
         let mut f = self.find.take().unwrap_or_else(|| Find {

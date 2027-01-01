@@ -322,6 +322,31 @@ pub fn dir() -> PathBuf {
     config::config_path().with_file_name("notes")
 }
 
+/// Bu adda gömülü bir not var.
+pub fn built_in(id: &str) -> bool {
+    OWN.iter().any(|n| n.0 == id)
+}
+
+/// Dosya, gömülü bir notun yerine geçen nottur; silinince gömülü olan geri gelir.
+pub fn replaces(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e == "md")
+        && p.parent().is_some_and(|d| d == dir() || d.ends_with(".yont/notes"))
+        && p.file_stem().is_some_and(|s| built_in(&s.to_string_lossy()))
+}
+
+/// Yeni notun örneği; `ext` açık dosyanın uzantısıdır, not onda açılır.
+pub fn template(name: &str, ext: &str, turkish: bool) -> String {
+    let (page, head, code, rest) = if turkish {
+        ("Sayfa", "| yazılan | ne yapar |", "`örnek`", "açıklaması")
+    } else {
+        ("Page", "| code | what it does |", "`example`", "its description")
+    };
+    let name = name.replace(['\n', '\r'], " ");
+    format!(
+        "---\ntitle: {name}\nfor: [{ext}]\n---\n# {page}\n{head}\n|---|---|\n| {code} | {rest} |\n"
+    )
+}
+
 /// Klasördeki notlar. Projeden gelen dosyalar yalnızca metin olarak gösterilir.
 fn read(dir: &Path, lang: usize) -> Vec<Note> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)

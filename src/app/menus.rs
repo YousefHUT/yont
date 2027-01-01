@@ -150,11 +150,7 @@ impl App {
             ],
             _ => {
                 let wrap = self.current().and_then(|i| self.doc(i)).is_some_and(|d| d.d.wrap);
-                let preview = self
-                    .panes
-                    .iter()
-                    .flat_map(|p| &p.tabs)
-                    .any(|t| matches!(t, super::Tab::Preview { .. }));
+                let preview = self.tab().is_some_and(|t| t.peek() != super::PeekMode::Off);
                 let p = |c, k| self.check(c, self.side() && self.panel == k);
                 let full = self.vertical().then(|| self.check(C::FullMenu, self.full_menu()));
                 let mut v = vec![

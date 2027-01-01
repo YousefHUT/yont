@@ -140,7 +140,7 @@ commands! {
     SerialMonitor, "", "Kart: Seri monitör…", "Board: Serial monitor…", [];
     AsmArch, "", "Assembly: İşlemciyi seç…", "Assembly: Choose the processor…", [];
     PythonEnv, "", "Python: Sürüm ve sanal ortam…", "Python: Version and environment…", [];
-    Manage, "", "Dosya: Temalar ve diller…", "File: Themes and languages…", [];
+    Manage, "", "Dosya: Temalar, diller ve notlar…", "File: Themes, languages and notes…", [];
     AddTheme, "", "Görünüm: Yeni tema…", "View: New theme…", [];
     AddLanguage, "dil-ekle", "Dosya: Dil veya araç ekle…", "File: Add a language or tool…", [];
     Terminal, "terminal", "Terminal: Aç / kapat", "Terminal: Show / hide", ["alt+t"];
@@ -155,6 +155,7 @@ commands! {
     References, "kullanimlar", "Kod: Kullanımları bul", "Code: Find uses", ["shift+f12", "alt+r"];
     Rename, "yeniden-adlandir", "Kod: Yeniden adlandır…", "Code: Rename…", ["f8"];
     Notes, "", "Notlar: Bu dosyanın hatırlatma notu", "Notes: Quick reference for this file", ["shift+f1", "alt+q"];
+    AddNote, "", "Notlar: Yeni not…", "Notes: New note…", [];
     AllNotes, "", "Notlar: Bütün notlar…", "Notes: All notes…", [];
     Hover, "aciklama", "Kod: Açıklama göster", "Code: Show info", ["alt+h"];
     Complete, "tamamla", "Kod: Tamamla", "Code: Complete", ["ctrl+space"];

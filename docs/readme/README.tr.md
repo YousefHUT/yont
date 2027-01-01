@@ -53,7 +53,7 @@ yont -s work            # "work" adlı oturumu aç
 | `Ctrl+P` | Dosya bul |
 | `Alt+F` | Projede ara |
 | `Alt+T` | Terminal |
-| `F4` | Önizleme |
+| `F4` | Önizleme: yarım, tam, kapalı |
 | `F5` | Çalıştır / durdur |
 | `Ctrl+F5` | Hata ayıklamayı başlat |
 | `F9` | Breakpoint koy / kaldır |
@@ -88,20 +88,20 @@ Kısayollar micro düzenindedir ve ayar dosyasından değişir (**Dosya → Ayar
 - **Oturumlar:** **Dosya → Oturumu kaydet** çalışma alanlarını, bölmeleri ve sekmeleri bir adla saklar, sen çalıştıkça günceller. **Dosya → Oturum aç** (`Alt+L`) aralarında geçiş yapar.
 - **Çalıştır:** `F5` ya da **▶** açık dosyanın projesini bulur, çalıştırılabilecekleri listeler: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker ya da dosyanın kendisi. Seçimin proje başına hatırlanır; kendi komutunu veya aracın yolunu da yazabilirsin. Yanındaki ok (`Shift+F5`) diğer seçenekleri açar.
 - **Hata ayıklama:** Satır numarasına tıklayarak ya da `F9` ile breakpoint koy, `Ctrl+F5` ile başlat. Program durunca değişkenleri ve çağrı yığınını görürsün; `F5` sürdürür, `F10` sonraki satıra geçer, `F11` fonksiyonun içine girer. Python (debugpy), Go, C, C++ ve Rust (gdb 14 ya da lldb-dap), JavaScript ve TypeScript (js-debug), C# (netcoredbg), PHP (Xdebug), Ruby (rdbg), Zig (gdb), Java (java-debug) ve Godot'un GDScript'iyle çalışır.
-- **Hatırlatma notları:** `Shift+F1` açık dosyanın dili, işlemcisi ya da kütüphanesi için tek ekranlık not açar: yazmaçlar ve çağrı kuralları, biçimler, sık fonksiyonlar, hangi özelliğin hangi sürümde geldiği. İmleçteki sözcük seçili gelir, yazınca süzülür, `Enter` kopyalar. Projenin sürümünde olmayan satırlar soluk görünür. Notlar değiştirip ekleyebileceğin Markdown dosyalarıdır; dokuz arayüz dilinin hepsinde vardır.
+- **Hatırlatma notları:** `Shift+F1` açık dosyanın dili, işlemcisi ya da kütüphanesi için tek ekranlık not açar: yazmaçlar ve çağrı kuralları, biçimler, sık fonksiyonlar, hangi özelliğin hangi sürümde geldiği. İmleçteki sözcük seçili gelir, yazınca süzülür, `Enter` kopyalar. Projenin sürümünde olmayan satırlar soluk görünür. Notlar değiştirip ekleyebileceğin Markdown dosyalarıdır; dokuz arayüz dilinin hepsinde vardır. **Dosya → Temalar, diller ve notlar** seninkileri listeler; değiştirdiğin notu silince ilk hâli geri gelir.
 - **Assembly:** x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x ve SPARC için NASM, FASM ve GNU yazımı. `F5` derleyip çalıştırır; başka işlemcilerin, Arduino Uno'nun ve ARM Cortex-M kartlarının programları QEMU'da açılır (Linux). Hata ayıklarken komut komut ilerler; yazmaçları, bayrakları, yığını ve makine kodunu görürsün. İşlemci dosyadan tanınır; durum satırında tıklayınca değişir.
 - **Kartlar:** PlatformIO projelerinde `Shift+F5` her kart için derleme, yükleme, yükleyip izleme ve test seçeneklerini listeler. Komut listesindeki **Seri monitör** ile proje olmadan da kapı ve hız seçersin.
 - **Python:** Durum satırı açık dosyanın sürümünü ve sanal ortamını gösterir. Tıklayınca kurulu bir sürümü ya da projedeki bir ortamı seçer, yeni ortam oluşturursun. Çalıştır, yeni terminaller ve dil sunucusu seçimini kullanır.
-- **Dil paketleri:** **Dosya → Temalar ve diller** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
+- **Dil paketleri:** **Dosya → Temalar, diller ve notlar** küçük bir TOML dosyası oluşturur. Bu dosya herhangi bir dile, kendi yazdığın dile de, renklendirme, yorum, girinti, dil sunucusu, özet kuralı ve çalıştırma komutu ekler.
 - **Özet ve commit'ler:** `Alt+2` açık dosyanın tanımlarını veya başlıklarını listeler. Commit'e tıklayınca mesajı ve değişen dosyalar görünür; her dosya renkli fark olarak açılır.
 - **Binary dosyalar:** programlar ve metin olmayan dosyalar, arayabildiğin ve üzerine yazabildiğin baytlar olarak açılır. **Metinler** içindeki yazıları listeler; **Bilgi** ELF, PE ve Mach-O dosyalarının mimarisini, kütüphanelerini, bölümlerini ve sembollerini gösterir. **Görünüm → Hex olarak aç** aynısını metin dosyası için yapar.
-- **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller.
+- **Önizleme:** Markdown, HTML, CSV ve JSON; PNG, JPEG, GIF, WebP ve BMP görseller. `F4` sekmenin kendisini ikiye böler, sonra tamamını kaplar, sonra metne döner.
 - **Markdown:** yazarken biçim, tıklanan görev kutuları, `[[bağlantılar]]`, tablo hizalama.
 - **Dil sunucuları:** Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, assembly, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig, Java ve GDScript için tamamlama ve hata gösterme. Durum satırında dilin adına tıklayınca kurar, yeniden başlatır ya da kaldırırsın. Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig ve Java sunucularını yont kurar, ötekilerin nasıl kurulacağını gösterir. Önce projedeki, sonra sistemdeki kopya kullanılır. Üç dakika boyunca dosyası açık olmayan sunucu kapanır; yont'a on dakika dokunmazsan hepsi kapanır, ilk tuşta geri gelir (`server_sleep`). GDScript tamamlaması açık Godot düzenleyicinden, yoksa yont'un penceresiz açtığından gelir.
 - **Java ve Minecraft modları:** Fabric, NeoForge ve Forge projelerinde her yükleyicinin kendi çalıştırma seçeneği vardır. Kaydettiğin yöntem oyun kapanmadan işler. Hata ayıklarken Minecraft'ın kendi kodunda da adım atabilir, breakpoint koyabilirsin. `F12`, `fabric.mod.json`, mixin listesi ve erişim dosyalarındaki sınıf adlarını açar. yont, projenin Gradle'ının çalışabildiği JDK'yı seçer ve listede unutulan mixin'leri söyler.
 - **AI uyumluluğu:** `claude` ve `opencode` gibi komut satırı araçları yerleşik terminalde çalışır. Başka bir programın değiştirdiği satırlar işaretlenir ve parça parça geri alınabilir. Kaydetmediğin metnin üzerine yazılmaz.
 - **Bağlam grafı:** dosyaların birbirine neden bağlı olduğunu gösterir. `Alt+B` açık dosyanın ve komşularının özetini kopyalar. Varsa [graphify](https://github.com/Graphify-Labs/graphify) çıktısı da okunur.
-- **Görünüm:** 16 tema, küçük TOML dosyalarıyla kendi temaların (**Dosya → Temalar ve diller**) ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
+- **Görünüm:** 16 tema, küçük TOML dosyalarıyla kendi temaların (**Dosya → Temalar, diller ve notlar**) ve 9 arayüz dili (**Görünüm → Dil**). Dikey pencerede iki menü tipi vardır: alttaki **Menü** düğmesi panelleri editörün altında açar; **Görünüm → Tam ekran menü** seçilirse sol üstteki düğme tam ekran açar. İkisi de sekme açınca veya değiştirince kapanır.
 
 ## Güvenlik ve gizlilik
 

@@ -370,13 +370,14 @@ fn tall_split_and_dragging() {
     t.draw();
     let last = last_line(&t);
     assert!(last.contains("⎇ ana") && last.contains("1:1"), "{}", t.screen());
-    // Bölme ve önizleme alt alta açılır.
+    // Bölme ve sekmenin önizlemesi alt alta açılır.
     t.keys("alt+v");
     let l = t.a.layout.clone().unwrap();
     assert!(l.panes.len() == 2 && l.panes[0].body.x == l.panes[1].body.x);
     t.keys("alt+v alt+1 f4");
-    assert_eq!(t.a.layout.as_ref().unwrap().panes.len(), 2);
-    t.keys("f4 alt+1");
+    assert_eq!(t.a.layout.as_ref().unwrap().panes.len(), 1);
+    assert!(t.a.panes[0].geom.text.bottom() < t.a.panes[0].peek.y);
+    t.keys("f4 f4 alt+1");
     // Panel üst kenarından sürüklenir.
     let y = t.a.layout.as_ref().unwrap().sidebar.unwrap().y;
     let (down, drag, up) = (
@@ -1037,7 +1038,7 @@ fn sessions_flow() {
     s.act(Act::SaveSession("iş".into(), false));
     s.sh.app().toast = None;
     assert!(s.screen().contains("◈ iş"), "{}", s.screen());
-    // Aynı düzen: iki alan, iki bölme, önizleme, imleç, öndeki alan.
+    // Aynı düzen: iki alan, sekmedeki önizleme, imleç, öndeki alan.
     let saved = Sessions::load().named["iş"].clone();
     assert_eq!((saved.spaces.len(), saved.active), (2, 1));
     // Değişiklik kendiliğinden yazılır.
@@ -1077,11 +1078,9 @@ fn sessions_flow() {
     s.pump();
     assert_eq!((s.sh.apps.len(), s.sh.active), (2, 0));
     let app = s.sh.app();
-    assert_eq!(app.panes.len(), 2);
-    assert!(matches!(app.panes[1].tabs[0], Tab::Preview { .. }));
-    assert_eq!(app.panes[0].tabs.len(), 2);
+    assert_eq!((app.panes.len(), app.panes[0].tabs.len()), (1, 2));
+    assert_eq!(app.tab().unwrap().peek(), PeekMode::Half);
     assert_eq!(app.current_path().unwrap(), ra.join("a.md"));
-    app.pane = 0;
     let d = app.current_doc().unwrap();
     assert_eq!(d.d.buffer.line_col(d.d.buffer.primary().head), (1, 2));
     // Var olan ada kaydetmek sorar.
@@ -1108,8 +1107,13 @@ fn old_session_format() {
     assert_eq!(t.a.current_doc().unwrap().d.buffer.primary().head, 1);
     // Dikey pencerede geri açılan dosyayı panel örtmez.
     assert!(t.a.sidebar);
-    let mut t = T::new(&[("a.rs", "bir\n")], 45, 20);
-    let tab = SavedTab { kind: "dosya".into(), path: Some(t.path("a.rs")), pos: 0 };
+    let mut t = T::new(&[("a.rs", "bir\n"), ("a.md", "# A\n")], 45, 20);
+    let tab =
+        |k: &str, f: &str| SavedTab { kind: k.into(), path: Some(t.path(f)), ..Default::default() };
+    let (tab, peeks) = (
+        tab("dosya", "a.rs"),
+        [vec![tab("file", "a.md"), tab("file", "a.rs")], vec![tab("preview", "a.md")]],
+    );
     let s = Session {
         panes: vec![SavedPane { tabs: vec![tab], active: 0 }],
         sidebar: Some(true),
@@ -1118,6 +1122,91 @@ fn old_session_format() {
     t.a.restore(&s);
     t.draw();
     assert!(t.screen().contains("bir"), "{}", t.screen());
+    // Ayrı sekmede duran önizleme dosyanın kendi sekmesine taşınır.
+    let panes = peeks.map(|tabs| SavedPane { tabs, active: 0 }).into();
+    t.a.restore(&Session { panes, pane: 1, ..Default::default() });
+    assert_eq!((t.a.panes.len(), t.a.panes[0].tabs.len()), (1, 2));
+    assert_eq!(t.a.tab().unwrap().peek(), PeekMode::Half);
+}
+
+/// Sekme içindeki önizleme: `F4` ile yarım, tam ve metin; yazma, kaydırma, arama, dar alan.
+#[test]
+fn preview_inside_tab() {
+    let long: String = (1..=80).map(|i| format!("- madde {i}\n")).collect();
+    let md = format!("# Başlık\n\n- [ ] görev\n\n[git](b.md#son)\n\n{long}");
+    let b = format!("# İlk\n\n{}\n# Son\n\nbitti\n", "satır\n\n".repeat(60));
+    let mut t = T::new(&[("a.md", &md), ("b.md", &b), ("c.rs", "fn c() {}\n")], 140, 40);
+    t.a.open(&t.path("a.md"), None);
+    t.keys("f4");
+    // Yeni sekme ya da bölme açılmaz; metin solda, önizleme sağdadır.
+    assert_eq!((t.a.panes.len(), t.a.panes[0].tabs.len()), (1, 1));
+    let (text, peek) = (t.a.panes[0].geom.text, t.a.panes[0].peek);
+    assert!(text.right() <= peek.x && text.y == peek.y && peek.width >= 50, "{text} {peek}");
+    assert!(t.screen().contains("◫ a.md") && t.screen().contains("• madde 1"), "{}", t.screen());
+    t.text("yeni");
+    assert!(t.body().starts_with("yeni# Başlık"));
+    t.keys("ctrl+z");
+    // Tekerlek farenin altındaki yarıyı kaydırır.
+    let line = |t: &T| match t.a.tab() {
+        Some(Tab::Doc { scroll, peek, .. }) => (scroll.line, peek.top),
+        _ => panic!("sekme"),
+    };
+    let wheel = |t: &mut T, x, y| {
+        t.mouse(MouseEventKind::ScrollDown, x, y, KeyModifiers::NONE);
+    };
+    wheel(&mut t, peek.x + 5, peek.y + 5);
+    assert!(line(&t).0 == 0 && line(&t).1 > 0);
+    // Metin kayınca önizleme aynı çizimde izler.
+    (0..4).for_each(|_| wheel(&mut t, text.x + 5, text.y + 5));
+    let (l, top) = line(&t);
+    assert_eq!(l, 12);
+    assert_eq!(t.a.panes[0].preview.as_ref().unwrap().3[top].src, 12);
+    // Çubuklar kendi yarısını kaydırır.
+    let down = MouseEventKind::Down(MouseButton::Left);
+    t.mouse(down, peek.right() - 1, peek.bottom() - 1, KeyModifiers::NONE);
+    t.mouse(MouseEventKind::Up(MouseButton::Left), 0, 0, KeyModifiers::NONE);
+    assert!(line(&t).0 == 12 && line(&t).1 > 40, "{:?}", line(&t));
+
+    // Tam önizleme: metin görünmez, yazılan tuş metne gitmez, oklar kaydırır.
+    let body = t.body();
+    t.keys("f4");
+    assert_eq!(t.a.panes[0].peek, t.a.panes[0].area);
+    assert!(!t.screen().contains("- madde"), "{}", t.screen());
+    t.keys("home").text("x").keys("down");
+    assert_eq!(line(&t).1, 1);
+    t.keys("up");
+    t.click_on("[ ] görev");
+    t.keys("f4");
+    assert_eq!(t.body(), body.replace("[ ]", "[x]"));
+    assert!(t.a.tab().unwrap().peek() == PeekMode::Off && !t.screen().contains('◫'));
+    // Arama tam önizlemeden metne döner; önizlemeyi kapatmaz.
+    t.keys("f4 f4 ctrl+f").text("madde 70").keys("enter esc");
+    assert!(t.a.tab().unwrap().peek() == PeekMode::Half && t.screen().contains("- madde 70"));
+    // Bağlantı hedefi aynı kipte ve başlığında açar.
+    t.keys("f4 home");
+    t.click_on("git");
+    t.draw();
+    assert_eq!(t.a.current_path().unwrap(), t.path("b.md"));
+    assert!(t.a.tab().unwrap().peek() == PeekMode::Full && t.screen().contains("bitti"));
+    // Önizlemesi olmayan dosyada yalnızca söyler.
+    t.a.open(&t.path("c.rs"), None);
+    t.keys("f4");
+    assert!(t.a.tab().unwrap().peek() == PeekMode::Off && t.toast().contains("Önizleme"));
+
+    // Dar ve dikeyde üst üste durur; iki yarı da ekrandadır.
+    for (w, h) in [(50, 30), (80, 60)] {
+        let mut t = T::new(&[("a.md", &md)], w, h);
+        t.a.open(&t.path("a.md"), None);
+        t.keys("f4");
+        let (text, peek) = (t.a.panes[0].geom.text, t.a.panes[0].peek);
+        assert!(text.bottom() < peek.y && peek.height >= 8, "{w}x{h} {text} {peek}");
+        assert!(text.height.abs_diff(peek.height) <= 2, "{text} {peek}");
+        // İmleç küçülen yarıda görünür kalır.
+        t.keys("f4 f4 ctrl+end f4");
+        assert!(t.a.panes[0].geom.rows.iter().any(|r| r.line >= 85), "{}", t.screen());
+        t.keys("f4");
+        assert!(t.a.panes[0].peek.height > text.height * 3 / 2);
+    }
 }
 
 /// Tek dosyayla açılan pencerede kenar paneli kapalıdır.
@@ -1935,7 +2024,7 @@ fn venv_is_found_and_offered() {
 fn manage_themes_and_languages() {
     let mut t = T::new(&[("a.txt", "x\n")], 120, 30);
     t.keys("alt+m");
-    t.click_on("Temalar ve diller");
+    t.click_on("Temalar, diller ve notlar");
     assert!(t.screen().contains("+ Yeni tema…") && t.screen().contains("+ Yeni dil"));
     t.keys("enter").text("Gece Mavisi").keys("enter");
     // Yeni tema açık temanın kopyasıdır, seçilir ve düzenlemeye açılır.
@@ -2861,7 +2950,34 @@ fn quick_notes() {
     t.keys("shift+f1");
     t.draw();
     assert!(t.screen().contains("kendi notum"), "{}", t.screen());
+    // Delete yont'un notuna dönmeyi sorar; aynı not yönetim listesindedir.
+    assert!(t.screen().contains("Del ilk hâli"), "{}", t.screen());
+    t.keys("delete");
+    assert!(t.screen().contains("yont'un kendi notu geri gelir"), "{}", t.screen());
     t.keys("esc");
+    t.a.run(Command::Manage);
+    t.text("rust");
+    assert!(t.screen().contains("rust.md · yont'un notunun yerine"), "{}", t.screen());
+    t.keys("enter");
+    assert!(t.screen().contains("Notu göster") && t.screen().contains("Yont'un notuna dön"));
+    t.keys("esc");
+    std::fs::remove_file(&p).unwrap();
+    t.a.open(&t.path("b.rs"), None);
+    t.keys("shift+f1");
+    assert!(!t.screen().contains("kendi notum") && !t.screen().contains(" Del "));
+    t.keys("esc");
+    // Yeni not açık dosyanın türüne bağlanır; gömülü notu gizlemez, silinince geri gelen yoktur.
+    t.a.run(Command::AddNote);
+    t.text("Rust").keys("enter");
+    let p = t.a.current_path().unwrap();
+    assert!(p.ends_with("rust-2.md") && t.body().contains("for: [rs]"), "{}", t.body());
+    t.a.open(&t.path("b.rs"), None);
+    t.keys("shift+f1").text("açıklaması");
+    assert!(t.screen().contains("örnek") && t.screen().contains("Del sil"), "{}", t.screen());
+    t.keys("delete");
+    assert!(t.screen().contains("çöp kutusuna") && !t.screen().contains("geri gelir"));
+    t.keys("esc");
+    std::fs::remove_file(&p).unwrap();
     // Notu olmayan dosyada bütün notlar listelenir.
     t.a.open(&t.path("c.txt"), None);
     t.keys("shift+f1").text("git");

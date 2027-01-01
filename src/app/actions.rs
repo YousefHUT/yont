@@ -85,6 +85,15 @@ impl App {
                     "A copy of the current theme is created and opened for editing"
                 ),
             ),
+            C::AddNote => self.prompt(
+                s!("Yeni notun adı", "Name of the new note"),
+                "",
+                Ask::NoteName,
+                s!(
+                    "Örnek bir not oluşturulup düzenlemeye açılır",
+                    "An example note is created and opened for editing"
+                ),
+            ),
             C::AddLanguage => self.prompt(
                 s!("Dilin veya aracın adı", "Name of the language or tool"),
                 "",
@@ -845,6 +854,7 @@ impl App {
             }
             Act::NoteUse(insert) => self.note_use(insert),
             Act::NoteEdit => self.note_edit(),
+            Act::NoteDelete => self.note_delete(),
             Act::NoteDocs => self.note_docs(),
             Act::SerialPort(p) => self.serial_speed(p),
             Act::SerialOpen(p, n) => self.serial_open(p, n),
@@ -864,12 +874,7 @@ impl App {
             Act::RunGo(save) => self.run_go(save),
             Act::CommitFile(i) => self.commit_file(i),
             Act::Goto(l) => {
-                // Önizleme önündeyken kaynağı açılır.
-                if self.current_doc().is_none()
-                    && let Some(id) = self.current()
-                {
-                    self.show_doc(id);
-                }
+                self.show_text();
                 self.goto_line(l + 1, 1);
             }
             Act::MorePanels(v, x) => {
@@ -1069,8 +1074,13 @@ impl App {
                 } else {
                     s!("çöp kutusuna taşınsın mı?", "will move to the trash. Continue?")
                 };
+                let back = if crate::notes::replaces(&p) {
+                    s!("\nyont'un kendi notu geri gelir.", "\nYont's own note comes back.")
+                } else {
+                    ""
+                };
                 self.confirm(
-                    format!("{} {what} {how}", self.rel(&p)),
+                    format!("{} {what} {how}{back}", self.rel(&p)),
                     vec![
                         (s!("Vazgeç", "Cancel"), Act::None),
                         (s!("Sil", "Delete"), Act::Delete(p)),
@@ -1151,6 +1161,7 @@ impl App {
             }
             Ask::PackName => self.new_pack(t),
             Ask::ThemeName => self.new_theme(t),
+            Ask::NoteName => self.new_note(t),
             Ask::Vim => self.vim_command(t),
             Ask::PythonEnv(base) => self.python_create(base, t),
             Ask::PythonPath => {

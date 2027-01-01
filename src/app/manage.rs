@@ -1,9 +1,9 @@
-//! Temaların ve dil paketlerinin yönetim listesi: ekleme, düzenleme, silme.
+//! Temaların, dil paketlerinin ve hızlı notların yönetim listesi: ekleme, düzenleme, silme.
 
 use super::overlay::{Item, Kind, Overlay, Picker};
 use super::{Act, App, Level};
 use crate::keymap::Command;
-use crate::{config, f, packs, s, theme};
+use crate::{config, f, notes, packs, s, theme};
 use std::path::{Path, PathBuf};
 
 /// Klasördeki dosyalar, ada göre sıralı.
@@ -25,8 +25,15 @@ fn own_name(p: &Path) -> Option<String> {
     Some(t.get("name").or(t.get("ad"))?.as_str()?.to_string())
 }
 
+/// Notun başlığı; okunamıyorsa dosyanın adı.
+fn note_title(p: &Path) -> String {
+    let id = p.file_stem().unwrap_or_default().to_string_lossy();
+    let text = std::fs::read_to_string(p).unwrap_or_default();
+    notes::parse(&id, &text, crate::lang::get()).title
+}
+
 impl App {
-    /// Kullanıcının temaları ve dil paketleri; hatalı dosyalar da düzeltilebilsin diye listelenir.
+    /// Kullanıcının temaları, dil paketleri ve notları; hatalı dosyalar da düzeltilebilsin diye listelenir.
     pub fn manage_menu(&mut self) {
         let mut items = vec![
             Item::new(s!("+ Yeni tema…", "+ New theme…"), "", Act::Cmd(Command::AddTheme)),
@@ -35,6 +42,7 @@ impl App {
                 "",
                 Act::Cmd(Command::AddLanguage),
             ),
+            Item::new(s!("+ Yeni not…", "+ New note…"), "", Act::Cmd(Command::AddNote)),
         ];
         let file = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let broken = |p: &Path| f!("⚠ okunamıyor · {}", "⚠ cannot be read · {}", file(p));
@@ -76,7 +84,21 @@ impl App {
                 Act::ManageItem(p),
             ));
         }
-        let mut p = Picker::list(s!("Temalar ve diller", "Themes and languages"), items);
+        for p in files(&notes::dir(), "md") {
+            let name = note_title(&p);
+            let detail = if notes::replaces(&p) {
+                f!("{} · yont'un notunun yerine", "{} · replaces Yont's note", file(&p))
+            } else {
+                file(&p)
+            };
+            items.push(Item::new(
+                f!("Not · {name}", "Note · {name}"; name),
+                detail,
+                Act::ManageItem(p),
+            ));
+        }
+        let title = s!("Temalar, diller ve notlar", "Themes, languages and notes");
+        let mut p = Picker::list(title, items);
         p.kind = Kind::Manage;
         self.overlay = Some(Overlay::Pick(p));
     }
@@ -89,8 +111,18 @@ impl App {
         {
             items.push(Item::new(s!("Bu temayı kullan", "Use this theme"), "", Act::Theme(t.id)));
         }
+        let note = p.parent().is_some_and(|d| d == notes::dir());
+        if let Some(id) = p.file_stem().filter(|_| note) {
+            let id = id.to_string_lossy().into_owned();
+            items.push(Item::new(s!("Notu göster", "Show the note"), "", Act::NoteOpen(id)));
+        }
         items.push(Item::new(s!("Düzenle", "Edit"), "", Act::Open(p.clone(), None)));
-        items.push(Item::new(s!("Sil…", "Delete…"), "", Act::AskDelete(p.clone())));
+        let delete = if notes::replaces(&p) {
+            s!("Yont'un notuna dön…", "Go back to Yont's note…")
+        } else {
+            s!("Sil…", "Delete…")
+        };
+        items.push(Item::new(delete, "", Act::AskDelete(p.clone())));
         items.push(Item::new(
             s!("‹ Listeye dön", "‹ Back to the list"),
             "",

@@ -162,7 +162,7 @@ pub enum Act {
     HexReload,
     /// Kapatmadan önce kaydet mi.
     HexClose(bool),
-    /// Temanın ya da dil paketinin işlerini listeler.
+    /// Temanın, dil paketinin ya da notun işlerini listeler.
     ManageItem(PathBuf),
     /// Python'u seçer; `None` seçimi kaldırır.
     PythonSet(Option<PathBuf>),
@@ -198,6 +198,8 @@ pub enum Act {
     NoteUse(bool),
     /// Notu düzenlemeye açar.
     NoteEdit,
+    /// Kullanıcının notunu silmeyi sorar.
+    NoteDelete,
     /// Notun resmî belgesini açar.
     NoteDocs,
     /// Seri kapıyı seçer, sonra hızı sorar.
@@ -398,6 +400,56 @@ pub enum Hit {
     OverlayField(Rect),
 }
 
+/// Metin sekmesinin önizleme kipi.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PeekMode {
+    /// Yalnızca metin.
+    #[default]
+    Off,
+    /// Sekmenin yarısı metin, yarısı önizleme.
+    Half,
+    /// Yalnızca önizleme.
+    Full,
+}
+
+impl PeekMode {
+    /// `F4` ile sırası gelen kip.
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Half,
+            Self::Half => Self::Full,
+            Self::Full => Self::Off,
+        }
+    }
+
+    /// Oturum dosyasındaki adı; yalnızca metinde boştur.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Off => "",
+            Self::Half => "half",
+            Self::Full => "full",
+        }
+    }
+
+    /// Oturum dosyasındaki adın karşılığı.
+    pub fn named(s: &str) -> Self {
+        [Self::Half, Self::Full].into_iter().find(|m| m.name() == s).unwrap_or_default()
+    }
+}
+
+/// Metin sekmesinin önizlemesi.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Peek {
+    /// Ne kadar yer kapladığı.
+    pub mode: PeekMode,
+    /// Üstteki satırı.
+    pub top: usize,
+    /// En son izlediği editör satırı.
+    pub sync: Option<usize>,
+    /// Sonraki çizimde başa gelecek kaynak satırı.
+    pub want: Option<usize>,
+}
+
 /// Editör sekmesi.
 pub enum Tab {
     /// Düzenlenen metin.
@@ -406,13 +458,8 @@ pub enum Tab {
         id: u64,
         /// Bu sekmedeki kaydırma yeri.
         scroll: Scroll,
-    },
-    /// Belgenin önizlemesi.
-    Preview {
-        /// Belgenin kimliği.
-        id: u64,
-        /// Üstteki satır.
-        scroll: usize,
+        /// Sekmenin içindeki önizleme.
+        peek: Peek,
     },
     /// Fark, commit ya da salt okunur metin.
     View(Box<Viewer>),
@@ -422,6 +469,36 @@ pub enum Tab {
     Hex(Box<hexview::HexTab>),
     /// Bağlam grafı.
     Graph,
+}
+
+impl Doc {
+    /// Dosyanın türü önizlenebilir.
+    pub fn previews(&self) -> bool {
+        crate::preview::kind(&self.d.ext()).is_some()
+    }
+}
+
+impl Tab {
+    /// Belgenin metin sekmesi.
+    pub fn doc(id: u64) -> Self {
+        Self::Doc { id, scroll: Scroll::default(), peek: Peek::default() }
+    }
+
+    /// Sekmede metni görünen belge; tam önizlemede metin görünmez, düzenlenmez.
+    pub fn edits(&self) -> Option<u64> {
+        match self {
+            Self::Doc { id, peek, .. } if peek.mode != PeekMode::Full => Some(*id),
+            _ => None,
+        }
+    }
+
+    /// Sekmenin önizleme kipi.
+    pub fn peek(&self) -> PeekMode {
+        match self {
+            Self::Doc { peek, .. } => peek.mode,
+            _ => PeekMode::Off,
+        }
+    }
 }
 
 /// Editör bölmesi.
@@ -441,8 +518,8 @@ pub struct Pane {
     pub preview: Option<(u64, u16, &'static str, Vec<crate::markdown::PLine>)>,
     /// Minimapin alanı ve ilk satırı.
     pub mini: (Rect, usize),
-    /// Önizlemenin en son izlediği editör satırı.
-    pub sync: Option<usize>,
+    /// Son çizimde önizlemenin alanı; önizleme yoksa boştur.
+    pub peek: Rect,
 }
 
 /// Açık belge ve ona bağlı hesaplar.
@@ -1098,8 +1175,7 @@ impl App {
     /// Bölmeleri ve öndeki sekmeleri özetler.
     fn tabs_key(&self) -> (usize, Vec<(usize, Option<String>)>) {
         let name = |t: &Tab| match t {
-            Tab::Doc { id, .. } => format!("d{id}"),
-            Tab::Preview { id, .. } => format!("p{id}"),
+            Tab::Doc { id, peek, .. } => format!("d{id}{}", peek.mode.name()),
             Tab::View(v) => format!("v{}", v.title),
             Tab::Image(p, _) => p.display().to_string(),
             Tab::Hex(h) => format!("h{}", h.f.path.display()),
@@ -1171,21 +1247,23 @@ impl App {
         p.tabs.get(p.active)
     }
 
-    /// Etkin sekmedeki belge (önizleme sekmesinde kaynağı).
+    /// Etkin sekmedeki belge; tam önizlemede de kaynağıdır.
     pub fn current(&self) -> Option<u64> {
         match self.tab()? {
-            Tab::Doc { id, .. } | Tab::Preview { id, .. } => Some(*id),
+            Tab::Doc { id, .. } => Some(*id),
             _ => None,
         }
     }
 
     /// Etkin sekmede düzenlenen belge.
     pub fn current_doc(&mut self) -> Option<&mut Doc> {
-        let id = match self.tab()? {
-            Tab::Doc { id, .. } => *id,
-            _ => return None,
-        };
+        let id = self.tab()?.edits()?;
         self.doc_mut(id)
+    }
+
+    /// Etkin sekmede metin düzenleniyor.
+    pub fn editing(&self) -> bool {
+        self.tab().is_some_and(|t| t.edits().is_some())
     }
 
     /// Etkin sekmedeki dosyanın yolu.
@@ -1271,6 +1349,9 @@ impl App {
         }
         let Some(id) = self.load_doc(&path) else { return false };
         self.show_doc(id);
+        if at.is_some() {
+            self.show_text();
+        }
         if let Some((l, c)) = at
             && let Some(d) = self.doc_mut(id)
         {
@@ -1397,7 +1478,7 @@ impl App {
             self.pane = k;
             self.panes[k].active = i;
         } else {
-            self.push_tab(Tab::Doc { id, scroll: Scroll::default() });
+            self.push_tab(Tab::doc(id));
         }
         self.panes[self.pane].follow = true;
         self.completion = None;
@@ -1437,8 +1518,7 @@ impl App {
             let mut k = 0;
             let mut before = 0;
             p.tabs.retain(|t| {
-                let gone =
-                    matches!(t, Tab::Doc { id: i, .. } | Tab::Preview { id: i, .. } if *i == id);
+                let gone = matches!(t, Tab::Doc { id: i, .. } if *i == id);
                 before += usize::from(gone && k < active);
                 k += 1;
                 !gone
@@ -1927,12 +2007,17 @@ impl App {
             tabs: s
                 .files
                 .iter()
-                .map(|(p, pos)| SavedTab { kind: "file".into(), path: Some(p.clone()), pos: *pos })
+                .map(|(p, pos)| SavedTab {
+                    kind: "file".into(),
+                    path: Some(p.clone()),
+                    pos: *pos,
+                    ..Default::default()
+                })
                 .collect(),
             active: s.active,
         };
         let panes = if s.panes.is_empty() { std::slice::from_ref(&old) } else { &s.panes };
-        let mut out = Vec::new();
+        let mut out: Vec<Pane> = Vec::new();
         for sp in panes.iter().take(2) {
             let mut p = Pane { follow: true, ..Default::default() };
             for (i, st) in sp.tabs.iter().enumerate() {
@@ -1942,11 +2027,24 @@ impl App {
                         if let Some(d) = self.doc_mut(id) {
                             d.d.buffer.set_caret(st.pos, false);
                         }
-                        Tab::Doc { id, scroll: Scroll::default() }
+                        let mode = PeekMode::named(&st.preview);
+                        let peek = Peek { mode, ..Default::default() };
+                        Tab::Doc { id, scroll: Scroll::default(), peek }
                     }),
-                    ("preview" | "onizleme", Some(f)) => {
-                        self.load_doc(f).map(|id| Tab::Preview { id, scroll: 0 })
-                    }
+                    // 0.7.1'e kadar önizleme ayrı sekmeydi; dosyanın sekmesine taşınır.
+                    ("preview" | "onizleme", Some(f)) => self.load_doc(f).and_then(|id| {
+                        let all = out.iter_mut().flat_map(|p| &mut p.tabs).chain(&mut p.tabs);
+                        for t in all {
+                            if let Tab::Doc { id: i, peek, .. } = t
+                                && *i == id
+                            {
+                                peek.mode = PeekMode::Half;
+                                return None;
+                            }
+                        }
+                        let peek = Peek { mode: PeekMode::Half, ..Default::default() };
+                        Some(Tab::Doc { id, scroll: Scroll::default(), peek })
+                    }),
                     ("image" | "gorsel", Some(f)) => {
                         self.load_image(f.into());
                         Some(Tab::Image(f.into(), None))
@@ -1990,13 +2088,12 @@ impl App {
             };
             let (kind, path, pos) = match t {
                 Tab::Doc { id, .. } => doc(id).map(|(p, n)| ("file", Some(p), n))?,
-                Tab::Preview { id, .. } => doc(id).map(|(p, _)| ("preview", Some(p), 0))?,
                 Tab::Image(p, _) => ("image", Some(p.clone()), 0),
                 Tab::Hex(h) => ("hex", Some(h.f.path.clone()), h.pos as usize),
                 Tab::Graph => ("graph", None, 0),
                 Tab::View(_) => return None,
             };
-            Some(SavedTab { kind: kind.into(), path, pos })
+            Some(SavedTab { kind: kind.into(), path, pos, preview: t.peek().name().into() })
         };
         Session {
             panes: self

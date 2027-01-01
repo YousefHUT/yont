@@ -53,7 +53,7 @@ yont -s work            # open the session named "work"
 | `Ctrl+P` | Find file |
 | `Alt+F` | Search project |
 | `Alt+T` | Terminal |
-| `F4` | Preview |
+| `F4` | Preview: half, full, off |
 | `F5` | Run / stop |
 | `Ctrl+F5` | Start debugging |
 | `F9` | Set / clear a breakpoint |
@@ -88,20 +88,20 @@ Shortcuts follow the micro editor and can be changed in the settings file (**Fil
 - **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them.
 - **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool. The arrow next to it (`Shift+F5`) opens the other options.
 - **Debugging:** click a line number or press `F9` to set a breakpoint, then start with `Ctrl+F5`. When the program stops you see its variables and call stack; `F5` continues, `F10` runs the next line, `F11` steps into a call. Works with Python (debugpy), Go, C, C++ and Rust (gdb 14 or lldb-dap), JavaScript and TypeScript (js-debug), C# (netcoredbg), PHP (Xdebug), Ruby (rdbg), Zig (gdb), Java (java-debug) and Godot's GDScript.
-- **Quick notes:** `Shift+F1` opens a one-screen reminder for the language, processor or library of the open file: registers and call rules, formats, common functions, and what came in which version. The word under the cursor is selected, typing filters, `Enter` copies. Lines your project's version does not have are dimmed. Notes are Markdown files you can change or add. They come in all nine interface languages.
+- **Quick notes:** `Shift+F1` opens a one-screen reminder for the language, processor or library of the open file: registers and call rules, formats, common functions, and what came in which version. The word under the cursor is selected, typing filters, `Enter` copies. Lines your project's version does not have are dimmed. Notes are Markdown files you can change or add. They come in all nine interface languages. **File → Themes, languages and notes** lists yours; deleting a changed note brings back the original.
 - **Assembly:** NASM, FASM and GNU syntax for x86, ARM, RISC-V, MIPS, PowerPC, LoongArch, s390x and SPARC. `F5` assembles and runs; programs for other processors and for Arduino Uno and ARM Cortex-M boards run in QEMU (Linux). While debugging you step one instruction at a time and see registers, flags, the stack and machine code. The processor is recognized from the file; click it in the status bar to change it.
 - **Boards:** in PlatformIO projects `Shift+F5` lists build, upload, upload and monitor, and test for every board. **Serial monitor** in the command list lets you pick a port and speed, even without a project.
 - **Python:** the status bar shows the version and virtual environment of the open file. Click it to choose an installed version, select an environment in the project or create a new one. Run, new terminals and the language server use your choice.
-- **Language packs:** **File → Themes and languages** creates a small TOML file that adds highlighting, comments, indentation, a language server, outline rules and run commands for any language, including your own.
+- **Language packs:** **File → Themes, languages and notes** creates a small TOML file that adds highlighting, comments, indentation, a language server, outline rules and run commands for any language, including your own.
 - **Outline and commits:** `Alt+2` lists the definitions or headings of the open file. Clicking a commit shows its message and changed files; each file opens as a colored diff.
 - **Binary files:** programs and other non-text files open as bytes that you can search and overwrite. **Strings** lists the text inside; **Info** shows architecture, libraries, sections and symbols of ELF, PE and Mach-O files. **View → Open as hex** does the same for text files.
-- **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images.
+- **Previews:** Markdown, HTML, CSV and JSON; PNG, JPEG, GIF, WebP and BMP images. `F4` splits the tab itself, then fills it, then returns to the text.
 - **Markdown:** formatting while you type, clickable task boxes, `[[links]]`, table alignment.
 - **Language servers:** completion and errors for Rust, C, C++, Python, TypeScript, JavaScript, Go, Lua, C#, assembly, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig, Java and GDScript. Click the language name in the status bar to install, restart or remove a server. Yont installs the servers for Python, TypeScript, JavaScript, Bash, HTML, CSS, JSON, YAML, PHP, Ruby, Zig and Java itself and shows how to install the others. A copy inside the project or on your system is used first. A server closes when none of its files has been open for three minutes, or when Yont has not been touched for ten; the next key starts it again (`server_sleep`). GDScript completion comes from your open Godot editor, or from one Yont runs without a window.
 - **Java and Minecraft mods:** Fabric, NeoForge and Forge projects get their own run options, one per loader. A saved method applies without closing the game. While debugging you can step into and set breakpoints in Minecraft's own code. `F12` follows class names in `fabric.mod.json`, mixin lists and access files. Yont picks a JDK that the project's Gradle can run on and warns about mixins missing from the list.
 - **AI compatibility:** command-line tools such as `claude` and `opencode` run in the embedded terminal. Lines changed by any other program are marked and can be reverted piece by piece. Your unsaved text is never overwritten.
 - **Context graph:** shows why files are related. `Alt+B` copies a summary of the current file and its neighbors. [graphify](https://github.com/Graphify-Labs/graphify) output is read when present.
-- **Look:** 16 themes, your own themes as small TOML files (**File → Themes and languages**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
+- **Look:** 16 themes, your own themes as small TOML files (**File → Themes, languages and notes**) and 9 interface languages (**View → Language**). Tall windows have two menu types: a **Menu** button at the bottom that opens the panels below the editor, or **View → Full-screen menu**, opened from the top left. Both close when you open or switch a tab.
 
 ## Security and privacy
 

@@ -99,6 +99,8 @@ pub enum Ask {
     ThemeName,
     /// Yeni dil paketinin adı.
     PackName,
+    /// Yeni hızlı notun adı.
+    NoteName,
     /// Hex'te aranacak metin ya da baytlar.
     HexFind,
     /// Hex'te gidilecek adres.

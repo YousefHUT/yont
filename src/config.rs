@@ -333,7 +333,7 @@ pub struct SavedPane {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SavedTab {
-    /// Sekmenin türü: `file`, `preview`, `image`, `hex`, `graph`.
+    /// Sekmenin türü: `file`, `image`, `hex`, `graph`; eski dosyalarda `preview`.
     pub kind: String,
     /// Sekmedeki dosya.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -341,6 +341,9 @@ pub struct SavedTab {
     /// İmlecin dosyadaki yeri.
     #[serde(skip_serializing_if = "is_zero")]
     pub pos: usize,
+    /// Sekmenin içindeki önizleme: `half`, `full`; yoksa boş.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub preview: String,
 }
 
 /// Sıfır olan konum dosyaya yazılmaz.

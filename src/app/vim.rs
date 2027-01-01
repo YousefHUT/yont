@@ -35,13 +35,13 @@ impl App {
     fn vim_here(&self) -> bool {
         self.vim_on()
             && self.focus == Focus::Editor
-            && matches!(self.tab(), Some(Tab::Doc { .. }))
+            && self.editing()
             && !self.find.as_ref().is_some_and(|f| f.focus)
     }
 
     /// Durum satırında gösterilecek kip ve yarım kalan komut.
     pub fn vim_label(&self) -> Option<(Mode, String)> {
-        let here = self.vim_on() && matches!(self.tab(), Some(Tab::Doc { .. }));
+        let here = self.vim_on() && self.editing();
         here.then(|| {
             // Başka belgeye geçilince ilk tuşa kadar Normal kiptedir.
             let same = self.vim.doc == self.current();
@@ -74,7 +74,8 @@ impl App {
         let all = match (self.focus, self.tab()) {
             (Focus::Sidebar, _) if !typing => true,
             // Fark görünümünde `h` parçayı hazırlar.
-            (Focus::Editor, Some(Tab::View(_) | Tab::Preview { .. })) => false,
+            (Focus::Editor, Some(Tab::View(_))) => false,
+            (Focus::Editor, Some(Tab::Doc { .. })) if !self.editing() => false,
             _ => return k,
         };
         if !self.vim_on() || !k.modifiers.is_empty() {

@@ -209,6 +209,7 @@ impl App {
     pub(super) fn delete(&mut self, p: &Path) {
         self.mark_own(p);
         let config = App::is_config(p);
+        let note = crate::notes::replaces(p);
         #[cfg(not(target_os = "android"))]
         let r = trash::delete(p).map_err(|e| e.to_string());
         #[cfg(target_os = "android")]
@@ -229,6 +230,10 @@ impl App {
                 ids.into_iter().for_each(|i| self.remove_doc(i));
                 if config {
                     self.reload_config();
+                }
+                // Geri gelen not gösterilir.
+                if let Some(id) = p.file_stem().filter(|_| note) {
+                    self.note_open(&id.to_string_lossy());
                 }
             }
             Err(e) => self.say(Level::Bad, f!("Silinemedi: {e}", "Could not delete: {e}"; e)),

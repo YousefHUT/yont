@@ -261,6 +261,36 @@ impl App {
         self.open(&p, None);
     }
 
+    /// Görünen sayfanın dosyasını silmeyi sorar. Gömülü notun dosyası yoktur.
+    pub fn note_delete(&mut self) {
+        let Some(Overlay::Note(v)) = &self.overlay else { return };
+        if let Some((_, Some(p), _)) = v.owners.get(v.part()).cloned() {
+            self.act(Act::AskDelete(p));
+        }
+    }
+
+    /// Örnek bir not oluşturur ve düzenlemeye açar.
+    pub fn new_note(&mut self, name: &str) {
+        let slug = crate::packs::slug(name);
+        if slug.is_empty() {
+            return self.say(
+                Level::Bad,
+                s!("Adda harf ya da rakam olmalı", "The name needs a letter or digit"),
+            );
+        }
+        // Gömülü notla aynı ad onu gizlerdi.
+        let id = if notes::built_in(&slug) { format!("{slug}-2") } else { slug };
+        let p = notes::dir().join(format!("{id}.md"));
+        if !p.exists() {
+            let ext = self.current_doc().map(|d| d.d.ext()).unwrap_or_default();
+            let text = notes::template(name, &ext, !lang::en());
+            if let Err(e) = crate::config::write_atomic(&p, text.as_bytes()) {
+                return self.say(Level::Bad, crate::document::io_text(&e));
+            }
+        }
+        self.open(&p, None);
+    }
+
     /// Notun dayandığı resmî belgeyi tarayıcıda açar.
     pub fn note_docs(&mut self) {
         let Some(Overlay::Note(v)) = &self.overlay else { return };
@@ -299,6 +329,7 @@ impl App {
             KeyCode::Tab => self.note_use(true),
             KeyCode::F(2) => self.note_edit(),
             KeyCode::F(3) => self.note_docs(),
+            KeyCode::Delete => self.note_delete(),
             KeyCode::Up => v.step(false),
             KeyCode::Down => v.step(true),
             KeyCode::Left | KeyCode::PageUp => v.turn(-1),
@@ -422,14 +453,23 @@ impl App {
         }
         // Alt çerçevedeki düğmeler; dar pencerede sondan düşer.
         let mut x = r.x + 2;
+        let owner = v.owners.get(v.part()).and_then(|o| o.1.as_deref());
+        let delete = match owner.map(notes::replaces) {
+            Some(true) => s!("Del ilk hâli", "Del original"),
+            _ => s!("Del sil", "Del delete"),
+        };
         for (s, a) in [
             (s!("Enter kopyala", "Enter copy"), Act::NoteUse(false)),
             (s!("Tab ekle", "Tab insert"), Act::NoteUse(true)),
             (s!("F2 düzenle", "F2 edit"), Act::NoteEdit),
+            (delete, Act::NoteDelete),
             (s!("F3 belge", "F3 docs"), Act::NoteDocs),
             (s!("yaz: süz", "type to filter"), Act::None),
         ] {
             if a == Act::NoteDocs && v.links.get(v.part()).is_none_or(String::is_empty) {
+                continue;
+            }
+            if a == Act::NoteDelete && owner.is_none() {
                 continue;
             }
             let text = format!(" {s} ");

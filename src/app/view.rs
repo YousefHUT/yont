@@ -105,6 +105,27 @@ pub(super) fn frame_box(c: &mut Cells, r: Rect, title: &str, t: &Theme) {
     }
 }
 
+/// Sekmenin metne ve önizlemeye ayrılan yerleri: geniş alanda yan yana, dar ya da dikeyde üst üste.
+fn halves(r: Rect, mode: PeekMode) -> (Option<Rect>, Option<Rect>) {
+    let tall = super::layout::mode(r.width, r.height).tall();
+    match mode {
+        PeekMode::Off => (Some(r), None),
+        PeekMode::Full => (None, Some(r)),
+        // İki yarıya da birkaç satır düşmüyorsa yazılan yer görünür kalır.
+        PeekMode::Half if tall && r.height < 7 => (Some(r), None),
+        PeekMode::Half if tall => {
+            let h = r.height / 2;
+            let y = r.y + h + 1;
+            (Some(Rect { height: h, ..r }), Some(Rect { y, height: r.bottom() - y, ..r }))
+        }
+        PeekMode::Half => {
+            let w = r.width / 2;
+            let x = r.x + w;
+            (Some(Rect { width: w, ..r }), Some(Rect { x, width: r.width - w, ..r }))
+        }
+    }
+}
+
 impl App {
     /// Bütün pencereyi çizer ve tıklanabilir yerleri yeniden kurar.
     pub fn draw(&mut self, f: &mut Frame) {
@@ -621,7 +642,7 @@ impl App {
     fn draw_pane(&mut self, c: &mut Cells, r: Rect, k: usize, on: bool) -> Cursor {
         let t = self.theme;
         let mut r = r;
-        self.panes[k].area = r;
+        (self.panes[k].area, self.panes[k].peek) = (r, Rect::default());
         if r.height == 0 {
             return None;
         }
@@ -632,13 +653,31 @@ impl App {
                 self.draw_welcome(c, r);
                 return None;
             }
-            Some(Tab::Doc { id, .. }) => {
-                let id = *id;
+            Some(Tab::Doc { id, peek, .. }) => {
+                let (id, mut mode) = (*id, peek.mode);
+                // Adı değişip önizlenemeyen dosya yalnızca metin olarak kalır.
+                if self.doc(id).is_some_and(|d| !d.previews()) {
+                    mode = PeekMode::Off;
+                    if let Some(Tab::Doc { peek, .. }) = self.panes[k].tabs.get_mut(active) {
+                        peek.mode = mode;
+                    }
+                }
                 if self.doc(id).is_some_and(|d| d.d.conflict) {
                     self.draw_conflict(c, Rect { height: 1, ..r }, id);
                     r.y += 1;
                     r.height -= 1;
                 }
+                let (text, peek) = halves(r, mode);
+                self.panes[k].peek = peek.unwrap_or_default();
+                let Some(a) = text else {
+                    self.draw_preview(c, r, k, id);
+                    return None;
+                };
+                if let Some(p) = peek.filter(|p| p.y > a.y) {
+                    let line = "─".repeat(r.width as usize);
+                    put(c, r.x, p.y - 1, r.width, &line, Style::new().fg(t.raised).bg(t.bg));
+                }
+                r = a;
                 if k == self.pane && self.find.is_some() {
                     let h = if self.find.as_ref().unwrap().with_replace { 2 } else { 1 };
                     let h = h.min(r.height.saturating_sub(1));
@@ -648,17 +687,16 @@ impl App {
                 }
                 let e = self.draw_editor(c, r, k, id, on);
                 cur = cur.or(e);
-            }
-            Some(Tab::Preview { id, .. }) => {
-                let id = *id;
-                self.draw_preview(c, r, k, id);
+                // Metnin bu çizimdeki kaydırması izlensin diye sonra çizilir.
+                if let Some(a) = peek {
+                    self.draw_preview(c, a, k, id);
+                }
             }
             Some(Tab::View(_)) => self.draw_viewer(c, r, k),
             Some(Tab::Image(..)) => self.draw_image(c, r, k),
             Some(Tab::Hex(_)) => cur = self.draw_hex(c, r, k, on),
             Some(Tab::Graph) => self.draw_graph(c, r),
         }
-        let _ = t;
         cur
     }
 
@@ -1032,11 +1070,6 @@ impl App {
         }
         let wide = matches!(kind, preview::Kind::Csv(_));
         let w = r.width.saturating_sub(4).min(if wide { u16::MAX } else { 100 });
-        // Kaynağı gösteren bölmenin kaydırması izlenir.
-        let top = self.panes.iter().find_map(|p| match p.tabs.get(p.active) {
-            Some(Tab::Doc { id: i, scroll }) if *i == id => Some(scroll.line),
-            _ => None,
-        });
         let Some(d) = self.docs.iter().find(|d| d.d.id == id) else { return };
         let v = d.d.buffer.version();
         let pane = &mut self.panes[k];
@@ -1051,15 +1084,17 @@ impl App {
         }
         let lines = &pane.preview.as_ref().unwrap().3;
         let max = lines.len().saturating_sub(r.height as usize);
-        let sync = top.filter(|t| pane.sync != Some(*t));
         let active = pane.active;
-        let Tab::Preview { scroll, .. } = &mut pane.tabs[active] else { return };
-        if let Some(s) = sync {
-            *scroll = if s == 0 { 0 } else { lines.partition_point(|l| l.src < s) };
-            pane.sync = Some(s);
+        let Tab::Doc { scroll, peek, .. } = &mut pane.tabs[active] else { return };
+        // Metin de görünüyorsa onun kaydırması izlenir; bağlantıdan gelen yer öne geçer.
+        let top =
+            Some(scroll.line).filter(|l| peek.mode == PeekMode::Half && peek.sync != Some(*l));
+        peek.sync = top.or(peek.sync);
+        if let Some(s) = peek.want.take().or(top) {
+            peek.top = if s == 0 { 0 } else { lines.partition_point(|l| l.src < s) };
         }
-        *scroll = (*scroll).min(max);
-        let s = *scroll;
+        peek.top = peek.top.min(max);
+        let s = peek.top;
         let mut hits = Vec::new();
         for (i, l) in lines.iter().skip(s).take(r.height as usize).enumerate() {
             let y = r.y + i as u16;

@@ -1,5 +1,7 @@
 // English	Deutsch	Español	Français	Português (Brasil)	Русский	简体中文	日本語
 // Columns are separated by tabs. Write line breaks as \n and keep {placeholders} unchanged.
+{} · replaces Yont's note	{} · ersetzt die Notiz von Yont	{} · sustituye la nota de Yont	{} · remplace la note de Yont	{} · substitui a nota do Yont	{} · заменяет заметку Yont	{} · 替换 Yont 的笔记	{} · Yont のメモの代わり
+\nYont's own note comes back.	\nDie Notiz von Yont kommt zurück.	\nVuelve la nota propia de Yont.	\nLa note d'origine de Yont revient.	\nA nota original do Yont volta.	\nВернётся собственная заметка Yont.	\nYont 自带的笔记将恢复。	\nYont 本来のメモに戻ります。
 # Context: {file}\n	# Kontext: {file}\n	# Contexto: {file}\n	# Contexte : {file}\n	# Contexto: {file}\n	# Контекст: {file}\n	# 上下文:{file}\n	# コンテキスト: {file}\n
 (file)	(Datei)	(archivo)	(fichier)	(arquivo)	(файл)	(文件)	(ファイル)
 (folder and everything in it)	(Ordner mit gesamtem Inhalt)	(carpeta y todo su contenido)	(dossier et tout son contenu)	(pasta e todo o conteúdo)	(папка со всем содержимым)	(文件夹及其全部内容)	(フォルダーとその中身すべて)
@@ -8,6 +10,7 @@
 (no upstream)	(kein Upstream)	(sin remoto)	(sans amont)	(sem remoto)	(нет upstream)	(无上游分支)	(上流なし)
 + Create a virtual environment…	+ Virtuelle Umgebung erstellen…	+ Crear un entorno virtual…	+ Créer un environnement virtuel…	+ Criar um ambiente virtual…	+ Создать виртуальное окружение…	+ 创建虚拟环境…	+ 仮想環境を作成…
 + New branch: {name}	+ Neuer Branch: {name}	+ Rama nueva: {name}	+ Nouvelle branche : {name}	+ Nova branch: {name}	+ Новая ветка: {name}	+ 新建分支:{name}	+ 新しいブランチ: {name}
++ New note…	+ Neue Notiz…	+ Nueva nota…	+ Nouvelle note…	+ Nova nota…	+ Новая заметка…	+ 新建笔记…	+ 新しいメモ…
 + New language or tool…	+ Neue Sprache oder neues Werkzeug…	+ Nuevo lenguaje o herramienta…	+ Nouveau langage ou outil…	+ Nova linguagem ou ferramenta…	+ Новый язык или инструмент…	+ 新建语言或工具…	+ 新しい言語やツール…
 + New theme…	+ Neues Design…	+ Nuevo tema…	+ Nouveau thème…	+ Novo tema…	+ Новая тема…	+ 新建主题…	+ 新しいテーマ…
 +Session	+Sitzung	+Sesión	+Session	+Sessão	+Сеанс	+会话	+セッション
@@ -38,6 +41,7 @@ Already installed with the package	Bereits mit dem Paket installiert	Ya instalad
 Already tidy, or the brackets do not balance; nothing changed	Bereits ordentlich oder Klammern unausgeglichen; nichts geändert	Ya está ordenado o los paréntesis no cuadran; sin cambios	Déjà en ordre, ou parenthèses non équilibrées ; rien n'a changé	Já está organizado ou os parênteses não fecham; nada mudou	Уже в порядке, либо скобки не сходятся; изменений нет	已经整齐,或括号不匹配;未作更改	すでに整っているか、括弧が対応していません。変更なし
 Alt+click	Alt+Klick	Alt+clic	Alt+clic	Alt+clique	Alt+щелчок	Alt+单击	Alt+クリック
 An address, e.g. 0x4000	Eine Adresse, z. B. 0x4000	Una dirección, p. ej. 0x4000	Une adresse, p. ex. 0x4000	Um endereço, ex.: 0x4000	Адрес, например 0x4000	地址,例如 0x4000	アドレス(例: 0x4000)
+An example note is created and opened for editing	Eine Beispielnotiz wird erstellt und zum Bearbeiten geöffnet	Se crea una nota de ejemplo y se abre para editarla	Une note d'exemple est créée et ouverte pour modification	Uma nota de exemplo é criada e aberta para edição	Создаётся пример заметки и открывается для правки	将创建示例笔记并打开以供编辑	サンプルのメモを作成して編集用に開きます
 An example pack file is created and opened	Eine Beispieldatei wird erstellt und geöffnet	Se crea y abre un archivo de ejemplo	Un fichier d'exemple est créé et ouvert	Um arquivo de exemplo é criado e aberto	Будет создан и открыт пример файла	将创建并打开示例文件	サンプルファイルを作成して開きます
 Architecture	Architektur	Arquitectura	Architecture	Arquitetura	Архитектура	架构	アーキテクチャ
 Ask later	Später fragen	Preguntar luego	Demander plus tard	Perguntar depois	Спросить позже	稍后询问	後で確認
@@ -133,6 +137,8 @@ Debugging in the emulator needs gdb 14	Zum Debuggen im Emulator ist gdb 14 nöti
 Debugging needs gdb 14 or lldb-dap installed	Zum Debuggen muss gdb 14 oder lldb-dap installiert sein	Para depurar hace falta gdb 14 o lldb-dap	Le débogage nécessite gdb 14 ou lldb-dap	Para depurar é preciso ter gdb 14 ou lldb-dap	Для отладки нужен gdb 14 или lldb-dap	调试需要安装 gdb 14 或 lldb-dap	デバッグには gdb 14 か lldb-dap が必要です
 Decimal, or hexadecimal with 0x	Dezimal oder hexadezimal mit 0x	Decimal, o hexadecimal con 0x	Décimal, ou hexadécimal avec 0x	Decimal, ou hexadecimal com 0x	Десятичное или шестнадцатеричное с 0x	十进制,或以 0x 开头的十六进制	10 進数、または 0x 付きの 16 進数
 Definitions of {w}	Definitionen von {w}	Definiciones de {w}	Définitions de {w}	Definições de {w}	Определения {w}	{w} 的定义	{w} の定義
+Del delete	Entf löschen	Supr eliminar	Suppr supprimer	Del excluir	Del удалить	Del 删除	Del 削除
+Del original	Entf Original	Supr original	Suppr original	Del original	Del исходная	Del 还原	Del 元に戻す
 Delete left	Links löschen	Borrar a la izquierda	Supprimer à gauche	Apagar à esquerda	Удалить слева	向左删除	左を削除
 Delete right	Rechts löschen	Borrar a la derecha	Supprimer à droite	Apagar à direita	Удалить справа	向右删除	右を削除
 Delete the session {n}?\nYour files are not touched.	Sitzung {n} löschen?\nDeine Dateien bleiben unberührt.	¿Eliminar la sesión {n}?\nTus archivos no se tocan.	Supprimer la session {n} ?\nVos fichiers ne sont pas touchés.	Excluir a sessão {n}?\nSeus arquivos não são alterados.	Удалить сеанс {n}?\nФайлы останутся на месте.	删除会话 {n}?\n您的文件不会受影响。	セッション {n} を削除しますか?\nファイルは変更されません。
@@ -206,6 +212,7 @@ Full-screen menu (tall window)	Vollbildmenü (hohes Fenster)	Menú a pantalla co
 Get schemas from the internet	Schemas aus dem Internet laden	Obtener esquemas de internet	Récupérer les schémas sur Internet	Obter esquemas da internet	Загружать схемы из интернета	从互联网获取架构	スキーマをインターネットから取得
 Git	Git	Git	Git	Git	Git	Git	Git
 Go back	Zurück	Volver	Revenir	Voltar	Назад	返回	戻る
+Go back to Yont's note…	Zur Notiz von Yont zurückkehren…	Volver a la nota de Yont…	Revenir à la note de Yont…	Voltar à nota do Yont…	Вернуть заметку Yont…	恢复 Yont 的笔记…	Yont のメモに戻す…
 Go to address	Zur Adresse	Ir a la dirección	Aller à l'adresse	Ir para o endereço	Перейти к адресу	转到地址	アドレスへ移動
 Go to definition or link	Zur Definition oder zum Link	Ir a la definición o enlace	Aller à la définition ou au lien	Ir para definição ou link	К определению или ссылке	转到定义或链接	定義またはリンクへ移動
 Go to definition	Zur Definition	Ir a la definición	Aller à la définition	Ir para a definição	К определению	转到定义	定義へ移動
@@ -277,6 +284,7 @@ Move to the other pane	In den anderen Bereich verschieben	Mover al otro panel	D�
 Multi-cursor	Mehrfachcursor	Multicursor	Multicurseur	Multicursor	Мультикурсор	多光标	マルチカーソル
 Name of the environment	Name der Umgebung	Nombre del entorno	Nom de l'environnement	Nome do ambiente	Имя окружения	环境名称	環境の名前
 Name of the language or tool	Name der Sprache oder des Werkzeugs	Nombre del lenguaje o herramienta	Nom du langage ou de l'outil	Nome da linguagem ou ferramenta	Название языка или инструмента	语言或工具的名称	言語またはツールの名前
+Name of the new note	Name der neuen Notiz	Nombre de la nueva nota	Nom de la nouvelle note	Nome da nova nota	Имя новой заметки	新笔记的名称	新しいメモの名前
 Name of the new theme	Name des neuen Designs	Nombre del nuevo tema	Nom du nouveau thème	Nome do novo tema	Имя новой темы	新主题的名称	新しいテーマの名前
 neither curl nor wget was found	weder curl noch wget gefunden	no se encontró curl ni wget	ni curl ni wget n'ont été trouvés	nem curl nem wget foram encontrados	не найдены ни curl, ни wget	未找到 curl 或 wget	curl も wget も見つかりません
 neither pip nor uv was found	weder pip noch uv gefunden	no se encontró pip ni uv	ni pip ni uv n'ont été trouvés	nem pip nem uv foram encontrados	не найдены ни pip, ни uv	未找到 pip 或 uv	pip も uv も見つかりません
@@ -285,6 +293,7 @@ New file…	Neue Datei…	Archivo nuevo…	Nouveau fichier…	Novo arquivo…	Н
 New folder	Neuer Ordner	Carpeta nueva	Nouveau dossier	Nova pasta	Новая папка	新建文件夹	新規フォルダー
 New folder…	Neuer Ordner…	Carpeta nueva…	Nouveau dossier…	Nova pasta…	Новая папка…	新建文件夹…	新規フォルダー…
 New line	Neue Zeile	Línea nueva	Nouvelle ligne	Nova linha	Новая строка	新行	改行
+New note…	Neue Notiz…	Nueva nota…	Nouvelle note…	Nova nota…	Новая заметка…	新建笔记…	新しいメモ…
 New tab	Neuer Tab	Pestaña nueva	Nouvel onglet	Nova aba	Новая вкладка	新建标签页	新しいタブ
 New terminal	Neues Terminal	Terminal nueva	Nouveau terminal	Novo terminal	Новый терминал	新建终端	新しいターミナル
 New text	Neuer Text	Texto nuevo	Nouveau texte	Novo texto	Новый текст	新文本	新しい文字列
@@ -318,6 +327,7 @@ Not found	Nicht gefunden	No encontrado	Introuvable	Não encontrado	Не найд
 Not in the notes	Nicht in den Notizen	No está en las notas	Absent des notes	Não está nas notas	В заметках нет	笔记中没有	メモにありません
 not installed	nicht installiert	no instalado	non installé	não instalado	не установлено	未安装	未インストール
 not supported on this system	auf diesem System nicht unterstützt	no compatible con este sistema	non pris en charge sur ce système	não compatível com este sistema	не поддерживается в этой системе	此系统不支持	このシステムでは使えません
+Note · {name}	Notiz · {name}	Nota · {name}	Note · {name}	Nota · {name}	Заметка · {name}	笔记 · {name}	メモ · {name}
 Notes	Notizen	Notas	Notes	Notas	Заметки	笔记	メモ
 Nothing here can be debugged	Hier lässt sich nichts debuggen	Aquí no hay nada que depurar	Rien à déboguer ici	Não há nada para depurar aqui	Здесь нечего отлаживать	此处没有可调试的程序	ここにはデバッグできるものがありません
 Nothing staged. Use the + next to a changed file.	Nichts vorgemerkt. Nutze das + neben einer geänderten Datei.	Nada preparado. Usa el + junto a un archivo modificado.	Rien d'indexé. Utilisez le + à côté d'un fichier modifié.	Nada preparado. Use o + ao lado de um arquivo alterado.	Ничего не подготовлено. Нажмите + рядом с изменённым файлом.	没有暂存内容。请点击已更改文件旁的 +。	ステージ済みのファイルがありません。変更ファイル横の + を使ってください。
@@ -456,6 +466,7 @@ Show / hide hidden files	Versteckte Dateien ein- / ausblenden	Mostrar / ocultar 
 Show Git diff	Git-Diff anzeigen	Mostrar diff de Git	Afficher le diff Git	Mostrar diff do Git	Показать различия Git	显示 Git 差异	Git の差分を表示
 Show info	Infos anzeigen	Mostrar información	Afficher les infos	Mostrar informações	Показать подсказку	显示信息	情報を表示
 Show machine code	Maschinencode anzeigen	Mostrar el código máquina	Afficher le code machine	Mostrar o código de máquina	Показать машинный код	显示机器码	機械語を表示
+Show the note	Notiz anzeigen	Mostrar la nota	Afficher la note	Mostrar a nota	Показать заметку	显示笔记	メモを表示
 Show the version	Version anzeigen	Muestra la versión	Afficher la version	Mostra a versão	Показать версию	显示版本	バージョンを表示
 Show this help	Diese Hilfe anzeigen	Muestra esta ayuda	Afficher cette aide	Mostra esta ajuda	Показать эту справку	显示此帮助	このヘルプを表示
 Side panel	Seitenleiste	Panel lateral	Panneau latéral	Painel lateral	Боковая панель	侧边栏	サイドパネル
@@ -520,8 +531,8 @@ the session name is missing	der Name der Sitzung fehlt	falta el nombre de la ses
 The terminal program does not support bracketed paste. Context is on the clipboard (~{n} tokens).	Das Terminalprogramm unterstützt kein Einfügen als Block. Der Kontext ist in der Zwischenablage (~{n} Tokens).	El programa de la terminal no admite pegado en bloque. El contexto está en el portapapeles (~{n} tokens).	Le programme du terminal n'accepte pas le collage en bloc. Le contexte est dans le presse-papiers (~{n} tokens).	O programa do terminal não aceita colagem em bloco. O contexto está na área de transferência (~{n} tokens).	Программа в терминале не поддерживает блочную вставку. Контекст в буфере обмена (~{n} токенов).	终端程序不支持整段粘贴。上下文已在剪贴板中(约 {n} 个 token)。	ターミナルのプログラムは一括貼り付けに対応していません。コンテキストはクリップボードにあります(約 {n} トークン)。
 Theme	Design	Tema	Thème	Tema	Тема	主题	テーマ
 Theme · {name}	Design · {name}	Tema · {name}	Thème · {name}	Tema · {name}	Тема · {name}	主题 · {name}	テーマ · {name}
-Themes and languages	Designs und Sprachen	Temas y lenguajes	Thèmes et langages	Temas e linguagens	Темы и языки	主题和语言	テーマと言語
-Themes and languages…	Designs und Sprachen…	Temas y lenguajes…	Thèmes et langages…	Temas e linguagens…	Темы и языки…	主题和语言…	テーマと言語…
+Themes, languages and notes	Designs, Sprachen und Notizen	Temas, lenguajes y notas	Thèmes, langages et notes	Temas, linguagens e notas	Темы, языки и заметки	主题、语言和笔记	テーマ、言語、メモ
+Themes, languages and notes…	Designs, Sprachen und Notizen…	Temas, lenguajes y notas…	Thèmes, langages et notes…	Temas, linguagens e notas…	Темы, языки и заметки…	主题、语言和笔记…	テーマ、言語、メモ…
 Theme…	Design…	Tema…	Thème…	Tema…	Тема…	主题…	テーマ…
 There are unsaved files:\n{}	Es gibt ungespeicherte Dateien:\n{}	Hay archivos sin guardar:\n{}	Des fichiers ne sont pas enregistrés :\n{}	Há arquivos não salvos:\n{}	Есть несохранённые файлы:\n{}	有未保存的文件:\n{}	未保存のファイルがあります:\n{}
 There is already a session named {name}.	Es gibt bereits eine Sitzung namens {name}.	Ya existe una sesión llamada {name}.	Une session nommée {name} existe déjà.	Já existe uma sessão chamada {name}.	Сеанс с именем {name} уже есть.	已存在名为 {name} 的会话。	{name} という名前のセッションは既にあります。

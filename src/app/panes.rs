@@ -1,6 +1,5 @@
 //! Bölmeler, sekmeler ve kenar paneli.
 
-use super::editor_view::Scroll;
 use super::*;
 use crate::s;
 
@@ -19,11 +18,7 @@ impl App {
             self.pane = 0;
             self.tidy_panes();
         } else if let Some(id) = self.current() {
-            self.panes.push(Pane {
-                tabs: vec![Tab::Doc { id, scroll: Scroll::default() }],
-                follow: true,
-                ..Default::default()
-            });
+            self.panes.push(Pane { tabs: vec![Tab::doc(id)], follow: true, ..Default::default() });
             self.pane = 1;
         }
     }
@@ -62,24 +57,13 @@ impl App {
         self.sync_find();
     }
 
-    /// Açık dosyanın önizleme sekmesini açar ya da kapatır.
+    /// Sekmenin önizlemesini sıradaki kipe geçirir: yarım, tam, yalnızca metin.
     pub(super) fn toggle_preview(&mut self) {
-        let find = |a: &App| {
-            a.panes.iter().enumerate().find_map(|(k, p)| {
-                Some((k, p.tabs.iter().position(|t| matches!(t, Tab::Preview { .. }))?))
-            })
-        };
-        if let Some((k, i)) = find(self) {
-            let keep = self.pane;
-            self.panes[k].tabs.remove(i);
-            let p = &mut self.panes[k];
-            p.active = p.active.min(p.tabs.len().saturating_sub(1));
-            self.tidy_panes();
-            self.pane = keep.min(self.panes.len() - 1);
-            return;
-        }
-        let Some(id) = self.current() else { return };
-        if self.doc(id).is_none_or(|d| crate::preview::kind(&d.d.ext()).is_none()) {
+        let known = self.current().and_then(|i| self.doc(i)).is_some_and(Doc::previews);
+        let caret = self.current_doc().map(|d| d.d.buffer.line_col(d.d.buffer.primary().head).0);
+        let p = &mut self.panes[self.pane];
+        let Some(Tab::Doc { peek, .. }) = p.tabs.get_mut(p.active) else { return };
+        if !known && peek.mode == PeekMode::Off {
             return self.say(
                 Level::Info,
                 s!(
@@ -88,17 +72,25 @@ impl App {
                 ),
             );
         }
-        let tab = Tab::Preview { id, scroll: 0 };
-        if self.vertical() && !self.layout.as_ref().is_some_and(|l| l.fits_two()) {
-            return self.push_tab(tab);
+        peek.mode = peek.mode.next();
+        // Görünmeyen metnin arama alanı ve kutuları da kalmaz.
+        if peek.mode == PeekMode::Full {
+            self.find = None;
         }
-        let other = 1 - self.pane.min(1);
-        if self.panes.len() > 1 {
-            let p = &mut self.panes[other];
-            p.tabs.push(tab);
-            p.active = p.tabs.len() - 1;
-        } else {
-            self.panes.push(Pane { tabs: vec![tab], ..Default::default() });
+        // Alan küçülünce ekrandaki imleç dışarıda kalmaz; başka yere kaydırılmış metin oynamaz.
+        p.follow |= p.geom.rows.iter().any(|r| Some(r.line) == caret);
+        (self.completion, self.hover) = (None, None);
+        self.focus = Focus::Editor;
+    }
+
+    /// Tam önizlemedeki sekmede metni yeniden görünür yapar.
+    pub(super) fn show_text(&mut self) {
+        let p = &mut self.panes[self.pane];
+        if let Some(Tab::Doc { peek, .. }) = p.tabs.get_mut(p.active)
+            && peek.mode == PeekMode::Full
+        {
+            peek.mode = PeekMode::Half;
+            p.follow = true;
         }
     }
 
@@ -117,7 +109,7 @@ impl App {
     /// Sekmede yazan ad; aynı adlı iki dosyada klasör de görünür.
     pub fn tab_title(&self, pane: usize, i: usize) -> String {
         match &self.panes[pane].tabs[i] {
-            Tab::Doc { id, .. } => self.doc(*id).map_or(String::new(), |d| {
+            Tab::Doc { id, peek, .. } => self.doc(*id).map_or(String::new(), |d| {
                 let n = d.d.name();
                 // Aynı adlı iki dosya klasörüyle ayırt edilir.
                 let twin = self.docs.iter().filter(|o| o.d.name() == n).count() > 1;
@@ -126,14 +118,12 @@ impl App {
                         .as_ref()
                         .and_then(|p| p.parent()?.file_name())
                         .map(|d| d.to_string_lossy().into_owned());
-                match dir {
+                let n = match dir {
                     Some(d) if twin => format!("{d}/{n}"),
                     _ => n,
-                }
+                };
+                if peek.mode == PeekMode::Off { n } else { format!("◫ {n}") }
             }),
-            Tab::Preview { id, .. } => {
-                format!("◫ {}", self.doc(*id).map_or(String::new(), |d| d.d.name()))
-            }
             Tab::View(v) => v.title.clone(),
             Tab::Image(p, _) => format!("▣ {}", shell::name(p)),
             Tab::Hex(h) => format!("▦ {}", shell::name(&h.f.path)),

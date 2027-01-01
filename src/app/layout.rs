@@ -98,13 +98,6 @@ impl Layout {
     pub fn vertical(&self) -> bool {
         self.mode.tall()
     }
-
-    /// Editör alanı alt alta iki bölmeye yeter mi; sekme değişince kapanacak panel sayılmaz.
-    pub fn fits_two(&self) -> bool {
-        let panel = [self.sidebar, self.terminal.filter(|_| self.covered)].into_iter().flatten();
-        self.panes.iter().flat_map(|p| [p.tabs, p.body]).chain(panel).map(|r| r.height).sum::<u16>()
-            >= TWO_PANES
-    }
 }
 
 /// Boyuta göre pencere biçimi.
@@ -304,7 +297,6 @@ mod tests {
             assert_eq!(l.sidebar.unwrap(), Rect::new(0, 1, w, h - 2));
             assert!(l.covered && l.split_y.is_none() && l.panes[0].tabs.width >= 11);
             assert!(l.nav.is_none() && l.status.unwrap().width == w);
-            assert_eq!(l.fits_two(), h >= 18, "{w}x{h}");
             let l = compute(Rect::new(0, 0, w, h), &input(true, 1, false, false));
             assert!(!l.covered && l.panes[0].body.height == h - 2);
             assert_eq!(l.menu.unwrap().width, if w >= 60 { 26 } else { 3 });
