@@ -128,7 +128,7 @@ impl App {
                 if !self.empty {
                     v.push(e(C::CloseWorkspace));
                 }
-                v.extend([sep(), e(C::OpenSession)]);
+                v.extend([sep(), e(C::OpenSession), e(C::BlankSession)]);
                 if !self.empty {
                     v.push(e(C::SaveSession));
                 }
@@ -353,7 +353,13 @@ impl App {
     pub fn session_menu(&mut self) {
         self.saved = Sessions::load().list();
         let new = Item::new(s!("+ Yeni oturum…", "+ New session…"), "", Act::AskNewSession);
-        let items = std::iter::once(new)
+        let blank = Item::new(
+            s!("+ Boş oturum", "+ Empty session"),
+            s!("adsız başlar, sonra kaydedilebilir", "starts unnamed, can be saved later"),
+            Act::BlankSession(None),
+        );
+        let items = [new, blank]
+            .into_iter()
             .chain(self.saved.iter().map(|(n, dirs, used)| {
                 let mut d = format!("{dirs}  {}", crate::git::ago(&used.to_string()));
                 if self.session.as_ref() == Some(n) {
@@ -365,7 +371,7 @@ impl App {
         let mut p = Picker::list(s!("Oturum aç", "Open session"), items);
         p.kind = Kind::Sessions;
         // Enter, son kullanılan oturumu açar.
-        p.sel = usize::from(!self.saved.is_empty());
+        p.sel = if self.saved.is_empty() { 0 } else { 2 };
         self.overlay = Some(Overlay::Pick(p));
     }
 

@@ -240,6 +240,7 @@ impl Shell {
                 SpaceReq::OpenSession(n, how) => self.switch_session(&n, how),
                 SpaceReq::SaveSession(n, over) => self.name_session(n, over),
                 SpaceReq::NewSession(n, keep) => self.new_session(n, keep),
+                SpaceReq::BlankSession(how) => self.blank_session(how),
                 SpaceReq::RenameSession(old, new) => self.rename_session(old, new),
                 SpaceReq::DeleteSession(n) => {
                     if self.session.as_ref() == Some(&n) {
@@ -451,10 +452,49 @@ impl Shell {
                 .app()
                 .say(Level::Info, f!("{name} zaten açık", "{name} is already open"; name));
         }
+        let t = f!("{name} oturumuna geçilsin mi?", "Switch to the session {name}?"; name);
+        if self.leave(t, how, false, |save| Act::OpenSession(name.clone(), Some(save))) {
+            let v = all.named[&name].clone();
+            self.replace(Some(name), v);
+        }
+    }
+
+    /// Açık oturumdan ayrılıp adsız, boş pencereye geçer. Adlı oturum son hâliyle kayıtlı kalır.
+    fn blank_session(&mut self, how: Option<bool>) {
+        let open = self.apps.iter().any(|(_, a)| !a.empty || !a.docs.is_empty());
+        if !open && self.session.is_none() {
+            let t = s!("Pencere zaten boş", "The window is already empty");
+            return self.app().say(Level::Info, t);
+        }
+        // Adsız pencerenin düzeni bir oturumda durmaz; kapatmadan önce kaydetme yolu sunulur.
+        let unnamed = self.session.is_none() && !crate::config::private();
+        let t = match &self.session {
+            Some(n) => {
+                f!("{n} oturumundan ayrılıp boş oturuma geçilsin mi?", "Leave the session {n} for an empty one?"; n)
+            }
+            None => s!(
+                "Boş oturuma geçilsin mi?\nAçık klasörler bir oturuma kaydedilmemiş.",
+                "Switch to an empty session?\nThe open folders are not saved in a session."
+            )
+            .into(),
+        };
+        if self.leave(t, how, unnamed, |save| Act::BlankSession(Some(save))) {
+            self.replace(None, Saved::default());
+        }
+    }
+
+    /// Penceredeki her şeyin kapanmasına izin var mı. Kaydedilmemiş dosya ya da terminal varsa (`ask` ise
+    /// her zaman) sorar ve `false` döner; yanıt `act` işiyle geri gelir.
+    fn leave(
+        &mut self,
+        mut t: String,
+        how: Option<bool>,
+        ask: bool,
+        act: impl Fn(bool) -> Act,
+    ) -> bool {
         let dirty: Vec<String> = self.apps.iter().flat_map(|(_, a)| a.dirty_names()).collect();
         let terms: usize = self.apps.iter().map(|(_, a)| a.terms.len()).sum();
-        if how.is_none() && (!dirty.is_empty() || terms > 0) {
-            let mut t = f!("{name} oturumuna geçilsin mi?", "Switch to the session {name}?"; name);
+        if how.is_none() && (ask || !dirty.is_empty() || terms > 0) {
             if terms > 0 {
                 t += &f!(
                     "\n{} terminal ve içinde çalışanlar da kapanır.",
@@ -462,8 +502,11 @@ impl Shell {
                     terms
                 );
             }
-            let act = |save| Act::OpenSession(name.clone(), Some(save));
             let mut v = vec![(s!("Vazgeç", "Cancel"), Act::None)];
+            if ask {
+                let save = Act::Cmd(crate::keymap::Command::SaveSession);
+                v.insert(0, (s!("Oturumu kaydet…", "Save session…"), save));
+            }
             if dirty.is_empty() {
                 v.insert(0, (s!("Geç", "Switch"), act(false)));
             } else {
@@ -471,14 +514,21 @@ impl Shell {
                 v.insert(0, (s!("Kaydetmeden geç", "Switch without saving"), act(false)));
                 v.insert(0, (s!("Kaydet ve geç", "Save and switch"), act(true)));
             }
-            return self.app().confirm(t, v);
+            self.app().confirm(t, v);
+            return false;
         }
         if how == Some(true)
             && let Some(i) = (0..self.apps.len()).find(|i| !self.apps[*i].1.save_dirty())
         {
             // Kaydedilemeyen dosya varsa geçilmez, sorunun olduğu alan öne gelir.
-            return self.switch(i);
+            self.switch(i);
+            return false;
         }
+        true
+    }
+
+    /// Açık düzeni kaydedip kapatır, yerine `v` penceresini açar.
+    fn replace(&mut self, name: Option<String>, v: Saved) {
         self.persist();
         for (_, a) in &mut self.apps {
             a.save_session();
@@ -488,8 +538,8 @@ impl Shell {
         let clip = std::mem::replace(&mut self.app().clip, super::Clip::Memory(String::new()));
         let old = std::mem::take(&mut self.apps);
         self.active = 0;
-        let v = all.named[&name].clone();
-        self.open_saved(Some(name), v, size);
+        self.carry.clear();
+        self.open_saved(name, v, size);
         self.app().clip = clip;
         self.persist();
         drop(old);

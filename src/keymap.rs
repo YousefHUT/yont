@@ -49,6 +49,7 @@ commands! {
     Private, "", "Dosya: Anonim kullanım", "File: Private mode", [];
     CloseWorkspace, "calisma-alanini-kapat", "Dosya: Çalışma alanını kapat", "File: Close workspace", [];
     OpenSession, "oturum-ac", "Dosya: Oturum aç…", "File: Open session…", ["alt+l"];
+    BlankSession, "", "Dosya: Boş oturum aç", "File: Open an empty session", [];
     SaveSession, "oturum-kaydet", "Dosya: Oturumu kaydet…", "File: Save session…", [];
     FilterTree, "", "Dosya: Proje ağacında süz", "File: Filter the project tree", [];
     FileUndo, "", "Dosya: Son dosya işini geri al", "File: Undo the last file operation", [];

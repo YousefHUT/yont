@@ -1,5 +1,6 @@
 // English	Deutsch	Español	Français	Português (Brasil)	Русский	简体中文	日本語
 // Columns are separated by tabs. Write line breaks as \n and keep {placeholders} unchanged.
++ Empty session	+ Leere Sitzung	+ Sesión vacía	+ Session vide	+ Sessão vazia	+ Пустой сеанс	+ 空会话	+ 空のセッション
 + New session…	+ Neue Sitzung…	+ Nueva sesión…	+ Nouvelle session…	+ Nova sessão…	+ Новый сеанс…	+ 新建会话…	+ 新しいセッション…
 A folder cannot be moved or copied into itself	Ein Ordner kann nicht in sich selbst verschoben oder kopiert werden	No se puede mover ni copiar una carpeta dentro de sí misma	Impossible de déplacer ou copier un dossier dans lui-même	Não é possível mover ou copiar uma pasta para dentro dela mesma	Нельзя переместить или скопировать папку саму в себя	无法将文件夹移动或复制到其自身中	フォルダーを自分自身の中に移動またはコピーできません
 A small view of the file on the right	Kleine Dateiansicht am rechten Rand	Vista en miniatura del archivo a la derecha	Vue réduite du fichier sur la droite	Pequena visualização do arquivo à direita	Миниатюрный вид файла справа	右侧的文件缩略视图	右側にファイルの縮小表示を表示
@@ -97,6 +98,7 @@ JSON: one line	JSON: eine Zeile	JSON: una línea	JSON : une ligne	JSON: uma linh
 Keep both	Beide behalten	Conservar ambos	Garder les deux	Manter ambos	Оставить оба	保留两者	両方残す
 Keep it open	Offen lassen	Mantenerlo abierto	Le laisser ouvert	Manter aberto	Оставить открытым	保持打开	開いたままにする
 Leave empty to use the system shell	Leer lassen, um die System-Shell zu verwenden	Déjalo vacío para usar el shell del sistema	Laissez vide pour utiliser le shell système	Deixe vazio para usar o shell do sistema	Оставьте пустым для системной оболочки	留空以使用系统 Shell	空欄にするとシステムのシェルを使用します
+Leave the session {n} for an empty one?	Sitzung {n} verlassen und eine leere öffnen?	¿Salir de la sesión {n} y abrir una vacía?	Quitter la session {n} pour une session vide ?	Sair da sessão {n} e abrir uma vazia?	Выйти из сеанса {n} и открыть пустой?	离开会话 {n} 并打开空会话?	セッション {n} を離れて空のセッションを開きますか?
 Legacy Backspace	Legacy-Backspace	Backspace heredado	Backspace hérité	Backspace legado	Устаревший Backspace	传统 Backspace	レガシー Backspace
 Line numbers	Zeilennummern	Números de línea	Numéros de ligne	Números de linha	Номера строк	行号	行番号
 Lines: remove duplicates	Zeilen: Duplikate entfernen	Líneas: eliminar duplicados	Lignes : supprimer les doublons	Linhas: remover duplicatas	Строки: удалить дубликаты	行: 删除重复行	行: 重複を削除
@@ -134,6 +136,7 @@ Number: decimal ↔ hex	Zahl: dezimal ↔ hex	Número: decimal ↔ hex	Nombre : 
 Numbers to the left of the text	Nummern links neben dem Text	Números a la izquierda del texto	Numéros à gauche du texte	Números à esquerda do texto	Номера слева от текста	文本左侧的行号	テキストの左側に番号を表示
 OK	OK	OK	OK	OK	ОК	OK	OK
 Open a file first	Öffne zuerst eine Datei	Abre un archivo primero	Ouvrez d'abord un fichier	Abra um arquivo primeiro	Сначала откройте файл	请先打开一个文件	先にファイルを開いてください
+Open an empty session	Leere Sitzung öffnen	Abrir una sesión vacía	Ouvrir une session vide	Abrir uma sessão vazia	Открыть пустой сеанс	打开空会话	空のセッションを開く
 Open folders	Offene Ordner	Carpetas abiertas	Dossiers ouverts	Pastas abertas	Открытые папки	打开的文件夹	開いているフォルダー
 Open in the browser	Im Browser öffnen	Abrir en el navegador	Ouvrir dans le navigateur	Abrir no navegador	Открыть в браузере	在浏览器中打开	ブラウザーで開く
 Open in the browser: {p}	Im Browser öffnen: {p}	Abrir en el navegador: {p}	Ouvrir dans le navigateur : {p}	Abrir no navegador: {p}	Открыть в браузере: {p}	在浏览器中打开：{p}	ブラウザーで開く：{p}
@@ -184,11 +187,13 @@ ssh asks you to sign in; what you type goes to it, not to Yont.	ssh fordert dich
 Start	Starten	Iniciar	Démarrer	Iniciar	Запустить	启动	起動
 Start Docker Desktop	Docker Desktop starten	Iniciar Docker Desktop	Démarrer Docker Desktop	Iniciar o Docker Desktop	Запустить Docker Desktop	启动 Docker Desktop	Docker Desktop を起動
 starting	wird gestartet	iniciando	démarrage	iniciando	запуск	正在启动	起動中
+starts unnamed, can be saved later	ohne Namen, kann später gespeichert werden	sin nombre, se puede guardar después	sans nom, peut être enregistrée plus tard	sem nome, pode ser salva depois	без имени, можно сохранить позже	未命名,可稍后保存	名前なしで開始、後で保存できます
 Stop	Stoppen	Detener	Arrêter	Parar	Остановить	停止	停止
 Stop the program…	Programm stoppen…	Detener el programa…	Arrêter le programme…	Parar o programa…	Остановить программу…	停止程序…	プログラムを停止…
 Stop the running container first	Stoppe zuerst den laufenden Container	Primero detén el contenedor en ejecución	Arrêtez d'abord le conteneur en cours d'exécution	Primeiro pare o contêiner em execução	Сначала остановите запущенный контейнер	请先停止正在运行的容器	先に実行中のコンテナーを停止してください
 Stop {name} ({pid})?\nAny unsaved work in it may be lost.	{name} ({pid}) stoppen?\nUngespeicherte Änderungen darin gehen möglicherweise verloren.	¿Detener {name} ({pid})?\nSe podría perder el trabajo no guardado.	Arrêter {name} ({pid}) ?\nTout travail non enregistré risque d'être perdu.	Parar {name} ({pid})?\nQualquer trabalho não salvo pode ser perdido.	Остановить {name} ({pid})?\nНесохранённые данные могут быть потеряны.	停止 {name} ({pid}) 吗？\n其中未保存的工作可能会丢失。	{name} ({pid}) を停止しますか？\n未保存の作業が失われる可能性があります。
 stopping	wird gestoppt	deteniendo	arrêt	parando	остановка	正在停止	停止中
+Switch to an empty session?\nThe open folders are not saved in a session.	Zu einer leeren Sitzung wechseln?\nDie offenen Ordner sind in keiner Sitzung gespeichert.	¿Cambiar a una sesión vacía?\nLas carpetas abiertas no están guardadas en una sesión.	Passer à une session vide ?\nLes dossiers ouverts ne sont enregistrés dans aucune session.	Mudar para uma sessão vazia?\nAs pastas abertas não estão salvas em uma sessão.	Перейти к пустому сеансу?\nОткрытые папки не сохранены в сеансе.	切换到空会话?\n当前打开的文件夹未保存到会话中。	空のセッションに切り替えますか?\n開いているフォルダーはセッションに保存されていません。
 system	System	sistema	système	sistema	система	系统	システム
 Text tools · selection	Textwerkzeuge · Auswahl	Herramientas de texto · selección	Outils de texte · sélection	Ferramentas de texto · seleção	Инструменты для текста · выделение	文本工具 · 选中内容	テキストツール · 選択範囲
 Text tools · whole file	Textwerkzeuge · ganze Datei	Herramientas de texto · archivo completo	Outils de texte · fichier entier	Ferramentas de texto · arquivo inteiro	Инструменты для текста · весь файл	文本工具 · 整个文件	テキストツール · ファイル全体
@@ -202,6 +207,7 @@ the result is not text	das Ergebnis ist kein Text	el resultado no es texto	le r�
 the server has no POSIX shell	der Server hat keine POSIX-Shell	el servidor no tiene un shell POSIX	le serveur n'a pas de shell POSIX	o servidor não tem um shell POSIX	на сервере нет POSIX-оболочки	服务器没有 POSIX Shell	サーバーに POSIX シェルがありません
 The settings file is open and not saved; save it first	Die Einstellungsdatei ist geöffnet und nicht gespeichert; speichere sie zuerst	El archivo de ajustes está abierto y sin guardar; guárdalo primero	Le fichier de réglages est ouvert et non enregistré ; enregistrez-le d'abord	O arquivo de configurações está aberto e não salvo; salve-o primeiro	Файл параметров открыт и не сохранён; сначала сохраните его	设置文件已打开但未保存；请先保存	設定ファイルが開かれており未保存です。先に保存してください
 The target already has {} items with the same name:\n{}\nReplaced ones go to the trash.	Das Ziel enthält bereits {} Elemente mit demselben Namen:\n{}\nErsetzte landen im Papierkorb.	El destino ya tiene {} elementos con el mismo nombre:\n{}\nLos reemplazados van a la papelera.	La cible contient déjà {} éléments portant le même nom :\n{}\nLes éléments remplacés vont à la corbeille.	O destino já tem {} itens com o mesmo nome:\n{}\nOs substituídos vão para a lixeira.	В папке назначения уже есть {} элементов с таким же именем:\n{}\nЗаменённые отправятся в корзину.	目标位置已有 {} 个同名项目:\n{}\n被替换的项目会移至回收站。	移動先には同じ名前の項目がすでに {} 件あります:\n{}\n置き換えられた項目はゴミ箱へ移動します。
+The window is already empty	Das Fenster ist bereits leer	La ventana ya está vacía	La fenêtre est déjà vide	A janela já está vazia	Окно уже пустое	窗口已经是空的	ウィンドウはすでに空です
 The Yont on this computer is copied ({mb} MB).	Das Yont auf diesem Computer wird kopiert ({mb} MB).	Se copiará el Yont de este equipo ({mb} MB).	Le Yont de cet ordinateur est copié ({mb} Mo).	O Yont deste computador será copiado ({mb} MB).	Будет скопирован Yont с этого компьютера ({mb} МБ).	将复制此计算机上的 Yont ({mb} MB)。	このコンピューターの Yont をコピーします ({mb} MB)。
 The Yont release on GitHub cannot run remotely yet	Das Yont-Release auf GitHub kann noch nicht remote ausgeführt werden	La versión de Yont en GitHub aún no puede ejecutarse de forma remota	La version de Yont sur GitHub ne peut pas encore s'exécuter à distance	A versão do Yont no GitHub ainda não pode ser executada remotamente	Релиз Yont на GitHub пока нельзя запускать удалённо	GitHub 上的 Yont 版本尚不支持远程运行	GitHub 上の Yont リリースはまだリモート実行できません
 There is already a session named {n}.	Es gibt bereits eine Sitzung namens {n}.	Ya existe una sesión llamada {n}.	Il existe déjà une session nommée {n}.	Já existe uma sessão chamada {n}.	Сеанс с именем {n} уже существует.	已存在名为 {n} 的会话。	{n} という名前のセッションはすでにあります。

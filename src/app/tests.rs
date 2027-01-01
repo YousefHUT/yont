@@ -4518,3 +4518,46 @@ fn wipe_everything_closes() {
     assert!(!crate::config::state_dir().exists());
     assert_eq!(std::fs::read_to_string(&f).unwrap(), "xa\n");
 }
+
+/// Boş oturum: adlı oturum olduğu gibi kalır, yeni pencere adsız başlar ve sonradan kaydedilir.
+#[test]
+fn blank_session() {
+    use crate::sessions::Sessions;
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(a.path().join("a.txt"), "a\n").unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    s.sh.add(Some(real(&a)), (120, 30));
+    s.act(Act::SaveSession("iş".into(), false));
+    let f = real(&a).join("a.txt");
+    s.sh.app().open(&f, None);
+    // Listeden açılır; kaydedilmemiş dosya varsa önce sorar.
+    s.act(Act::Cmd(Command::OpenSession));
+    assert!(s.screen().contains("+ Boş oturum"), "{}", s.screen());
+    s.sh.app().overlay = None;
+    s.sh.app().current_doc().unwrap().d.buffer.insert("x");
+    s.act(Act::Cmd(Command::BlankSession));
+    let t = s.screen();
+    assert!(t.contains("iş oturumundan ayrılıp") && t.contains("Kaydedilmemiş: a.txt"), "{t}");
+    s.sh.app().overlay = None;
+    s.act(Act::BlankSession(Some(true)));
+    assert!(s.sh.app().empty && s.sh.session.is_none() && s.sh.apps.len() == 1);
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "xa\n");
+    // Yeni klasör eski oturuma karışmaz.
+    s.act(Act::AddSpace(real(&b)));
+    s.sh.persist();
+    let all = Sessions::load();
+    assert_eq!(all.named["iş"].spaces.iter().map(|x| x.0.clone()).collect::<Vec<_>>(), [real(&a)]);
+    assert!(all.last.is_some_and(|l| l.0.is_none() && l.1.spaces[0].0 == real(&b)));
+    // Adsız pencere kaydedilmeden boşaltılacaksa kaydetme yolu sunulur.
+    s.act(Act::Cmd(Command::BlankSession));
+    let t = s.screen();
+    assert!(t.contains("bir oturuma kaydedilmemiş") && t.contains("Oturumu kaydet…"), "{t}");
+    s.sh.app().overlay = None;
+    s.act(Act::SaveSession("sonra".into(), false));
+    assert_eq!(s.sh.session.as_deref(), Some("sonra"));
+    s.act(Act::Cmd(Command::BlankSession));
+    assert!(s.sh.app().empty && Sessions::load().named.len() == 2);
+    s.act(Act::Cmd(Command::BlankSession));
+    assert!(s.sh.app().toast.as_ref().is_some_and(|t| t.0.contains("zaten boş")));
+}

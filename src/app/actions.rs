@@ -146,6 +146,7 @@ impl App {
             C::CloseWorkspace => self.ask_close(),
             C::Ssh => self.ssh_menu(),
             C::Private => self.private_toggle(),
+            C::BlankSession => self.act(Act::BlankSession(None)),
             C::OpenSession => self.session_menu(),
             C::Settings => self.settings_open(),
             C::Docker => self.docker_do(docker::Do::Open),
@@ -1192,6 +1193,7 @@ impl App {
             Act::OpenSession(n, how) => self.request = Some(SpaceReq::OpenSession(n, how)),
             Act::SaveSession(n, over) => self.request = Some(SpaceReq::SaveSession(n, over)),
             Act::DeleteSession(n) => self.request = Some(SpaceReq::DeleteSession(n)),
+            Act::BlankSession(how) => self.request = Some(SpaceReq::BlankSession(how)),
             Act::AskNewSession => self.prompt(
                 s!("Yeni oturum", "New session"),
                 "",

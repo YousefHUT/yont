@@ -347,6 +347,8 @@ pub enum Act {
     SaveSession(String, bool),
     /// Yeni oturumun adını sorar.
     AskNewSession,
+    /// Adsız ve boş pencereye geçer; `Some(true)` dosyaları önce kaydeder, `None` gerekirse sorar.
+    BlankSession(Option<bool>),
     /// Yeni oturuma geçer; açık klasörler taşınsın mı, `None` gerekirse sorar.
     NewSession(String, Option<bool>),
     /// Oturumun yeni adını sorar.
@@ -422,6 +424,8 @@ pub enum SpaceReq {
     NewSession(String, Option<bool>),
     /// Uzaktaki yont'un alanını açar: (sunucu, klasör, program).
     View(String, String, String),
+    /// Adsız ve boş pencereye geçer; `Some(true)` dosyaları önce kaydeder, `None` gerekirse sorar.
+    BlankSession(Option<bool>),
     /// Oturumun adını değiştirir: (eski, yeni).
     RenameSession(String, String),
     /// Oturumu siler.
