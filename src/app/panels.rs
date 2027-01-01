@@ -159,6 +159,7 @@ impl App {
             RowItem {
                 right: vec![
                     self.button(s!("Klasör aç", "Open folder"), Act::Cmd(Command::AddWorkspace)),
+                    self.button("SSH", Act::Cmd(Command::Ssh)),
                 ],
                 ..Default::default()
             },
@@ -182,8 +183,9 @@ impl App {
             del: Some(Act::AskDeleteSession(n.clone())),
             ..Default::default()
         }));
-        let recent: Vec<&PathBuf> =
-            self.state.recent.iter().filter(|p| p.is_dir()).take(8).collect();
+        // Uzak klasörün durup durmadığı bağlanmadan bilinmez.
+        let known = |p: &PathBuf| crate::remote::parse(p).is_some() || p.is_dir();
+        let recent: Vec<&PathBuf> = self.state.recent.iter().filter(|p| known(p)).take(8).collect();
         if !recent.is_empty() {
             v.push(self.head(s!("Son açılanlar", "Recent"), Vec::new()));
         }
@@ -810,6 +812,13 @@ impl App {
                     ));
                 }
             }
+        }
+        if let (None, Some(l)) = (p, &self.far.link) {
+            v.push(Item::new(
+                s!("Bağlanma yolunu değiştir…", "Change how to connect…"),
+                "",
+                Act::SshAsk(l.host.clone()),
+            ));
         }
         if !many {
             v.push(Item::new(

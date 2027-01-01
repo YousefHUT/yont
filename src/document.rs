@@ -74,6 +74,37 @@ pub enum SaveError {
     Io(std::io::Error),
 }
 
+/// Arka planda yazılan belge içeriği.
+pub struct Writing {
+    /// Yazılacak dosya.
+    path: PathBuf,
+    /// İçeriği.
+    bytes: Vec<u8>,
+    /// Dosyanın bilinen son özeti.
+    known: Option<u64>,
+    /// Yazılan metnin sürümü.
+    version: u64,
+}
+
+impl Writing {
+    /// Dosya bu arada değişmediyse yazar.
+    pub fn write(&self) -> Result<(), SaveError> {
+        let now = match crate::remote::at(&self.path) {
+            Some(l) => l.cat(&self.path).map_err(SaveError::Io)?,
+            None => std::fs::read(&self.path).ok(),
+        };
+        let same = match (now, self.known) {
+            (Some(b), Some(h)) => hash(&b) == h,
+            (Some(_), None) => false,
+            (None, _) => true,
+        };
+        if !same {
+            return Err(SaveError::Conflict);
+        }
+        write_keeping_meta(&self.path, &self.bytes).map_err(SaveError::Io)
+    }
+}
+
 /// Açmanın başarısız olma nedeni.
 #[derive(Debug)]
 pub enum OpenError {
@@ -418,6 +449,29 @@ impl Document {
         self.buffer.mark_saved();
         self.remove_recovery();
         Ok(())
+    }
+
+    /// Arka planda yazılacak içeriği hazırlar: uzak dosyada yazma uzun sürebilir.
+    pub fn save_begin(&self) -> Result<Writing, SaveError> {
+        if self.read_only {
+            return Err(SaveError::ReadOnly);
+        }
+        Ok(Writing {
+            path: self.path.clone().ok_or(SaveError::NoPath)?,
+            bytes: encode(&self.buffer.text(), self.encoding, self.eol)?,
+            known: self.disk_hash,
+            version: self.buffer.version(),
+        })
+    }
+
+    /// Arka plandaki yazma bitti. Bu sırada yazılmaya devam edildiyse belge kaydedilmemiş kalır.
+    pub fn save_end(&mut self, w: &Writing) {
+        self.disk_hash = Some(hash(&w.bytes));
+        self.conflict = false;
+        if self.buffer.version() == w.version {
+            self.buffer.mark_saved();
+            self.remove_recovery();
+        }
     }
 
     /// Diskteki hali alır; geri alınabilir ve değişen satırları işaretler.

@@ -176,9 +176,19 @@ impl Terminal {
         let size =
             PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 };
         let pair = native_pty_system().openpty(size).map_err(|e| e.to_string())?;
-        let mut cmd = CommandBuilder::new(program);
-        cmd.args(args);
-        cmd.cwd(cwd);
+        // Uzak alanda kabuk ve komut orada çalışır; yerel ortam değişkenleri oraya uymaz.
+        let link = crate::remote::at(cwd);
+        let far = link.as_ref().map(|l| {
+            let cmd = args.iter().position(|a| *a == "-c").and_then(|i| args.get(i + 1));
+            l.shell(cwd, cmd.copied())
+        });
+        let mut cmd = CommandBuilder::new(if far.is_some() { "ssh" } else { program });
+        match &far {
+            Some(v) => cmd.args(v),
+            None => cmd.args(args),
+        }
+        cmd.cwd(if far.is_some() { crate::config::home() } else { cwd.into() });
+        let env = if far.is_some() { &[] } else { env };
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
         cmd.env("TERM_PROGRAM", "yont");
@@ -228,8 +238,10 @@ impl Terminal {
                 }
             }
         });
-        let title =
-            Path::new(program).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let title = match &link {
+            Some(l) => format!("⇄ {}", l.host),
+            None => Path::new(program).file_stem().unwrap_or_default().to_string_lossy().into(),
+        };
         Ok(Self {
             id,
             parser: vt100::Parser::new_with_callbacks(

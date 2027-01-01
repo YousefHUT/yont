@@ -170,7 +170,7 @@ pub fn home() -> PathBuf {
 
 /// Bu test sürecinin klasörü. Bitmiş süreçlerinki ilk kullanımda silinir: bazıları yüzlerce MB'tır ve
 /// geçici klasör çoğu Linux'ta bellekte durur.
-fn test_root() -> PathBuf {
+pub(crate) fn test_root() -> PathBuf {
     /// Temizlik bir kez yapılır.
     static ONCE: std::sync::Once = std::sync::Once::new();
     let tmp = std::env::temp_dir();
@@ -179,6 +179,9 @@ fn test_root() -> PathBuf {
             let name = e.file_name().into_string().ok()?;
             let pid: u32 = name.strip_prefix("yont-test-")?.parse().ok()?;
             let gone = cfg!(target_os = "linux") && !Path::new(&format!("/proc/{pid}")).exists();
+            // İçinde bağlı uzak klasör kalmışsa silinmez: silme bağın içine girerdi.
+            let all = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+            let gone = gone && !all.contains(&*e.path().to_string_lossy());
             gone.then(|| e.path())
         };
         for p in std::fs::read_dir(&tmp).into_iter().flatten().flatten().filter_map(own) {
@@ -510,6 +513,8 @@ pub struct State {
     pub minimap: Option<bool>,
     /// Son açılan klasörler, en yenisi başta.
     pub recent: Vec<PathBuf>,
+    /// SSH sunucusuna nasıl bağlanıldığı.
+    pub ssh: BTreeMap<String, crate::remote::Mode>,
 }
 
 impl State {

@@ -33,7 +33,7 @@ impl App {
             }
             C::Save => {
                 if let Some(id) = self.current() {
-                    self.save(id, false);
+                    self.save_soon(id);
                 }
             }
             C::SaveAs => {
@@ -144,6 +144,7 @@ impl App {
                 self.browse(&dir, true);
             }
             C::CloseWorkspace => self.ask_close(),
+            C::Ssh => self.ssh_menu(),
             C::OpenSession => self.session_menu(),
             C::Settings => self.settings_open(),
             C::TextTools => self.text_tools(),
@@ -1098,10 +1099,10 @@ impl App {
                 } else {
                     s!("dosyası", "(file)")
                 };
-                let how = if cfg!(target_os = "android") {
+                let how = if self.no_trash(&p) {
                     s!(
-                        "kalıcı olarak silinsin mi?\nBu cihazda çöp kutusu yok, geri alınamaz.",
-                        "will be deleted permanently. Continue?\nThis device has no trash, so it cannot be undone."
+                        "kalıcı olarak silinsin mi?\nOrada çöp kutusu yok, geri alınamaz.",
+                        "will be deleted permanently. Continue?\nThere is no trash there, so it cannot be undone."
                     )
                 } else {
                     s!("çöp kutusuna taşınsın mı?", "will move to the trash. Continue?")
@@ -1166,6 +1167,15 @@ impl App {
                 self.state.update(|s| s.lang = Some(l.into()));
             }
             Act::Browse(p) => self.browse(&p, false),
+            Act::SshHost(h) => self.ssh_host(h),
+            Act::SshAsk(h) => self.ssh_ask(h),
+            Act::SshMode(h, m) => self.ssh_mode(h, m),
+            Act::SshBrowse(h, d) => self.ssh_browse(h, d),
+            Act::SshOpen(h, d) => self.ssh_open(h, d),
+            Act::SshLogin(h) => self.ssh_again(h),
+            Act::SshInstall(h, d, how) => self.ssh_install(h, d, how),
+            Act::ViewClose(stop) => self.view_close(stop),
+            Act::AddSpace(p) if crate::remote::parse(&p).is_some() => self.ssh_reopen(&p),
             Act::AddSpace(p) => {
                 self.request = Some(SpaceReq::Add(p.canonicalize().map(strip_unc).unwrap_or(p)))
             }

@@ -45,6 +45,7 @@ commands! {
     Minimap, "minimap", "Görünüm: Minimap", "View: Minimap", [];
     Menu, "menu", "yont: Menü", "yont: Menu", ["alt+m"];
     AddWorkspace, "calisma-alani-ekle", "Dosya: Çalışma alanı ekle…", "File: Add workspace…", [];
+    Ssh, "", "Dosya: SSH'ye bağlan…", "File: Connect with SSH…", [];
     CloseWorkspace, "calisma-alanini-kapat", "Dosya: Çalışma alanını kapat", "File: Close workspace", [];
     OpenSession, "oturum-ac", "Dosya: Oturum aç…", "File: Open session…", ["alt+l"];
     SaveSession, "oturum-kaydet", "Dosya: Oturumu kaydet…", "File: Save session…", [];

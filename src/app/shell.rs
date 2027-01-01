@@ -150,7 +150,7 @@ impl Shell {
             .apps
             .iter()
             .filter(|(_, a)| !a.empty)
-            .map(|(i, a)| (*i, name(&a.root), a.root.clone()))
+            .map(|(i, a)| (*i, space_name(&a.root), a.root.clone()))
             .collect();
         let dirty: Vec<(u64, Vec<String>)> =
             self.apps.iter().map(|(i, a)| (*i, a.dirty_names())).collect();
@@ -201,6 +201,10 @@ impl Shell {
             match r {
                 SpaceReq::Add(p) => {
                     self.add_restored(p, size);
+                }
+                SpaceReq::View(host, dir, bin) => {
+                    self.add_restored(crate::remote::local(&host, &dir), size);
+                    self.app().view_open(host, dir, bin);
                 }
                 SpaceReq::OpenSession(n, how) => self.switch_session(&n, how),
                 SpaceReq::SaveSession(n, over) => self.name_session(n, over),
@@ -343,10 +347,18 @@ impl Shell {
     /// Klasörü son bırakıldığı sekmelerle açar; zaten açıksa yalnızca ona geçer.
     pub fn add_restored(&mut self, root: PathBuf, size: (u16, u16)) {
         let new = !self.apps.iter().any(|(_, a)| !a.empty && a.root == root);
+        // Oturumda sonradan bağlanan uzak alan kendi düzeniyle açılır.
+        let saved = self.missing.iter().position(|m| m.0 == root).map(|i| self.missing.remove(i).1);
+        let front = self.apps.get_mut(self.active);
+        let queue = front.map(|a| std::mem::take(&mut a.1.far.queue)).unwrap_or_default();
         let a = self.add(Some(root), size);
-        if new {
-            a.restore_session();
+        match saved.filter(|_| new) {
+            Some(s) => a.restore(&s),
+            None if new => a.restore_session(),
+            None => {}
         }
+        a.far.queue = queue;
+        a.ssh_next();
         for (p, at) in std::mem::take(&mut self.carry) {
             self.app().open(&p, Some(at));
         }
@@ -357,8 +369,13 @@ impl Shell {
         let front = v.spaces.get(v.active).map(|s| s.0.clone());
         self.session = name;
         self.missing.clear();
+        let mut queue = Vec::new();
         for (root, s) in v.spaces {
-            if root.is_dir() {
+            // Uzak alan bağlandıktan sonra açılır; o zamana kadar kayıtta durur.
+            if crate::remote::parse(&root).is_some() && crate::remote::at(&root).is_none() {
+                queue.push(root.clone());
+                self.missing.push((root, s));
+            } else if root.is_dir() {
                 let new = !self.apps.iter().any(|(_, a)| !a.empty && a.root == root);
                 let a = self.add(Some(root), size);
                 if new {
@@ -374,11 +391,15 @@ impl Shell {
         if let Some(i) = self.apps.iter().position(|(_, a)| Some(&a.root) == front.as_ref()) {
             self.switch(i);
         }
-        if !self.missing.is_empty() {
-            let v: Vec<String> = self.missing.iter().map(|m| super::menus::short(&m.0)).collect();
+        let gone = |m: &&(PathBuf, Session)| !queue.contains(&m.0);
+        if self.missing.iter().any(|m| gone(&m)) {
+            let v: Vec<String> =
+                self.missing.iter().filter(gone).map(|m| super::menus::short(&m.0)).collect();
             self.app()
                 .say(Level::Bad, f!("Klasör bulunamadı: {}", "Folder not found: {}", v.join(", ")));
         }
+        self.app().far.queue = queue;
+        self.app().ssh_next();
         self.sync();
     }
 
@@ -536,6 +557,15 @@ impl Shell {
     /// Öndeki alanı çizer.
     pub fn draw(&mut self, f: &mut Frame) {
         self.app().draw(f);
+    }
+}
+
+/// Çalışma alanının listede görünen adı; uzak alanda sunucusu da yazar.
+fn space_name(root: &Path) -> String {
+    match crate::remote::parse(root) {
+        Some((h, d)) if d == "/" => format!("⇄ {h}"),
+        Some((h, _)) => format!("⇄ {} · {h}", name(root)),
+        None => name(root),
     }
 }
 

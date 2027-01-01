@@ -82,7 +82,7 @@ impl App {
     /// Assembly'nin derleme komutu da dosyanın bugünkü metnine göre yeniden kurulur.
     pub fn run_refresh(&self, s: &mut Saved) {
         if let (Some(a), Some(p)) = (crate::asm::of_command(&s.cmd), self.current_path()) {
-            let env = run::Env::system();
+            let env = self.tools_env();
             if let Some((_, tool, cmd)) = crate::asm::choices(&p, Some(&a.id), &env).pop() {
                 s.program = env.which(&tool);
                 (s.tool, s.cmd) = (tool, cmd);
@@ -106,7 +106,7 @@ impl App {
         let file = self.current_path();
         let root = (!self.empty).then(|| self.root.clone());
         let asm = file.as_deref().and_then(|p| self.asm_chosen(p));
-        let env = run::Env { python: self.python_path(), asm, ..run::Env::system() };
+        let env = run::Env { python: self.python_path(), asm, ..self.tools_env() };
         let t = run::find(file.as_deref(), root.as_deref(), &self.packs, &env);
         let Some(mut t) = t.or_else(|| {
             let dir = root.or_else(|| file.as_deref()?.parent().map(Path::to_path_buf))?;
@@ -216,6 +216,13 @@ impl App {
     /// Kurulu olmayan aracı söyler, kurma komutunu kopyalatır. `choice` çalıştırma seçeneğinin
     /// sırasıdır: araç başka yerdeyse yolu yazılabilir.
     pub fn tool_missing(&mut self, name: &str, choice: Option<usize>) {
+        if let Some(h) = self.far.link.as_ref().map(|l| l.host.clone()) {
+            let label = name;
+            return self.say(
+                Level::Bad,
+                f!("{label} {h} üzerinde kurulu değil", "{label} is not installed on {h}"; label, h),
+            );
+        }
         let Some(cmd) = crate::tools::install(name) else {
             return match choice {
                 Some(i) => self.run_ask_program(i),
@@ -403,14 +410,14 @@ impl App {
         }
         let file = self.current_path();
         let asm = crate::asm::of_command(&s.cmd);
-        if let Some(e) = asm.and_then(|_| crate::asm::missing(&s.cmd, &run::Env::system())) {
+        if let Some(e) = asm.and_then(|_| crate::asm::missing(&s.cmd, &self.tools_env())) {
             return self.tool_missing(&e, None);
         }
         // Yükleme ve monitör, seri monitörde seçilen kapıyı kullanır.
         let cmd = s.cmd.replace("{port}", &self.serial_target());
         match run::expand(&cmd, s.program.as_deref(), &s.tool, file.as_deref(), &s.dir) {
             Some(c) => {
-                if s.tool == "gradle" {
+                if s.tool == "gradle" && self.far.link.is_none() {
                     return self.gradle_start(c, s.dir);
                 }
                 self.run_start(&c, &s.dir);
@@ -441,8 +448,9 @@ impl App {
         };
         match r {
             Ok(()) => {
+                let shown = self.far.link.as_ref().map_or(cmd.to_string(), |l| l.text(cmd));
                 if let Some(t) = self.terms.last_mut() {
-                    t.note(&format!("\x1b[2m$ {cmd}\x1b[0m\r\n"));
+                    t.note(&format!("\x1b[2m$ {shown}\x1b[0m\r\n"));
                 }
             }
             Err(e) => self.say(Level::Bad, f!("Çalıştırılamadı: {e}", "Could not run: {e}"; e)),

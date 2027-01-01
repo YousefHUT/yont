@@ -6,6 +6,7 @@ mod completion;
 pub mod debug;
 mod editing;
 pub mod editor_view;
+pub mod farview;
 pub mod filer;
 mod files;
 pub mod hexview;
@@ -20,6 +21,7 @@ pub mod overlay;
 pub mod panels;
 mod panes;
 mod python;
+pub mod remote;
 mod repo;
 pub mod run;
 mod search;
@@ -350,6 +352,22 @@ pub enum Act {
     AskDeleteSession(String),
     /// Oturumu siler.
     DeleteSession(String),
+    /// Sunucuya bağlanır.
+    SshHost(String),
+    /// Sunucuya nasıl bağlanılacağını sorar.
+    SshAsk(String),
+    /// Sunucuya bağlanma yolunu seçer.
+    SshMode(String, crate::remote::Mode),
+    /// Uzaktaki klasörün içini listeler.
+    SshBrowse(String, String),
+    /// Uzaktaki klasörü açar.
+    SshOpen(String, String),
+    /// Kopan bağlantı için yeniden oturum açar.
+    SshLogin(String),
+    /// yont'u uzağa kopyalar ve klasörü orada açar.
+    SshInstall(String, String, crate::remote::Ready),
+    /// Uzaktaki yont'un alanını kapatır; `true` ise onu da kapatır.
+    ViewClose(bool),
     /// Ağacın süzgecini kapatır.
     FilterClose,
     /// Seçilen dosyaları panoya alır; `true` ise keser.
@@ -391,6 +409,8 @@ pub enum SpaceReq {
     SaveSession(String, bool),
     /// Yeni oturuma geçer; açık klasörler taşınsın mı, `None` gerekirse sorar.
     NewSession(String, Option<bool>),
+    /// Uzaktaki yont'un alanını açar: (sunucu, klasör, program).
+    View(String, String, String),
     /// Oturumun adını değiştirir: (eski, yeni).
     RenameSession(String, String),
     /// Oturumu siler.
@@ -812,6 +832,8 @@ pub struct App {
     pub space_sel: Option<(usize, usize)>,
     /// Dosya ağacı.
     pub tree: Tree,
+    /// Uzak bağlantı ve onu bekleyen işler.
+    pub far: remote::Far,
     /// Ağaçtaki seçim, pano ve dosya işlerinin geçmişi.
     pub filer: filer::Filer,
     /// Ağaç, kök satırından kapatılmış.
@@ -995,15 +1017,18 @@ impl App {
         theme::load(&theme::dir());
         let theme = theme::by_name(state.theme.as_deref().unwrap_or(&cfg.theme));
         let breakpoints = state.breakpoints.clone();
+        let far = remote::Far::of(&root);
+        // Uzaktaki yont'un alanında burada taranacak dosya yoktur.
+        let away = far.link.is_none() && crate::remote::parse(&root).is_some();
         let mut a = Self {
             high: Highlighter::spawn(tx.clone(), theme),
             // Klasörsüz ekranda taranacak bir şey yoktur; kanalın alıcısı hemen düşer.
-            project: project::spawn((!empty).then(|| root.clone()), tx.clone()),
+            project: project::spawn((!empty && !away).then(|| root.clone()), tx.clone()),
             grapher: None,
             graph_then: Vec::new(),
             scanned: false,
             tree: {
-                let mut t = if empty { Tree::empty() } else { Tree::new(&root) };
+                let mut t = if empty || away { Tree::empty() } else { Tree::new(&root) };
                 if state.show_hidden {
                     t.show_hidden = true;
                     t.refresh();
@@ -1040,6 +1065,7 @@ impl App {
             panel: Panel::Files,
             space_sel: None,
             filer: Default::default(),
+            far,
             python: None,
             vim: Default::default(),
             debug: Default::default(),
@@ -1386,8 +1412,25 @@ impl App {
 
     /// Dosyayı etkin bölmede açar; zaten açıksa o sekmeye geçer.
     pub fn open(&mut self, path: &Path, at: Option<(usize, usize)>) -> bool {
-        let path = std::path::absolute(path).unwrap_or_else(|_| path.into());
-        let path = path.canonicalize().map(strip_unc).unwrap_or(path);
+        let mut path = std::path::absolute(path).unwrap_or_else(|_| path.into());
+        if let Some(l) = self.far.link.clone().filter(|l| path.starts_with(&l.mount)) {
+            if self.far_down(&path) {
+                return false;
+            }
+            let Some(real) = l.resolve(&path) else {
+                self.say(
+                    Level::Bad,
+                    s!(
+                        "Bu bağ açık klasörün dışını gösteriyor; o klasörü ayrıca aç",
+                        "This link points outside the open folder; open that folder instead"
+                    ),
+                );
+                return false;
+            };
+            path = real;
+        } else {
+            path = path.canonicalize().map(strip_unc).unwrap_or(path);
+        }
         if crate::preview::is_image(&crate::document::ext_of(&path)) && path.is_file() {
             self.open_image(path);
             return true;
@@ -1672,6 +1715,7 @@ impl App {
             .then(|| (self.tabs_key(), self.focus == Focus::Editor));
         let shown = self.current_path();
         self.dispatch(m);
+        self.far_sync();
         // Öndeki dosya değişince ağaçta da o seçilir; panelde gezinirken seçim oynamaz.
         if self.panel == Panel::Files
             && self.focus != Focus::Sidebar
@@ -1739,12 +1783,15 @@ impl App {
                 }
             }
             Msg::FsChanged(p) => self.fs_changed(p),
+            Msg::Dirs(l) => self.tree.listed(l),
+            Msg::Link(s) => self.far_state(s),
             Msg::Search { generation, hits, done } => {
                 if generation == self.search.current {
                     self.search.hits.extend(hits);
                     self.search.done = done;
                 }
             }
+            Msg::Term { id, data } if self.view_feed(id, &data) => {}
             Msg::Term { id, data } => {
                 if let Some(t) = self.terms.iter_mut().find(|t| t.id == id)
                     && let Some(c) = t.feed(&data)
@@ -1752,8 +1799,10 @@ impl App {
                     self.copy(&c);
                 }
             }
+            Msg::TermExit { id, code } if self.view_exit(id, code) => {}
             Msg::TermExit { id, code } => {
                 self.term_exit(id, code);
+                self.ssh_login_end(id, code);
             }
             Msg::Graph(g) => {
                 self.graph = g;

@@ -4132,3 +4132,137 @@ fn tools_menu() {
     t.text("büyük").keys("enter");
     assert_eq!(t.body(), "USER name");
 }
+
+/// SSH alanı baştan sona: liste, parola, yol seçimi, klasör, dosya, terminal, çalıştırma, kopma, oturum.
+#[cfg(target_os = "linux")]
+#[test]
+fn ssh_workspace() {
+    use crate::remote::tests as far;
+    let Some(server) = far::server() else { return };
+    let _turn = far::GATE.lock().unwrap_or_else(|e| e.into_inner());
+    far::forget("kilitli");
+    let d = tempfile::tempdir().unwrap();
+    let root = real(&d);
+    std::fs::create_dir_all(root.join("alt/iç")).unwrap();
+    std::fs::write(root.join("alt/a.py"), "print('uzak', 6 * 7)\n").unwrap();
+    std::fs::write(root.join("alt/iç/b.txt"), "b\n").unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    s.sh.add(None, (120, 34));
+    s.sh.app().cfg.shell = Some("/bin/sh".into());
+    let until = |s: &mut S, what: &str, secs: u64, f: &dyn Fn(&mut S) -> bool| {
+        let end = Instant::now() + Duration::from_secs(secs);
+        while !f(s) {
+            let toast = s.sh.app().toast.as_ref().map(|t| t.0.clone());
+            assert!(Instant::now() < end, "olmadı: {what} {toast:?}\n{}", s.screen());
+            if let Some(t) = toast {
+                eprintln!("{what}: {t}");
+            }
+            if let Ok((i, m)) = s.rx.recv_timeout(Duration::from_millis(50)) {
+                s.sh.handle(i, m);
+            }
+            s.sh.tick();
+        }
+    };
+    let key = |s: &mut S, k: &str| {
+        for c in k.chars() {
+            let c = if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) };
+            s.sh.handle(0, Msg::Input(Event::Key(KeyEvent::new(c, KeyModifiers::NONE))));
+        }
+    };
+    // Parolalı anahtarda soru terminalde yanıtlanır; yont parolayı görmez.
+    s.act(Act::Cmd(Command::Ssh));
+    assert!(s.screen().contains("deneme") && s.screen().contains("kilitli"), "{}", s.screen());
+    key(&mut s, "kilitli\n");
+    until(&mut s, "parola", 15, &|s| s.screen().contains("passphrase"));
+    key(&mut s, "gizli söz\n");
+    until(&mut s, "yol sorusu", 15, &|s| s.screen().contains("nasıl bağlanılsın?"));
+    assert!(s.sh.app().terms.is_empty() && s.screen().contains("uzağa bir şey kurulmaz"));
+    key(&mut s, "\n");
+    until(&mut s, "klasörler", 15, &|s| s.screen().contains("✓ Bu klasörü aç: kilitli:~"));
+    assert_eq!(State::load().ssh["kilitli"], crate::remote::Mode::Mount);
+    // Yazılan yola gidilir, klasör açılır.
+    key(&mut s, &format!("{}\n", root.display()));
+    until(&mut s, "yol", 15, &|s| s.screen().contains(" alt"));
+    key(&mut s, "alt\n");
+    until(&mut s, "alt", 15, &|s| s.screen().contains("iç"));
+    key(&mut s, "\n");
+    until(&mut s, "alan", 20, &|s| !s.sh.app().empty && s.screen().contains("a.py"));
+    assert!(s.screen().contains("⇄ alt · kilitli"), "{}", s.screen());
+    let mount = s.sh.app().root.clone();
+
+    // Klasör açılınca içi uzaktan gelir; dosya düzenlenip uzağa kaydedilir.
+    s.act(Act::ToggleDir(mount.join("iç")));
+    until(&mut s, "iç", 12, &|s| s.screen().contains("b.txt"));
+    assert!(s.sh.app().open(&mount.join("iç/b.txt"), None));
+    key(&mut s, "yeni ");
+    let id = s.sh.app().current().unwrap();
+    s.act(Act::Cmd(Command::Save));
+    until(&mut s, "kayıt", 8, &|s| !s.sh.app().doc(id).unwrap().d.is_dirty());
+    assert_eq!(std::fs::read_to_string(root.join("alt/iç/b.txt")).unwrap(), "yeni b\n");
+
+    // Uzakta değişen dosyanın üstüne sorulmadan yazılmaz.
+    std::fs::write(root.join("alt/iç/b.txt"), "onların\n").unwrap();
+    key(&mut s, "k");
+    s.act(Act::Cmd(Command::Save));
+    until(&mut s, "çakışma", 12, &|s| s.sh.app().doc(id).unwrap().d.conflict);
+    assert_eq!(std::fs::read_to_string(root.join("alt/iç/b.txt")).unwrap(), "onların\n");
+    s.act(Act::Reload(id));
+
+    // Terminal ve çalıştırma uzaktaki klasörde açılır.
+    s.sh.app().cfg.shell = Some("/bin/sh".into());
+    s.act(Act::TerminalIn(mount.join("iç")));
+    key(&mut s, "echo \"<$SSH_CONNECTION>\" | cut -c1-5; pwd\n");
+    until(&mut s, "uzak kabuk", 15, &|s| {
+        let t = s.screen();
+        t.contains("<127.") || t.contains("<::1")
+    });
+    until(&mut s, "klasör", 5, &|s| {
+        s.screen().contains("alt/iç\n") || s.screen().contains("alt/iç ")
+    });
+    s.act(Act::TermClose(0));
+    assert!(s.sh.app().open(&mount.join("a.py"), None));
+    s.act(Act::Cmd(Command::Run));
+    until(&mut s, "seçenek", 5, &|s| s.screen().contains("python"));
+    key(&mut s, "\n");
+    until(&mut s, "çıktı", 20, &|s| s.screen().contains("uzak 42"));
+    s.act(Act::Cmd(Command::Debug));
+    until(&mut s, "ileti", 3, &|s| s.screen().contains("hata ayıklama yok"));
+    // Silme çöp kutusu olmadığını söyler.
+    s.act(Act::AskDelete(mount.join("iç/b.txt")));
+    assert!(s.screen().contains("geri alınamaz"), "{}", s.screen());
+    s.sh.app().overlay = None;
+
+    // Kopunca kayıt ertelenir, bağlantı gelince yazılır. Parolalı anahtar yeniden sorulur.
+    s.sh.app().open(&mount.join("iç/b.txt"), None);
+    server.stop();
+    until(&mut s, "kopma", 25, &|s| !s.sh.app().far.link.as_ref().unwrap().up());
+    key(&mut s, "x");
+    let id = s.sh.app().current().unwrap();
+    assert!(!s.sh.app().save(id, false) && s.sh.app().doc(id).unwrap().d.is_dirty());
+    assert!(s.screen().contains("bağlantı gelince kaydedilecek"), "{}", s.screen());
+    server.back();
+    until(&mut s, "soru", 25, &|s| s.screen().contains("yeniden oturum açmanı istiyor"));
+    key(&mut s, "\n");
+    until(&mut s, "parola", 15, &|s| s.screen().contains("passphrase"));
+    key(&mut s, "gizli söz\n");
+    until(&mut s, "dönüş", 30, &|s| !s.sh.app().doc(id).unwrap().d.is_dirty());
+    assert!(std::fs::read_to_string(root.join("alt/iç/b.txt")).unwrap().contains('x'));
+
+    // Oturumda saklanır; kapanınca bağ çözülür, açılınca yeniden bağlanır ve sekmeler gelir.
+    s.act(Act::SaveSession("uzak".into(), false));
+    let saved = crate::sessions::Sessions::load().named["uzak"].clone();
+    assert_eq!(saved.spaces[0].0, mount);
+    s.sh.apps.clear();
+    drop(s);
+    let end = Instant::now() + Duration::from_secs(10);
+    while crate::remote::mounted(&mount) && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!crate::remote::mounted(&mount));
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    s.sh.open_saved(Some("uzak".into()), saved, (120, 34));
+    until(&mut s, "oturum", 25, &|s| s.sh.app().root == mount && !s.sh.app().docs.is_empty());
+    assert_eq!(s.sh.app().current_path().unwrap(), mount.join("iç/b.txt"));
+}

@@ -49,6 +49,9 @@ fn rows_of(k: &KeyEvent, h: usize) -> isize {
 impl App {
     /// Terminalden gelen olayı işler.
     pub fn input(&mut self, e: Event) {
+        if self.view_input(&e) {
+            return;
+        }
         match e {
             Event::Key(k) if k.kind != KeyEventKind::Release => self.key(k),
             Event::Mouse(m) => self.mouse(m),

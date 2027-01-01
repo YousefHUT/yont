@@ -92,10 +92,15 @@ pub fn ago(unix: &str) -> String {
     }
 }
 
-/// Ayarları sabitlenmiş, soru sormayan `git` komutu.
-fn cmd(dir: &Path) -> Command {
+/// Ayarları sabitlenmiş, soru sormayan `git` komutu. Uzak alanda aynı komut orada çalışır.
+fn cmd<A: AsRef<str>>(dir: &Path, args: &[A]) -> Command {
+    let fixed = ["-c", "core.quotepath=off", "-c", "color.ui=false"];
+    let all: Vec<&str> = fixed.into_iter().chain(args.iter().map(AsRef::as_ref)).collect();
+    if let Some(l) = crate::remote::at(dir) {
+        return l.git(dir, &all);
+    }
     let mut c = Command::new("git");
-    c.arg("-C").arg(dir).args(["-c", "core.quotepath=off", "-c", "color.ui=false"]);
+    c.arg("-C").arg(dir).args(all);
     // Parola sorusu arayüzü kilitlemesin; gerekirse terminalde çalıştırılır.
     c.env("GIT_TERMINAL_PROMPT", "0").env("GIT_OPTIONAL_LOCKS", "0").env("LC_ALL", "C.UTF-8");
     if std::env::var_os("GIT_SSH_COMMAND").is_none() {
@@ -107,7 +112,15 @@ fn cmd(dir: &Path) -> Command {
 
 /// `git` komutunu çalıştırıp çıktısını döndürür.
 fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    finish(cmd(dir).args(args).output())
+    finish(cmd(dir, args).output())
+}
+
+/// Komutu verilen yollarla kurar.
+fn cmd_paths(dir: &Path, args: &[&str], paths: &[&str]) -> Command {
+    let mut all: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    all.push("--".into());
+    all.extend(literal(paths));
+    cmd(dir, &all)
 }
 
 /// Biten sürecin çıktısı ya da okunur hata metni.
@@ -131,7 +144,11 @@ fn text(b: Vec<u8>) -> String {
 
 /// Klasörün bağlı olduğu deponun kökü.
 pub fn top(dir: &Path) -> Result<PathBuf, String> {
-    Ok(PathBuf::from(text(run(dir, &["rev-parse", "--show-toplevel"])?).trim_end()))
+    let t = text(run(dir, &["rev-parse", "--show-toplevel"])?);
+    Ok(match crate::remote::at(dir) {
+        Some(l) => l.near(t.trim_end()),
+        None => PathBuf::from(t.trim_end()),
+    })
 }
 
 /// `log`: kaç commit listelensin.
@@ -297,7 +314,7 @@ fn literal(paths: &[&str]) -> Vec<String> {
 
 /// Komutu verilen yollarla çalıştırır.
 fn with_paths(top: &Path, args: &[&str], paths: &[&str]) -> Result<(), String> {
-    finish(cmd(top).args(args).arg("--").args(literal(paths)).output()).map(drop)
+    finish(cmd_paths(top, args, paths).output()).map(drop)
 }
 
 /// Depoda en az bir commit var.
@@ -326,8 +343,7 @@ pub fn discard(top: &Path, path: &str) -> Result<(), String> {
 
 /// Hazırlananları commit'ler, kısa bir özet döndürür.
 pub fn commit(top: &Path, message: &str) -> Result<String, String> {
-    let mut c = cmd(top)
-        .args(["commit", "-q", "-F", "-"])
+    let mut c = cmd(top, &["commit", "-q", "-F", "-"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -463,8 +479,7 @@ pub fn stage_text(top: &Path, path: &str, content: &str) -> Result<(), String> {
 
 /// Dizindeki içeriği verilen metinle değiştirir; çalışma kopyasına dokunmaz.
 pub fn set_index(top: &Path, path: &str, content: &str) -> Result<(), String> {
-    let mut c = cmd(top)
-        .args(["hash-object", "-w", "--stdin"])
+    let mut c = cmd(top, &["hash-object", "-w", "--stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -472,11 +487,10 @@ pub fn set_index(top: &Path, path: &str, content: &str) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     c.stdin.take().unwrap().write_all(content.as_bytes()).map_err(|e| e.to_string())?;
     let id = text(finish(c.wait_with_output())?);
-    let ls = text(finish(cmd(top).args(["ls-files", "-s", "--"]).args(literal(&[path])).output())?);
+    let ls = text(finish(cmd_paths(top, &["ls-files", "-s"], &[path]).output())?);
     let mode = ls.split(' ').next().filter(|m| m.len() == 6).unwrap_or("100644").to_string();
     // `--cacheinfo` virgülle ayrılır; adda virgül olabileceği için girdi akıştan verilir.
-    let mut c = cmd(top)
-        .args(["update-index", "--add", "-z", "--index-info"])
+    let mut c = cmd(top, &["update-index", "--add", "-z", "--index-info"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

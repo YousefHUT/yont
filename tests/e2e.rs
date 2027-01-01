@@ -53,6 +53,7 @@ fn start_in(home: tempfile::TempDir, root: &Path, args: &[&str], w: u16, h: u16)
     c.cwd(root);
     c.env("YONT_HOME", home.path());
     c.env("YONT_CLIPBOARD", "bellek");
+    c.env("YONT_SSH_CONFIG", home.path().join("ssh_config"));
     c.env("SHELL", "/bin/sh");
     c.env("TERM", "xterm-256color");
     c.env("COLORTERM", "truecolor");
@@ -271,7 +272,7 @@ fn all_languages() {
             y.send(k);
             std::thread::sleep(Duration::from_millis(40));
         }
-        y.wait("Ctrl+E");
+        y.wait("Ctrl+P");
         for (w, h) in [(44, 40), (66, 20)] {
             let nz = |v| NonZeroU16::new(v).unwrap();
             y.screen.lock().unwrap().set_size(nz(h), nz(w));
@@ -441,4 +442,182 @@ fn second_file_joins_open_window() {
     // Kapanan pencerenin kutusu kalmaz.
     drop(y);
     assert_eq!(desktop(&path, "uc.txt"), 7);
+}
+
+/// Yalnızca bu test için çalışan SSH sunucusu. Uzak tarafın ev klasörü de geçicidir.
+#[cfg(target_os = "linux")]
+struct Sshd {
+    /// Anahtarlar, ayar ve uzaktaki ev klasörü.
+    dir: std::path::PathBuf,
+    /// Sunucunun süreci.
+    child: std::process::Child,
+}
+
+#[cfg(target_os = "linux")]
+impl Sshd {
+    /// Sunucuyu kurar ve istemcinin ayar dosyasını yazar.
+    fn new(dir: &Path, config: &Path) -> Self {
+        let d = dir.display();
+        for n in ["host", "key"] {
+            let args = ["-q", "-t", "ed25519", "-N", "", "-f"];
+            let ok = std::process::Command::new("ssh-keygen").args(args).arg(dir.join(n)).status();
+            assert!(ok.unwrap().success());
+        }
+        std::fs::create_dir(dir.join("ev")).unwrap();
+        std::fs::copy(dir.join("key.pub"), dir.join("keys")).unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        std::fs::write(
+            dir.join("sshd_config"),
+            format!(
+                "Port {port}\nListenAddress 127.0.0.1\nHostKey {d}/host\nAuthorizedKeysFile {d}/keys\n\
+                 StrictModes no\nUsePAM no\nPidFile none\n\
+                 SetEnv HOME={d}/ev YONT_HOME={d}/ev/y SHELL=/bin/sh YONT_CLIPBOARD=bellek\n"
+            ),
+        )
+        .unwrap();
+        let host = std::fs::read_to_string(dir.join("host.pub")).unwrap();
+        std::fs::write(dir.join("known"), format!("[127.0.0.1]:{port} {host}")).unwrap();
+        std::fs::write(
+            config,
+            format!(
+                "Host deneme\n  HostName 127.0.0.1\n  Port {port}\n  IdentityFile {d}/key\n  \
+                 IdentitiesOnly yes\n  IdentityAgent none\n  UserKnownHostsFile {d}/known\n"
+            ),
+        )
+        .unwrap();
+        Self { dir: dir.into(), child: Self::run(dir) }
+    }
+
+    /// Sunucuyu başlatır.
+    fn run(dir: &Path) -> std::process::Child {
+        let c = std::process::Command::new("/usr/bin/sshd")
+            .args(["-D", "-e", "-f"])
+            .arg(dir.join("sshd_config"))
+            .stderr(std::fs::File::create(dir.join("log")).unwrap())
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        c
+    }
+
+    /// Sunucuyu ve bütün oturumlarını öldürür.
+    fn stop(&mut self) {
+        let kids = |p: &str| {
+            let o = std::process::Command::new("pgrep").args(["-P", p]).output().unwrap();
+            let t = String::from_utf8_lossy(&o.stdout).into_owned();
+            t.lines().map(String::from).collect::<Vec<_>>()
+        };
+        for a in kids(&self.child.id().to_string()) {
+            let mut v = kids(&a);
+            v.push(a);
+            let _ = std::process::Command::new("kill").arg("-9").args(v).status();
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for Sshd {
+    /// Uzakta açık kalan yont'u ve sunucuyu kapatır.
+    fn drop(&mut self) {
+        self.stop();
+        let own = self.dir.display().to_string();
+        let _ = std::process::Command::new("pkill").args(["-9", "-f", &own]).status();
+    }
+}
+
+/// Uzakta yont: kopyalanır, buradan kullanılır; bağlantı kopunca kaydedilmemiş metin orada durur.
+#[cfg(target_os = "linux")]
+#[test]
+fn remote_yont() {
+    if !Path::new("/usr/bin/sshd").exists() {
+        return;
+    }
+    let (d, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let dir = d.path().canonicalize().unwrap();
+    let mut server = Sshd::new(&dir, &home.path().join("ssh_config"));
+    let (here, there) = (dir.join("burada"), dir.join("orada"));
+    std::fs::create_dir(&here).unwrap();
+    std::fs::create_dir(&there).unwrap();
+    std::fs::write(here.join("yerel.txt"), "yerel\n").unwrap();
+    std::fs::write(there.join("uzak.txt"), "uzak metin\n").unwrap();
+    let mut y = start_in(home, &here, &["."], 100, 30);
+    y.wait("yerel.txt");
+    y.send("\x05SSH");
+    y.wait("SSH'ye bağlan…");
+    y.send("\r");
+    y.wait("deneme");
+    y.send("\r");
+    y.wait("nasıl bağlanılsın?");
+    y.send("\x1b[B\r");
+    y.wait("✓ Bu klasörü aç");
+    y.send(&format!("{}\r", there.display()));
+    y.until("klasör", |t| t.lines().any(|l| l.contains("✓ Bu klasörü aç") && l.contains("orada")));
+    y.send("\r");
+    y.wait("üzerine yont kopyalansın mı?");
+    y.send("\r");
+    // Uzaktaki yont bu pencerede, kendi dosyalarıyla ve buradaki dille açılır.
+    let end = Instant::now() + Duration::from_secs(60);
+    while !(y.text().contains("uzak.txt") && y.text().contains("Görünüm")) {
+        assert!(Instant::now() < end, "{}", y.text());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(y.text().lines().next().unwrap().contains("⇄ orada · deneme"), "{}", y.text());
+    let bin = dir.join("ev/.cache/yont/bin");
+    assert_eq!(std::fs::read_dir(&bin).unwrap().count(), 1);
+    y.send("\x10uzak.txt\r");
+    y.wait("uzak metin");
+    y.send("yeni ");
+    y.wait("yeni uzak metin");
+
+    // Alanlar arasında geçilir; uzaktaki olduğu gibi kalır.
+    y.send("\x1be");
+    y.until("yerel alan", |t| t.contains("yerel.txt") && !t.contains("yeni uzak"));
+    y.send("\x1be");
+    y.wait("yeni uzak metin");
+    // Pencere boyu uzağa da gider.
+    y.master.resize(PtySize { rows: 24, cols: 90, pixel_width: 0, pixel_height: 0 }).unwrap();
+    let nz = |v| NonZeroU16::new(v).unwrap();
+    y.screen.lock().unwrap().screen_mut().set_size(nz(24), nz(90));
+    y.until("yeni boy", |t| t.lines().count() == 24 && t.lines().last().unwrap().contains(">_"));
+
+    // Bağlantı kopar ve döner: kaydedilmemiş metin uzaktaki yont'ta durur.
+    server.stop();
+    y.wait("Bağlantı koptu");
+    server.child = Sshd::run(&dir);
+    let end = Instant::now() + Duration::from_secs(20);
+    while !y.text().contains("yeni uzak metin") {
+        assert!(Instant::now() < end, "{}", y.text());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(std::fs::read_to_string(there.join("uzak.txt")).unwrap(), "uzak metin\n");
+    y.send("\x13");
+    y.until("kayıt", |_| {
+        std::fs::read_to_string(there.join("uzak.txt")).unwrap() == "yeni uzak metin\n"
+    });
+    // Uzaktaki yont kapanınca alan da kapanır, geride soket ve süreç kalmaz.
+    y.send("\x1b[21~");
+    y.until("kapandı", |t| t.contains("yerel.txt") && !t.contains("⇄"));
+    let holds = || std::fs::read_dir(dir.join("ev/y/state/hold")).unwrap();
+    assert_eq!(holds().count(), 0);
+    // Yol ve program hatırlanır: ikinci bağlanışta soru yok. Alanı kapatırken uzaktaki de kapatılabilir.
+    y.send("\x05SSH");
+    y.wait("SSH'ye bağlan…");
+    y.send("\r");
+    y.wait("uzakta yont çalışır");
+    y.send("\r");
+    y.wait("✓ Bu klasörü aç");
+    y.send(&format!("{}\r", there.display()));
+    y.until("klasör", |t| t.lines().any(|l| l.contains("✓ Bu klasörü aç") && l.contains("orada")));
+    y.send("\r");
+    y.until("yeniden açıldı", |t| t.contains("⇄ orada · deneme") && t.contains("uzak.txt"));
+    assert_eq!(holds().count(), 1);
+    y.click("× ");
+    y.wait("üzerindeki yont kapatılsın mı?");
+    y.click("Onu da kapat");
+    y.until("kapandı", |t| t.contains("yerel.txt") && !t.contains("⇄"));
+    y.until("uzaktaki de kapandı", |_| holds().count() == 0);
+    y.send("\x1b[21~");
+    y.exit();
 }

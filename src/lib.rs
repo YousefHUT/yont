@@ -13,6 +13,8 @@ pub mod godot;
 pub mod graph;
 pub mod handoff;
 pub mod hex;
+#[cfg(unix)]
+pub mod hold;
 pub mod hotswap;
 pub mod java;
 pub mod keymap;
@@ -26,6 +28,7 @@ pub mod packs;
 pub mod preview;
 pub mod project;
 pub mod python;
+pub mod remote;
 pub mod ruby;
 pub mod run;
 pub mod serial;
@@ -62,6 +65,10 @@ pub enum Msg {
     Files(std::sync::Arc<Vec<String>>),
     /// Diskte değişen yollar.
     FsChanged(Vec<std::path::PathBuf>),
+    /// Uzak alandaki açık klasörlerin içeriği.
+    Dirs(remote::Listing),
+    /// Uzak alanın bağlantısı koptu ya da geri geldi.
+    Link(remote::State),
     /// Proje aramasının bulduğu parça.
     Search {
         /// Aramanın sırası; yeni arama başlayınca eskisi atılır.

@@ -70,6 +70,78 @@ fn input(c: &mut Cells, r: Rect, b: &Buffer, hint: &str, on: bool, t: &Theme) ->
     on.then(|| (r.x + ((head - off) as u16).min(r.width.saturating_sub(1)), r.y))
 }
 
+/// Terminalin ekranını çizer; imlecin yerini döndürür. `bg` programın boyamadığı yerin rengidir.
+pub(super) fn draw_screen(
+    c: &mut Cells,
+    body: Rect,
+    term: &crate::terminal::Terminal,
+    t: &Theme,
+    bg: Color,
+) -> Cursor {
+    let s = term.screen();
+    let col = |k: vt100::Color, d: Color| match k {
+        vt100::Color::Default => d,
+        // İlk 16 renk temaya uyar.
+        vt100::Color::Idx(i @ 0..=15) => [
+            t.select, t.red, t.green, t.yellow, t.blue, t.mauve, t.teal, t.sub, t.faint, t.red,
+            t.green, t.yellow, t.blue, t.mauve, t.teal, t.fg,
+        ][i as usize],
+        vt100::Color::Idx(i) => Color::Indexed(i),
+        vt100::Color::Rgb(r, g, b) => Color::Rgb(r, g, b),
+    };
+    let sel = term.selection.map(|(a, b)| if a <= b { (a, b) } else { (b, a) });
+    for y in 0..body.height {
+        let mut x = 0;
+        while x < body.width {
+            let Some(cell) = s.cell(y, x) else { break };
+            let (mut fg, mut bgc) = (col(cell.fgcolor(), t.fg), col(cell.bgcolor(), bg));
+            if cell.inverse() {
+                (fg, bgc) = (bgc, fg);
+            }
+            if sel.is_some_and(|(a, b)| (y, x) >= a && (y, x) <= b) {
+                bgc = t.select;
+            }
+            let mut m = Modifier::empty();
+            for (on, k) in [
+                (cell.bold(), Modifier::BOLD),
+                (cell.dim(), Modifier::DIM),
+                (cell.italic(), Modifier::ITALIC),
+                (cell.underline(), Modifier::UNDERLINED),
+            ] {
+                if on {
+                    m |= k;
+                }
+            }
+            let st = Style::new().fg(fg).bg(bgc).add_modifier(m);
+            let wide = cell.is_wide() && x + 1 < body.width;
+            let k = &mut c[(body.x + x, body.y + y)];
+            if cell.has_contents() {
+                k.set_symbol(cell.contents());
+            }
+            k.set_style(st);
+            if wide {
+                c[(body.x + x + 1, body.y + y)].set_style(st);
+            }
+            x += 1 + u16::from(wide);
+        }
+    }
+    if s.scrollback() > 0 {
+        let m = f!(" ↑ {} satır geride ", " ↑ {} lines back ", s.scrollback());
+        let w = m.width() as u16;
+        put(
+            c,
+            body.right().saturating_sub(w),
+            body.y,
+            w,
+            &m,
+            Style::new().bg(t.raised).fg(t.yellow),
+        );
+        return None;
+    }
+    let (y, x) = s.cursor_position();
+    (!s.hide_cursor()).then(|| (body.x + x.min(body.width.saturating_sub(1)), body.y + y))
+}
+
 /// Farenin altındaki alanı hafifçe parlatır.
 fn shine(c: &mut Cells, r: Rect, t: &Theme) {
     let r = r.intersection(c.area);
@@ -138,6 +210,19 @@ impl App {
         self.hits.push((area, Hit::Outside));
         if self.focus == Focus::Sidebar && !self.side() {
             self.focus = Focus::Editor;
+        }
+        if self.far.view.is_some() && self.terms.is_empty() {
+            let cur = self.draw_view(c, area);
+            self.overlay_from = if self.overlay.is_some() { self.hits.len() } else { usize::MAX };
+            let k = self.draw_overlay(c, area);
+            let cur = if self.overlay.is_some() { k } else { cur };
+            if self.toast.as_ref().is_some_and(|t| t.1 == Level::Bad) {
+                self.draw_toast(c, Rect { y: area.bottom() - 1, height: 1, ..area });
+            }
+            if let Some((x, y)) = cur {
+                f.set_cursor_position((x, y));
+            }
+            return;
         }
         let tall = self.vertical();
         let full = self.full_menu();
@@ -1930,68 +2015,7 @@ impl App {
         let bg = t.deep;
         fill(c, body, Style::new().bg(bg).fg(t.fg));
         let term = self.terms.get(self.term)?;
-        let s = term.screen();
-        let col = |k: vt100::Color, d: Color| match k {
-            vt100::Color::Default => d,
-            // İlk 16 renk temaya uyar.
-            vt100::Color::Idx(i @ 0..=15) => [
-                t.select, t.red, t.green, t.yellow, t.blue, t.mauve, t.teal, t.sub, t.faint, t.red,
-                t.green, t.yellow, t.blue, t.mauve, t.teal, t.fg,
-            ][i as usize],
-            vt100::Color::Idx(i) => Color::Indexed(i),
-            vt100::Color::Rgb(r, g, b) => Color::Rgb(r, g, b),
-        };
-        let sel = term.selection.map(|(a, b)| if a <= b { (a, b) } else { (b, a) });
-        for y in 0..body.height {
-            let mut x = 0;
-            while x < body.width {
-                let Some(cell) = s.cell(y, x) else { break };
-                let (mut fg, mut bgc) = (col(cell.fgcolor(), t.fg), col(cell.bgcolor(), bg));
-                if cell.inverse() {
-                    (fg, bgc) = (bgc, fg);
-                }
-                if sel.is_some_and(|(a, b)| (y, x) >= a && (y, x) <= b) {
-                    bgc = t.select;
-                }
-                let mut m = Modifier::empty();
-                for (on, k) in [
-                    (cell.bold(), Modifier::BOLD),
-                    (cell.dim(), Modifier::DIM),
-                    (cell.italic(), Modifier::ITALIC),
-                    (cell.underline(), Modifier::UNDERLINED),
-                ] {
-                    if on {
-                        m |= k;
-                    }
-                }
-                let st = Style::new().fg(fg).bg(bgc).add_modifier(m);
-                let wide = cell.is_wide() && x + 1 < body.width;
-                let k = &mut c[(body.x + x, body.y + y)];
-                if cell.has_contents() {
-                    k.set_symbol(cell.contents());
-                }
-                k.set_style(st);
-                if wide {
-                    c[(body.x + x + 1, body.y + y)].set_style(st);
-                }
-                x += 1 + u16::from(wide);
-            }
-        }
-        if s.scrollback() > 0 {
-            let m = f!(" ↑ {} satır geride ", " ↑ {} lines back ", s.scrollback());
-            let w = m.width() as u16;
-            put(
-                c,
-                body.right().saturating_sub(w),
-                body.y,
-                w,
-                &m,
-                Style::new().bg(t.raised).fg(t.yellow),
-            );
-            return None;
-        }
-        let (y, x) = s.cursor_position();
-        (!s.hide_cursor()).then(|| (body.x + x.min(body.width.saturating_sub(1)), body.y + y))
+        draw_screen(c, body, term, &t, bg)
     }
 
     // ---- açılır kutular ----
@@ -2144,6 +2168,13 @@ impl App {
                             "Filter · F2 renames · Delete removes"
                         ),
                         Kind::Manage => s!("Süz · Delete siler", "Filter · Delete removes"),
+                        Kind::Hosts => s!(
+                            "Süz ya da adres yaz: kullanıcı@sunucu",
+                            "Filter or type an address: user@server"
+                        ),
+                        Kind::Far => {
+                            s!("Süz ya da yol yaz: ~/proje", "Filter or type a path: ~/project")
+                        }
                         Kind::Folders => s!(
                             "Süz ya da yol yaz: ~/Projeler/…",
                             "Filter or type a path: ~/projects/…"

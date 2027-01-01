@@ -25,6 +25,9 @@ pub fn width() -> u16 {
 
 /// Ev klasörünü `~` ile kısaltır.
 pub fn short(p: &Path) -> String {
+    if let Some(l) = crate::remote::label(p) {
+        return l;
+    }
     match p.strip_prefix(config::home()) {
         Ok(r) if r.as_os_str().is_empty() => "~".into(),
         Ok(r) => format!("~/{}", r.display()),
@@ -117,6 +120,7 @@ impl App {
                     e(C::OpenExternal),
                     sep(),
                     e(C::AddWorkspace),
+                    e(C::Ssh),
                 ];
                 if self.spaces.len() > 1 {
                     v.push(e(C::NextWorkspace));
@@ -317,7 +321,7 @@ impl App {
                 .state
                 .recent
                 .iter()
-                .filter(|p| !open.contains(p) && p.is_dir())
+                .filter(|p| !open.contains(p) && (crate::remote::parse(p).is_some() || p.is_dir()))
                 .take(5)
                 .map(|p| Item::new(short(p), s!("son açılan", "recent"), Act::AddSpace(p.clone())))
                 .collect();
@@ -377,7 +381,7 @@ impl App {
 
     /// Çalışma alanını kapatır; kaydedilmemiş dosya varsa sorar.
     pub fn ask_close(&mut self) {
-        if self.empty {
+        if self.empty || self.view_ask_close() {
             return;
         }
         let v = self.dirty_names();

@@ -13,7 +13,9 @@ publish = false
 
 [dependencies]
 ratatui = "0.30"
-crossterm = "0.29"
+# Varsayılan okuma döngüsü, pencere boyu değişirken gelen tuşu bir sonraki tuşa kadar bekletiyor; bu özellik
+# olmayan döngüyü seçer.
+crossterm = { version = "0.29", features = ["use-dev-tty"] }
 ropey = { version = "1.6", default-features = false, features = ["simd"] }
 unicode-segmentation = "1"
 unicode-width = "0.2"

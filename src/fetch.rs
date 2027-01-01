@@ -379,9 +379,62 @@ fn download(url: &str, to: &Path, env: &Env) -> Result<(), String> {
     run(Command::new(p).args(["-q", "--https-only", "-O"]).arg(to).arg(url), "wget")
 }
 
+/// Bu sürümün yayınındaki paketi indirir, özetini yayının listesiyle karşılaştırır ve içindeki programı verir.
+pub fn release(name: &str, dir: &Path) -> Result<PathBuf, String> {
+    let env = Env::system();
+    let base = format!(
+        "{}/releases/download/v{}",
+        env!("CARGO_PKG_REPOSITORY"),
+        env!("CARGO_PKG_VERSION")
+    );
+    let (tar, sums) = (dir.join(name), dir.join("SHA256SUMS.txt"));
+    download(&format!("{base}/SHA256SUMS.txt"), &sums, &env)?;
+    download(&format!("{base}/{name}"), &tar, &env)?;
+    unpack_release(name, dir)
+}
+
+/// İndirilen paketi denetleyip açar.
+fn unpack_release(name: &str, dir: &Path) -> Result<PathBuf, String> {
+    let io = |e: std::io::Error| crate::document::io_text(&e);
+    let tar = dir.join(name);
+    let list = std::fs::read_to_string(dir.join("SHA256SUMS.txt")).map_err(io)?;
+    let want = list.lines().filter_map(|l| l.split_once("  ")).find(|l| l.1 == name).map(|l| l.0);
+    if want != Some(digest(&tar).map_err(io)?.as_str()) {
+        return Err(s!(
+            "indirilen dosyanın özeti yayındakiyle aynı değil",
+            "the downloaded file does not match the release hash"
+        )
+        .into());
+    }
+    run(Command::new("tar").arg("-xzf").arg(&tar).arg("-C").arg(dir), "tar")?;
+    let p = dir.join("yont");
+    p.is_file().then_some(p).ok_or_else(|| s!("pakette yont yok", "the package has no yont").into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Yayın paketi ancak özeti tutarsa açılır.
+    #[cfg(unix)]
+    #[test]
+    fn release_package() {
+        let t = tempfile::tempdir().unwrap();
+        std::fs::write(t.path().join("yont"), "program").unwrap();
+        let tar = t.path().join("a.tar.gz");
+        let mut c = Command::new("tar");
+        c.arg("-czf").arg(&tar).arg("-C").arg(t.path()).arg("./yont");
+        assert!(c.status().unwrap().success());
+        std::fs::remove_file(t.path().join("yont")).unwrap();
+        let sums = t.path().join("SHA256SUMS.txt");
+        std::fs::write(&sums, format!("{}  b.tar.gz\n", digest(&tar).unwrap())).unwrap();
+        assert!(unpack_release("a.tar.gz", t.path()).is_err());
+        std::fs::write(&sums, format!("{}  a.tar.gz\n", "0".repeat(64))).unwrap();
+        assert!(unpack_release("a.tar.gz", t.path()).is_err() && !t.path().join("yont").exists());
+        std::fs::write(&sums, format!("{}  a.tar.gz\n", digest(&tar).unwrap())).unwrap();
+        let p = unpack_release("a.tar.gz", t.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(p).unwrap(), "program");
+    }
 
     /// Özet doğru hesaplanır; adresler ve boyutlar tutarlıdır.
     #[test]

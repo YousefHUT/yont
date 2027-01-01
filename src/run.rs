@@ -42,6 +42,8 @@ pub struct Env {
     pub python: Option<PathBuf>,
     /// Assembly dosyası için seçilmiş işlemci.
     pub asm: Option<String>,
+    /// Uzak alanda oradaki programlar; yerel klasörlere bakılmaz.
+    pub far: Option<std::collections::HashMap<String, PathBuf>>,
 }
 
 impl Env {
@@ -71,7 +73,7 @@ impl Env {
         } else {
             Vec::new()
         };
-        Self { path, apps, python: None, asm: None }
+        Self { path, apps, python: None, asm: None, far: None }
     }
 
     /// Programı `PATH`'te arar; yol verilmişse dosyanın varlığına bakar.
@@ -79,6 +81,9 @@ impl Env {
         let p = Path::new(name);
         if p.components().count() > 1 {
             return p.is_file().then(|| p.into());
+        }
+        if let Some(m) = &self.far {
+            return m.get(name).cloned();
         }
         let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat", ""] } else { &[""] };
         self.path

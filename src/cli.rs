@@ -21,6 +21,8 @@ pub struct Cli {
     pub setup: bool,
     /// Uygulama menüsü kaydı kaldırılacak.
     pub setup_remove: bool,
+    /// Uzaktaki yont'un iç işleri: (iş, klasör). Kullanıcı değil, bağlanan yont yazar.
+    pub far: Option<(String, String)>,
     /// Açılacak dosya ve klasörler, yazıldığı gibi.
     pub paths: Vec<String>,
 }
@@ -54,6 +56,11 @@ pub fn parse(args: &[String], known: impl Fn(&str) -> bool) -> Result<Cli, Strin
             "--session-names" => c.session_names = true,
             "--setup" => c.setup = true,
             "--setup-remove" => c.setup_remove = true,
+            "--far-version" => c.far = Some(("version".into(), String::new())),
+            "--far-attach" | "--far-hold" | "--far-stop" => {
+                let dir = it.next().cloned().unwrap_or_default();
+                c.far = Some((a.trim_start_matches("--far-").into(), dir));
+            }
             "--" => c.paths.extend(it.by_ref().cloned()),
             _ if a.starts_with("--session=") => {
                 c.session = Some(name(a.split_once('=').map(|x| x.1))?)

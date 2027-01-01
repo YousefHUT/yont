@@ -12,7 +12,7 @@ use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
 /// Listelenecek en çok dosya sayısı.
-const MAX_FILES: usize = 200_000;
+pub const MAX_FILES: usize = 200_000;
 
 /// Klasörü gezen tarayıcı. `ignored` ise Git'in yok saydıkları da gelir.
 fn walker(root: &Path, ignored: bool) -> WalkBuilder {
@@ -74,6 +74,8 @@ pub struct Tree {
     open: HashSet<PathBuf>,
     /// Süzgeç açıkken ağacın yerine gösterilen dosyalar.
     found: Option<Vec<PathBuf>>,
+    /// Uzak alanda klasörlerin bilinen içeriği; yerel alanda yoktur, disk okunur.
+    remote: Option<crate::remote::Listing>,
 }
 
 /// İçinde yalnızca bir klasör olan klasörün o tek klasörü.
@@ -92,7 +94,8 @@ fn only_dir(dir: &Path, hidden: bool) -> Option<PathBuf> {
 impl Tree {
     /// Kökü okuyup ağacı kurar.
     pub fn new(root: &Path) -> Self {
-        let mut t = Self { root: root.into(), ..Self::empty() };
+        let remote = crate::remote::at(root).map(|_| Default::default());
+        let mut t = Self { root: root.into(), remote, ..Self::empty() };
         t.refresh();
         t
     }
@@ -105,6 +108,7 @@ impl Tree {
             show_hidden: false,
             open: HashSet::new(),
             found: None,
+            remote: None,
         }
     }
 
@@ -115,13 +119,17 @@ impl Tree {
         }
         let mut rows = Vec::new();
         match &self.found {
-            Some(v) => rows.extend(v.iter().filter(|p| p.is_file()).map(|p| Row {
-                path: p.clone(),
-                name: p.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-                depth: 0,
-                dir: false,
-                open: false,
-            })),
+            Some(v) => {
+                rows.extend(v.iter().filter(|p| self.remote.is_some() || p.is_file()).map(|p| {
+                    Row {
+                        path: p.clone(),
+                        name: p.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                        depth: 0,
+                        dir: false,
+                        open: false,
+                    }
+                }))
+            }
             None => self.fill(&self.root.clone(), 0, &mut rows),
         }
         self.rows = rows;
@@ -129,7 +137,35 @@ impl Tree {
 
     /// Klasörün satırlarını `out`'a ekler, açık olanların içine girer.
     fn fill(&self, dir: &Path, depth: usize, out: &mut Vec<Row>) {
-        let mut v: Vec<(bool, String, PathBuf)> = walker(dir, self.show_hidden)
+        let far = self.remote.as_ref().map(|r| r.get(dir).map_or(&[][..], Vec::as_slice));
+        let far = far.map(|v| {
+            v.iter()
+                .filter(|e| self.show_hidden || !e.hidden)
+                .map(|e| (!e.dir, e.name.clone(), dir.join(&e.name)))
+                .collect()
+        });
+        let mut v: Vec<(bool, String, PathBuf)> = far.unwrap_or_else(|| self.read(dir));
+        v.sort_by_cached_key(|(file, name, _)| (*file, name.to_lowercase(), name.clone()));
+        for (file, mut name, mut path) in v {
+            // `src/main/java` gibi tek klasörlü yollar tek satırda durur.
+            while !file
+                && self.remote.is_none()
+                && let Some(p) = only_dir(&path, self.show_hidden)
+            {
+                name = format!("{name}/{}", p.file_name().unwrap_or_default().to_string_lossy());
+                path = p;
+            }
+            let open = !file && self.open.contains(&path);
+            out.push(Row { path: path.clone(), name, depth, dir: !file, open });
+            if open {
+                self.fill(&path, depth + 1, out);
+            }
+        }
+    }
+
+    /// Yerel klasörün girdileri: (dosya mı, ad, yol).
+    fn read(&self, dir: &Path) -> Vec<(bool, String, PathBuf)> {
+        walker(dir, self.show_hidden)
             .max_depth(Some(1))
             .build()
             .flatten()
@@ -139,19 +175,24 @@ impl Tree {
                 let p = e.into_path();
                 (!p.is_dir(), p.file_name().unwrap_or_default().to_string_lossy().into_owned(), p)
             })
-            .collect();
-        v.sort_by_cached_key(|(file, name, _)| (*file, name.to_lowercase(), name.clone()));
-        for (file, mut name, mut path) in v {
-            // `src/main/java` gibi tek klasörlü yollar tek satırda durur.
-            while !file && let Some(p) = only_dir(&path, self.show_hidden) {
-                name = format!("{name}/{}", p.file_name().unwrap_or_default().to_string_lossy());
-                path = p;
-            }
-            let open = !file && self.open.contains(&path);
-            out.push(Row { path: path.clone(), name, depth, dir: !file, open });
-            if open {
-                self.fill(&path, depth + 1, out);
-            }
+            .collect()
+    }
+
+    /// Uzak alanda içeriği gereken klasörler: kök ve açık olanlar. Yerel alanda boştur.
+    pub fn wanted(&self) -> Vec<PathBuf> {
+        if self.remote.is_none() {
+            return Vec::new();
+        }
+        let mut v: Vec<PathBuf> = self.open.iter().cloned().chain([self.root.clone()]).collect();
+        v.sort();
+        v
+    }
+
+    /// Uzaktan gelen içerikleri ağaca koyar.
+    pub fn listed(&mut self, l: crate::remote::Listing) {
+        if let Some(r) = &mut self.remote {
+            r.extend(l);
+            self.refresh();
         }
     }
 
@@ -268,6 +309,9 @@ pub const MAX_HITS: usize = 5000;
 
 /// Yeni arama başlayınca eskisi `gen_id` üzerinden kendini durdurur.
 pub fn search(root: PathBuf, files: Arc<Vec<String>>, q: Query, gen_id: Arc<AtomicU64>, out: Tx) {
+    if let Some(l) = crate::remote::at(&root) {
+        return crate::remote::search(l, files, q, gen_id, out);
+    }
     let me = gen_id.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
         let Ok(re) = q.compile() else { return };
@@ -349,11 +393,18 @@ pub enum ProjectCmd {
     Rescan,
     /// Proje dışındaki açık dosyanın klasörünü de izle.
     Watch(PathBuf),
+    /// Uzak alanda içeriği görünen klasörler.
+    Dirs(Vec<PathBuf>),
+    /// Uzak alanda değişimi izlenecek açık dosyalar.
+    Docs(Vec<PathBuf>),
 }
 
 /// Dizini çıkarır, değişiklikleri izler. Yok sayılan klasörler (`target`, `node_modules`) izlenmez.
 /// `root` yoksa (tek dosya) hiçbir şey taranmaz, yalnızca `Watch` ile verilen klasörler izlenir.
 pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
+    if let Some(l) = root.as_deref().and_then(crate::remote::at) {
+        return crate::remote::watch(l, out);
+    }
     /// İş parçacığına gelen olaylar.
     enum Ev {
         /// Çalışma alanı kapandı.
@@ -442,6 +493,7 @@ pub fn spawn(root: Option<PathBuf>, out: Tx) -> Sender<ProjectCmd> {
                         Some(Ev::Cmd(ProjectCmd::Watch(p))) => {
                             watch(&p, &mut watched, &mut watcher, false)
                         }
+                        Some(Ev::Cmd(ProjectCmd::Dirs(_) | ProjectCmd::Docs(_))) => {}
                         Some(Ev::Fs(e)) => {
                             let structural = matches!(
                                 e.kind,

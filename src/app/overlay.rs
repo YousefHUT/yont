@@ -38,6 +38,10 @@ pub enum Kind {
     Themes(&'static str),
     /// Klasör seçici.
     Folders,
+    /// SSH sunucuları; listede olmayan adres de yazılabilir.
+    Hosts,
+    /// Uzaktaki klasör seçici.
+    Far,
     /// Temalar ve dil paketleri; Delete siler.
     Manage,
     /// Delete tuşu seçili oturumu siler.
@@ -215,6 +219,33 @@ impl Picker {
                 &q,
             ),
             Kind::Folders => pick(&self.items, &q),
+            Kind::Hosts => {
+                let mut v = pick(&self.items, &q);
+                let t = q.trim();
+                if crate::remote::valid(t) && !self.items.iter().any(|i| i.label == t) {
+                    let row =
+                        Item::new(f!("Bağlan: {t}", "Connect: {t}"; t), "", Act::SshHost(t.into()));
+                    v.push((row, Vec::new()));
+                }
+                v
+            }
+            // Yol yazılınca oraya gidilir; ad yazılınca alt klasörler süzülür.
+            Kind::Far if q.starts_with(['/', '~']) => match self.items.first().map(|i| &i.act) {
+                Some(Act::SshOpen(h, _)) => {
+                    let row = Item::new(
+                        f!("Klasöre git: {q}", "Go to folder: {q}"; q),
+                        "",
+                        Act::SshBrowse(h.clone(), q.clone()),
+                    );
+                    vec![(row, Vec::new())]
+                }
+                _ => Vec::new(),
+            },
+            Kind::Far if !q.is_empty() => {
+                let own = |i: &&Item| !i.label.starts_with(['✓', '.']);
+                pick(&self.items.iter().filter(own).cloned().collect::<Vec<_>>(), &q)
+            }
+            Kind::Far => pick(&self.items, &q),
             Kind::Run => {
                 let mut v = pick(&self.items, &q);
                 let t = q.trim();

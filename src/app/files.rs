@@ -9,6 +9,9 @@ use crate::{f, s};
 impl App {
     /// Belgeyi kaydeder; yolu yoksa ya da diskte değiştiyse sorar.
     pub fn save(&mut self, id: u64, force: bool) -> bool {
+        if self.save_later(id) {
+            return false;
+        }
         let auto = self.cfg.format_on_save;
         let Some(d) = self.doc_mut(id) else { return false };
         if auto {
@@ -25,39 +28,95 @@ impl App {
                 }
             }
         }
-        let r = d.d.save(force);
-        let text = d.d.buffer.text();
-        let (name, path) = (d.d.name(), d.d.path.clone());
-        match r {
+        match d.d.save(force) {
             Ok(()) => {
-                d.d.marks.clear();
-                if let Some(p) = path {
-                    self.mark_own(&p);
-                    self.breakpoints_saved(&p);
-                    self.hot_saved(&p);
-                    for c in self.lsp.values_mut() {
-                        c.saved(&p, &text);
-                    }
-                    if App::is_config(&p) {
-                        self.reload_config();
-                    } else {
-                        self.say(Level::Good, f!("{name} kaydedildi", "{name} saved"; name));
+                self.saved(id);
+                true
+            }
+            Err(e) => {
+                self.save_failed(id, e);
+                false
+            }
+        }
+    }
+
+    /// `Ctrl+S`: uzak dosyayı arka planda yazar, ekran ağı beklemez. Ötekiler hemen kaydedilir.
+    pub fn save_soon(&mut self, id: u64) {
+        let far = self.doc(id).and_then(|d| d.d.path.as_ref()).is_some_and(|p| self.is_far(p));
+        if !far || self.cfg.format_on_save {
+            self.save(id, false);
+            return;
+        }
+        if self.save_later(id) {
+            return;
+        }
+        let Some(d) = self.doc(id) else { return };
+        let w = match d.d.save_begin() {
+            Ok(w) => w,
+            Err(e) => return self.save_failed(id, e),
+        };
+        let name = d.d.name();
+        self.say(Level::Info, f!("{name} kaydediliyor…", "Saving {name}…"; name));
+        self.job(
+            move || (w.write(), w),
+            move |a, (r, w)| match r {
+                Ok(()) => {
+                    if let Some(d) = a.doc_mut(id) {
+                        d.d.save_end(&w);
+                        a.saved(id);
                     }
                 }
-                self.after_edit();
-                self.refresh_git();
-                return true;
+                Err(SaveError::Conflict) => {
+                    if let Some(d) = a.doc_mut(id) {
+                        d.d.conflict = true;
+                    }
+                    a.save_failed(id, SaveError::Conflict);
+                }
+                // Yazarken bağlantı koptuysa metin bekletilir.
+                Err(e) => {
+                    if !a.save_later(id) {
+                        a.save_failed(id, e);
+                    }
+                }
+            },
+        );
+    }
+
+    /// Kaydedilen dosyayı Git'e, sunuculara ve ayarlara yansıtır.
+    fn saved(&mut self, id: u64) {
+        let Some(d) = self.doc_mut(id) else { return };
+        d.d.marks.clear();
+        let (name, path, text) = (d.d.name(), d.d.path.clone(), d.d.buffer.text());
+        if let Some(p) = path {
+            self.mark_own(&p);
+            self.breakpoints_saved(&p);
+            self.hot_saved(&p);
+            for c in self.lsp.values_mut() {
+                c.saved(&p, &text);
             }
-            Err(SaveError::NoPath) => self.ask_save_as(id, false),
-            Err(SaveError::Conflict) => self.say(Level::Bad, f!("{name} bu sırada dışarıdan değişti. Üstteki çubuktan seç.", "{name} changed on disk meanwhile. Choose from the bar above."; name)),
-            Err(SaveError::Unmappable(e)) => self.confirm(
+            if App::is_config(&p) {
+                self.reload_config();
+            } else {
+                self.say(Level::Good, f!("{name} kaydedildi", "{name} saved"; name));
+            }
+        }
+        self.after_edit();
+        self.refresh_git();
+    }
+
+    /// Kaydedilemeyen belge için nedeni söyler ya da sorar.
+    fn save_failed(&mut self, id: u64, e: SaveError) {
+        let name = self.doc(id).map(|d| d.d.name()).unwrap_or_default();
+        match e {
+            SaveError::NoPath => self.ask_save_as(id, false),
+            SaveError::Conflict => self.say(Level::Bad, f!("{name} bu sırada dışarıdan değişti. Üstteki çubuktan seç.", "{name} changed on disk meanwhile. Choose from the bar above."; name)),
+            SaveError::Unmappable(e) => self.confirm(
                 f!("{name} içinde {e} ile yazılamayan karakter var.\nDosya UTF-8 olarak kaydedilsin mi?", "{name} has characters that {e} cannot store.\nSave the file as UTF-8?"; name, e),
                 vec![(s!("UTF-8 kaydet", "Save as UTF-8"), Act::SaveUtf8(id)), (s!("Vazgeç", "Cancel"), Act::None)],
             ),
-            Err(SaveError::ReadOnly) => self.say(Level::Bad, f!("{name}: kodlama tam çözülemediği için kaydedilmedi. \"Farklı kaydet\" kullanılabilir.", "{name}: not saved because its encoding could not be read exactly. Use \"Save as\" instead."; name)),
-            Err(SaveError::Io(e)) => self.say(Level::Bad, f!("{name} kaydedilemedi: {}", "Could not save {name}: {}", io_text(&e); name)),
+            SaveError::ReadOnly => self.say(Level::Bad, f!("{name}: kodlama tam çözülemediği için kaydedilmedi. \"Farklı kaydet\" kullanılabilir.", "{name}: not saved because its encoding could not be read exactly. Use \"Save as\" instead."; name)),
+            SaveError::Io(e) => self.say(Level::Bad, f!("{name} kaydedilemedi: {}", "Could not save {name}: {}", io_text(&e); name)),
         }
-        false
     }
 
     /// Kaydedilecek yolu sorar; `close` ise kaydettikten sonra belge kapanır.
@@ -210,11 +269,13 @@ impl App {
         self.mark_own(p);
         let config = App::is_config(p);
         let note = crate::notes::replaces(p);
-        #[cfg(not(target_os = "android"))]
-        let r = trash::delete(p).map_err(|e| e.to_string());
-        #[cfg(target_os = "android")]
-        let r = if p.is_dir() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) }
-            .map_err(|e| io_text(&e));
+        let r = if self.no_trash(p) {
+            let dir = p.symlink_metadata().is_ok_and(|m| m.is_dir());
+            if dir { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) }
+                .map_err(|e| io_text(&e))
+        } else {
+            filer::to_trash(p)
+        };
         match r {
             Ok(()) => {
                 self.say(Level::Good, f!("{} silindi", "{} deleted", self.rel(p)));

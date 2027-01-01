@@ -365,6 +365,15 @@ impl App {
         if self.debugging() {
             return self.debug_continue();
         }
+        if self.far.link.is_some() {
+            return self.say(
+                Level::Info,
+                s!(
+                    "Bağlı klasörde hata ayıklama yok; sunucuya \"Uzakta yont çalıştır\" ile bağlan",
+                    "No debugging in a mounted folder; connect with \"Run Yont there\" instead"
+                ),
+            );
+        }
         let Some(t) = self.run_find() else { return };
         let old = self.state.debugs.get(&t.key).cloned();
         if let Some(mut s) = old.filter(|s| self.run_fits(&t, s)) {
@@ -407,7 +416,8 @@ impl App {
         t: &'a crate::run::Target,
     ) -> impl Iterator<Item = usize> + use<'a> {
         let file = self.current_path();
-        t.choices.iter().enumerate().filter_map(move |(i, c)| {
+        let here = self.far.link.is_none();
+        t.choices.iter().enumerate().filter(move |_| here).filter_map(move |(i, c)| {
             debug::plan(&c.cmd, &c.tool, c.program.as_deref(), &c.dir, file.as_deref()).map(|_| i)
         })
     }

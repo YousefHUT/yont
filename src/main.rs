@@ -138,6 +138,31 @@ fn desktop(add: bool) -> std::process::ExitCode {
     }
 }
 
+/// Başka bir yont'un SSH üstünden istediği iş.
+fn far(what: &str, dir: &Path) -> std::process::ExitCode {
+    if what == "version" {
+        println!("{}", yont::remote::greeting());
+        return 0.into();
+    }
+    #[cfg(unix)]
+    return match what {
+        "attach" => yont::hold::attach(dir),
+        "stop" => yont::hold::stop(dir),
+        _ => yont::hold::hold(dir),
+    }
+    .unwrap_or_else(|e| {
+        eprintln!("yont: {}", yont::document::io_text(&e));
+        1
+    })
+    .into();
+    // Windows sunucularında uzakta yont yoktur.
+    #[cfg(not(unix))]
+    {
+        let _ = dir;
+        1.into()
+    }
+}
+
 /// Komut satırını okur; istenen bilgiyi basar ya da editörü açar.
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -158,6 +183,9 @@ fn main() -> std::process::ExitCode {
     if c.version {
         println!("yont {}", env!("CARGO_PKG_VERSION"));
         return 0.into();
+    }
+    if let Some((what, dir)) = &c.far {
+        return far(what, Path::new(dir));
     }
     if c.session_names {
         for (n, dirs, _) in Sessions::load().list() {
@@ -260,6 +288,7 @@ fn run(c: Cli) -> std::io::Result<()> {
         );
         hook(i);
     }));
+    yont::remote::sweep();
     enable_raw_mode()?;
     execute!(
         stdout(),
@@ -410,5 +439,8 @@ fn run(c: Cli) -> std::io::Result<()> {
         }
     }
     restore();
+    // Bağlı uzak klasörler program kapanmadan çözülür.
+    drop(shell);
+    yont::remote::close();
     Ok(())
 }

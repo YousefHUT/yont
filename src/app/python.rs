@@ -49,6 +49,12 @@ impl App {
 
     /// Kullanılacak yorumlayıcı: seçilen, yoksa projedeki sanal ortam.
     pub fn python_path(&self) -> Option<PathBuf> {
+        if self.far.link.is_some() {
+            // Uzaktaki Python burada çalışmaz; yalnızca projedeki ortamın yolu bulunur.
+            let env = [".venv", "venv"].map(|n| self.root.join(n));
+            let has = |d: &&PathBuf| d.join("pyvenv.cfg").is_file();
+            return env.iter().find(has).map(|d| d.join("bin/python"));
+        }
         self.python_chosen()
             .or_else(|| self.python_nearest().filter(|p| p.missing.is_none()).map(|p| p.path))
     }
@@ -58,6 +64,9 @@ impl App {
     /// Kendiliğinden bulunan ortam yalnızca güvenilen klasörde öne alınır: yabancı bir projenin
     /// `.venv/bin` klasörü, terminale yazılan sıradan komutların yerine geçebilir.
     pub fn python_vars(&self) -> Vec<(String, OsString)> {
+        if self.far.link.is_some() {
+            return Vec::new();
+        }
         let trusted = self.state.trusted.get(&self.root) == Some(&true);
         let p = self.python_chosen().or_else(|| self.python_path().filter(|_| trusted));
         p.map(|p| python::vars(&p, std::env::var_os("PATH"))).unwrap_or_default()
@@ -65,6 +74,9 @@ impl App {
 
     /// Bulunan ortamın terminalde de kullanılmasını ister mi diye sorar; sorduysa `true`.
     pub fn python_offer_terminal(&mut self) -> bool {
+        if self.far.link.is_some() {
+            return false;
+        }
         // Güven sorusu yanıtlandıysa yeniden sorulmaz.
         let asked = self.state.trusted.contains_key(&self.root) || self.python_chosen().is_some();
         if asked || self.overlay.is_some() {
@@ -102,6 +114,9 @@ impl App {
 
     /// Durum satırında gösterilecek yorumlayıcı; bilinmiyorsa arka planda sorulur.
     pub fn python_seen(&mut self) -> Option<Python> {
+        if self.far.link.is_some() {
+            return None;
+        }
         let dir = self.current_path()?.parent()?.to_path_buf();
         let old = self.python.as_ref().filter(|s| s.dir == dir);
         if let Some(s) = old.filter(|s| s.at.elapsed() < Duration::from_secs(5)) {

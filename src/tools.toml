@@ -370,3 +370,16 @@ dnf = "qemu-user"
 zypper = "qemu-linux-user"
 apk = "qemu-{arch}"
 pkg = "qemu-user-{arch}"
+
+[ssh]
+all = "openssh"
+apt = "openssh-client"
+dnf = "openssh-clients"
+zypper = "openssh-clients"
+apk = "openssh-client"
+
+[sshfs]
+all = "sshfs"
+dnf = "fuse-sshfs"
+brew = ""
+pkg = ""

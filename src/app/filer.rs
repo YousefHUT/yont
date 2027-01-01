@@ -97,7 +97,7 @@ fn move_all(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Çöp kutusuna taşır. Android'de çöp kutusu olmadığı için bu iş orada yapılmaz.
-fn to_trash(p: &Path) -> Result<(), String> {
+pub(super) fn to_trash(p: &Path) -> Result<(), String> {
     #[cfg(not(target_os = "android"))]
     return trash::delete(p).map_err(|e| e.to_string());
     #[cfg(target_os = "android")]
@@ -214,7 +214,7 @@ impl App {
                 (s!("İkisini de tut", "Keep both"), act(Clash::Keep)),
                 (s!("Vazgeç", "Cancel"), Act::None),
             ];
-            if !cfg!(target_os = "android") {
+            if !self.no_trash(&dir) {
                 b.insert(1, (s!("Değiştir", "Replace"), act(Clash::Replace)));
             }
             let names = taken.iter().take(6).cloned().collect::<Vec<_>>().join("\n");
@@ -366,7 +366,15 @@ impl App {
                         err = Some(f!("{} kaydedilmedi", "{} is not saved", self.rel(&p)));
                         continue;
                     }
-                    if let Err(e) = to_trash(&p) {
+                    // Kopyayı yont kendisi oluşturdu; çöp kutusu olmayan yerde doğrudan silinir.
+                    let r = if self.no_trash(&p) {
+                        let dir = p.symlink_metadata().is_ok_and(|m| m.is_dir());
+                        if dir { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) }
+                            .map_err(|e| io_text(&e))
+                    } else {
+                        to_trash(&p)
+                    };
+                    if let Err(e) = r {
                         err = Some(e);
                         continue;
                     }
@@ -393,7 +401,7 @@ impl App {
         let names: Vec<String> = v.iter().take(8).map(|p| self.rel(p)).collect();
         let more = if v.len() > 8 { "\n…" } else { "" };
         let n = v.len();
-        let q = if cfg!(target_os = "android") {
+        let q = if v.iter().any(|p| self.no_trash(p)) {
             f!("{n} öğe kalıcı olarak silinsin mi? Geri alınamaz.", "Delete {n} items permanently? This cannot be undone."; n)
         } else {
             f!("{n} öğe çöp kutusuna taşınsın mı?", "Move {n} items to the trash?"; n)
