@@ -357,7 +357,8 @@ fn mounts_and_recovers() {
     drop((cmd, l));
     FRESH.lock().unwrap().retain(|f| f.mount != m);
     let end = Instant::now() + Duration::from_secs(10);
-    while mounted(&m) && Instant::now() < end {
+    // Önce bağ, hemen ardından kaydı gider; ikisi de beklenir.
+    while (mounted(&m) || users(&m).exists()) && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(50));
     }
     assert!(!mounted(&m) && !users(&m).exists());

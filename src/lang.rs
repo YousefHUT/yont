@@ -39,6 +39,10 @@ pub fn en() -> bool {
 pub fn set(name: &str) {
     let find = |n: &str| ALL.iter().position(|l| n.starts_with(l.0));
     let i = find(name).unwrap_or_else(|| {
+        // Testler Türkçe metin arar ve dili paylaşır; sonuç makinenin diline bağlı olmamalı.
+        if cfg!(test) {
+            return 0;
+        }
         let v = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|k| std::env::var(k).ok());
         v.into_iter().find(|v| !v.is_empty()).and_then(|v| find(&v.to_lowercase())).unwrap_or(1)
     });
