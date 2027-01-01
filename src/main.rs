@@ -54,6 +54,13 @@ fn help() -> String {
                 "Open a named session, or create it from the given folders"
             ),
         ),
+        (
+            "--private".into(),
+            s!(
+                "Anonim açar: geçmiş, oturum ve düzen bu bilgisayara yazılmaz",
+                "Open privately: no history, session or layout is written to this computer"
+            ),
+        ),
         ("--sessions".into(), s!("Kayıtlı oturumları yazdırır", "List saved sessions")),
         (
             "--setup, --setup-remove".into(),
@@ -184,6 +191,7 @@ fn main() -> std::process::ExitCode {
         println!("yont {}", env!("CARGO_PKG_VERSION"));
         return 0.into();
     }
+    yont::config::set_private(c.private);
     if let Some((what, dir)) = &c.far {
         return far(what, Path::new(dir));
     }
@@ -228,7 +236,7 @@ fn main() -> std::process::ExitCode {
     }
     if !stdout().is_terminal() {
         // Tek dosya penceresi zaten açıksa dosya oraya sekme olarak gider.
-        if yont::window::from_desktop() && c.session.is_none() && !c.last {
+        if yont::window::from_desktop() && c.session.is_none() && !c.last && !c.private {
             let files: Option<Vec<_>> = c
                 .paths
                 .iter()
@@ -359,7 +367,7 @@ fn run(c: Cli) -> std::io::Result<()> {
             shell.app().open(&p, at);
         }
     }
-    if setup::first_run() {
+    if !c.private && setup::first_run() {
         shell.app().say(
             yont::app::Level::Good,
             s!(
@@ -440,7 +448,15 @@ fn run(c: Cli) -> std::io::Result<()> {
     }
     restore();
     // Bağlı uzak klasörler program kapanmadan çözülür.
+    let wipe = shell.wipe;
     drop(shell);
     yont::remote::close();
+    if wipe {
+        yont::wipe::all()?;
+        println!(
+            "{}",
+            s!("yont'un bütün kayıtları silindi", "Everything Yont had stored was deleted")
+        );
+    }
     Ok(())
 }

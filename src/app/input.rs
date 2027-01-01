@@ -321,6 +321,15 @@ impl App {
                             return self.act(Act::AskDelete(p));
                         }
                     }
+                    KeyCode::F(2) | KeyCode::Delete if p.kind == Kind::Hosts => {
+                        if let Some((Item { act: Act::SshHost(h), .. }, _)) = p.shown.get(p.sel) {
+                            let h = h.clone();
+                            return self.act(match k.code {
+                                KeyCode::Delete => Act::SshForget(h, None),
+                                _ => Act::SshAsk(h),
+                            });
+                        }
+                    }
                     KeyCode::F(2) if p.kind == Kind::Sessions => {
                         if let Some((Item { act: Act::OpenSession(n, _), .. }, _)) =
                             p.shown.get(p.sel)
@@ -786,6 +795,9 @@ impl App {
                 _ => return cmd.is_none(),
             }
             return true;
+        }
+        if matches!(self.tab(), Some(Tab::Docker)) {
+            return self.docker_key(k, cmd);
         }
         if matches!(self.tab(), Some(Tab::Hex(_))) {
             return self.hex_key(k, cmd);
@@ -1556,6 +1568,7 @@ impl App {
                     .clamp(0, v.lines.len().saturating_sub(h.max(1)) as isize)
                     as usize
             }
+            Some(Tab::Docker) => self.docker_wheel(d),
             Some(Tab::Graph) => {
                 self.graph_scroll = (self.graph_scroll as isize + d).max(0) as usize
             }

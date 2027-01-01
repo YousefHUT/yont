@@ -6,6 +6,7 @@ pub mod cli;
 pub mod config;
 pub mod dap;
 pub mod debug;
+pub mod docker;
 pub mod document;
 pub mod fetch;
 pub mod git;
@@ -25,6 +26,7 @@ pub mod mods;
 pub mod notes;
 pub mod outline;
 pub mod packs;
+pub mod ports;
 pub mod preview;
 pub mod project;
 pub mod python;
@@ -43,6 +45,7 @@ pub mod theme;
 pub mod tools;
 pub mod vim;
 pub mod window;
+pub mod wipe;
 
 /// Arka plandaki işlerden ve kullanıcıdan ana döngüye gelen mesajlar.
 pub enum Msg {

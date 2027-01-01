@@ -9,6 +9,7 @@ _yont_sessions() {
 _arguments -s \
     '(-s --session -c --continue)'{-s,--session}'[open or create a named session]:session:_yont_sessions' \
     '(-c --continue -s --session)'{-c,--continue}'[reopen the last window]' \
+    '--private[open without writing history or sessions]' \
     '--sessions[list saved sessions]' \
     '--setup[add the launcher, right-click menu and completions]' \
     '--setup-remove[remove what --setup added]' \

@@ -128,6 +128,7 @@ impl App {
             Tab::Image(p, _) => format!("▣ {}", shell::name(p)),
             Tab::Hex(h) => format!("▦ {}", shell::name(&h.f.path)),
             Tab::Graph => s!("Graf", "Graph").into(),
+            Tab::Docker => "Docker".into(),
         }
     }
 }

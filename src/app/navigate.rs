@@ -281,6 +281,10 @@ impl App {
 
 /// Adresi veya dosyayı sistemin varsayılan programında açar.
 pub fn launch(what: &std::ffi::OsStr) -> std::io::Result<()> {
+    // Testler gerçek masaüstünde tarayıcı ya da program açmaz.
+    if cfg!(test) {
+        return Ok(());
+    }
     let cmd = if cfg!(windows) {
         "explorer.exe"
     } else if cfg!(target_os = "macos") {

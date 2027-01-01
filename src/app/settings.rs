@@ -6,6 +6,7 @@ use super::*;
 use crate::config::{self, State};
 use crate::keymap::Key;
 use crate::lang;
+use crate::wipe::{self, Part};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::buffer::Buffer as Cells;
 use ratatui::style::{Modifier, Style};
@@ -41,6 +42,8 @@ enum Value {
     Bind(Command),
     /// Başka bir pencere açar.
     Open(Command),
+    /// Saklanan veriyi siler; yanında ne kadar olduğu yazar.
+    Wipe(Part, String),
 }
 
 /// Bir ayar satırı.
@@ -60,13 +63,14 @@ struct Setting {
 }
 
 /// Bölümlerin adları.
-fn groups() -> [&'static str; 5] {
+fn groups() -> [&'static str; 6] {
     [
         s!("Görünüm", "View"),
         s!("Düzenleme", "Editing"),
         s!("Arka plan", "Background"),
         s!("Kısayollar", "Shortcuts"),
         s!("Dosyalar", "Files"),
+        s!("Gizlilik", "Privacy"),
     ]
 }
 
@@ -227,6 +231,69 @@ impl App {
         ] {
             add(4, &[], k.parts().1, about, Value::Open(k), false);
         }
+        let private = config::private();
+        add(
+            5,
+            &["private"],
+            s!("Anonim kullanım", "Private mode"),
+            s!(
+                "Açıkken geçmiş, oturum ve kurtarma kopyaları bu bilgisayara yazılmaz",
+                "While on, history, sessions and recovery copies are not written here"
+            ),
+            Value::Flag(private),
+            private,
+        );
+        let size = self.cache_size.map_or("…".into(), super::servers::size);
+        let n = self.state.ssh.len();
+        for (part, name, about, much) in [
+            (
+                Part::Cache,
+                s!("Önbelleği sil…", "Delete the cache…"),
+                s!(
+                    "İndirilen araçlar, graf ve derleme dosyaları",
+                    "Downloaded tools, graph and build files"
+                ),
+                size,
+            ),
+            (
+                Part::History,
+                s!("Geçmişi sil…", "Delete the history…"),
+                s!(
+                    "Son açılanlar, sekme düzenleri, hatırlanan komutlar",
+                    "Recent folders, tab layouts, remembered commands"
+                ),
+                self.state.recent.len().to_string(),
+            ),
+            (
+                Part::Ssh,
+                s!("SSH kayıtlarını sil…", "Forget SSH servers…"),
+                s!(
+                    "Sunuculara nasıl bağlanıldığı; ~/.ssh kalır",
+                    "How each server is opened; ~/.ssh stays"
+                ),
+                n.to_string(),
+            ),
+            (
+                Part::Settings,
+                s!("Ayarları sıfırla…", "Reset the settings…"),
+                s!(
+                    "Ayar dosyası ve kısayollar; temaların ve notların kalır",
+                    "Settings file and shortcuts; your themes and notes stay"
+                ),
+                String::new(),
+            ),
+            (
+                Part::All,
+                s!("Her şeyi sil…", "Delete everything…"),
+                s!(
+                    "yont ilk açılıştaki hâline döner; proje dosyaları kalır",
+                    "Yont starts like new; project files stay"
+                ),
+                String::new(),
+            ),
+        ] {
+            add(5, &[], name, about, Value::Wipe(part, much), false);
+        }
         v
     }
 
@@ -248,6 +315,117 @@ impl App {
     /// Ayarlar penceresini açar.
     pub fn settings_open(&mut self) {
         self.overlay = Some(Overlay::Settings(View::default()));
+        self.job(wipe::cache_size, |a, n| a.cache_size = Some(n));
+    }
+
+    /// Anonim kullanımı açar ya da kapatır.
+    pub fn private_toggle(&mut self) {
+        let on = !config::private();
+        config::set_private(on);
+        if on {
+            // Önceden yazılmış kurtarma kopyaları da kalmasın.
+            self.docs.iter().for_each(|d| d.d.remove_recovery());
+        } else {
+            self.state = State::load();
+        }
+        self.say(
+            Level::Info,
+            if on {
+                s!(
+                    "Anonim kullanım açık: geçmiş ve oturum yazılmıyor",
+                    "Private mode is on: history and sessions are not written"
+                )
+            } else {
+                s!("Anonim kullanım kapandı", "Private mode is off")
+            },
+        );
+    }
+
+    /// Neyin silineceğini yazıp sorar.
+    pub fn wipe_ask(&mut self, p: Part) {
+        let text = match p {
+            Part::Cache => s!(
+                "Önbellek silinsin mi?\nİndirilen dil sunucuları ve araçlar gerekince yeniden indirilir.",
+                "Delete the cache?\nDownloaded language servers and tools are downloaded again when needed."
+            )
+            .into(),
+            Part::History => s!(
+                "Geçmiş silinsin mi?\nSon açılanlar, son pencere, sekme düzenleri ve hatırlanan komutlar silinir.\nAdlı oturumların kalır. Şu an açık klasörler çıkarken yeniden yazılır.",
+                "Delete the history?\nRecent folders, the last window, tab layouts and remembered commands are removed.\nNamed sessions stay. Folders open now are recorded again on exit."
+            )
+            .into(),
+            Part::Ssh => s!(
+                "Bütün SSH kayıtları silinsin mi?\nBağlanma tercihleri ve son açılan uzak klasörler silinir.\n~/.ssh ayarların kalır.",
+                "Forget all SSH servers?\nConnection choices and recent remote folders are removed.\nYour ~/.ssh settings stay."
+            )
+            .into(),
+            Part::Settings => s!(
+                "Ayarlar sıfırlansın mı?\nAyar dosyan ve kendi kısayolların silinir, geri alınamaz.\nTemaların, dil paketlerin ve notların kalır.",
+                "Reset the settings?\nYour settings file and shortcuts are deleted and cannot be recovered.\nYour themes, language packs and notes stay."
+            )
+            .into(),
+            Part::All => {
+                let n = wipe::named();
+                f!(
+                    "yont'un sakladığı her şey silinsin mi? Geri alınamaz.\n• ayarlar, kısayollar, temaların, dil paketlerin, notların\n• {n} adlı oturum, geçmiş, SSH kayıtları, kurtarma kopyaları\n• indirilen araçlar ve önbellek\nProje dosyalarına dokunulmaz. yont kapanır.",
+                    "Delete everything Yont has stored? This cannot be undone.\n• settings, shortcuts, your themes, language packs and notes\n• {n} named sessions, history, SSH servers, recovery copies\n• downloaded tools and the cache\nProject files are not touched. Yont closes."; n)
+            }
+        };
+        let yes = if p == Part::Settings { s!("Sıfırla", "Reset") } else { s!("Sil", "Delete") };
+        self.confirm(text, vec![(s!("Vazgeç", "Cancel"), Act::None), (yes, Act::Wipe(p))]);
+    }
+
+    /// Onaylanan bölümü siler.
+    pub fn wipe(&mut self, p: Part) {
+        let done = |a: &mut App, r: std::io::Result<()>| match r {
+            Ok(()) => a.say(Level::Good, s!("Silindi", "Deleted")),
+            Err(e) => a.say(Level::Bad, crate::document::io_text(&e)),
+        };
+        match p {
+            Part::Cache => {
+                if self.debugging() {
+                    let m = s!("Önce hata ayıklamayı durdur", "Stop debugging first");
+                    return self.say(Level::Info, m);
+                }
+                // Önbellekten çalışan sunucular önce kapanır.
+                let dir = config::cache_dir();
+                self.lsp.retain(|_, c| !c.cmd.iter().any(|p| Path::new(p).starts_with(&dir)));
+                self.job(wipe::cache, done);
+            }
+            Part::History => {
+                let r = wipe::history();
+                self.state = State::load();
+                done(self, r);
+            }
+            Part::Ssh => {
+                wipe::ssh(None);
+                self.state = State::load();
+                done(self, Ok(()));
+            }
+            Part::Settings => {
+                // Açık ve değişmiş ayar dosyası üstüne yazılmaz; `config_edit` bunu söyler.
+                let p = config::config_path();
+                let own = |d: &&Doc| d.d.path.as_deref().is_some_and(|x| config::same(x, &p));
+                if self.docs.iter().find(own).is_some_and(|d| d.d.is_dirty()) {
+                    return self.config_edit(|t| t.into());
+                }
+                let r = wipe::settings();
+                self.state = State::load();
+                self.load_config();
+                let t = self.cfg.theme.clone();
+                self.apply_theme(&t);
+                lang::set(&self.cfg.language);
+                self.minimap = self.cfg.minimap;
+                self.cfg_rev += 1;
+                done(self, r);
+            }
+            Part::All if crate::handoff::others() => {
+                let t =
+                    s!("Önce öteki yont pencerelerini kapat", "Close the other Yont windows first");
+                self.say(Level::Bad, t);
+            }
+            Part::All => self.request = Some(SpaceReq::Wipe),
+        }
     }
 
     /// Pencereyi adı verilen ayar seçili olarak yeniden açar.
@@ -301,6 +479,7 @@ impl App {
                     "minimap" => self.run(Command::Minimap),
                     "vim" => self.run(Command::VimMode),
                     "full_screen_menu" => self.run(Command::FullMenu),
+                    "private" => self.run(Command::Private),
                     _ => self.setting_write(s.names, Some(if *on { "false" } else { "true" })),
                 }
             }
@@ -338,6 +517,7 @@ impl App {
                     ),
                 );
             }
+            Value::Wipe(p, _) if by == 0 => self.act(Act::AskWipe(*p)),
             Value::Open(c) if by == 0 => {
                 self.overlay = None;
                 self.run(*c);
@@ -352,7 +532,7 @@ impl App {
             return self.bind_reset(c);
         }
         let clear: fn(&mut State) = match s.names.first().copied().unwrap_or_default() {
-            "" => return,
+            "" | "private" => return,
             "theme" => |s| s.theme = None,
             "language" => |s| s.lang = None,
             "minimap" => |s| s.minimap = None,
@@ -591,6 +771,7 @@ impl App {
                 }
                 Value::Bind(k) => (self.keys.label(*k).into(), t.blue),
                 Value::Open(_) => ("›".into(), t.sub),
+                Value::Wipe(_, n) => (format!("{n} ›"), t.sub),
             };
             let k = (text.width() as u16).min(line.width / 2);
             let at = line.right() - k - 1;

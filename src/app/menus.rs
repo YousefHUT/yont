@@ -135,7 +135,14 @@ impl App {
                 if self.session.is_some() {
                     v.push(e(C::RenameSession));
                 }
-                v.extend([sep(), e(C::Settings), e(C::Manage), e(C::CloseTab), e(C::Quit)]);
+                v.extend([
+                    sep(),
+                    e(C::Private),
+                    e(C::Settings),
+                    e(C::Manage),
+                    e(C::CloseTab),
+                    e(C::Quit),
+                ]);
                 v
             }
             1 => vec![
@@ -172,6 +179,8 @@ impl App {
                     full(C::AsmArch),
                     full(C::Server),
                     sep(),
+                    e(C::Docker),
+                    e(C::Ports),
                     e(C::TextTools),
                     e(C::Notes),
                     e(C::AllNotes),

@@ -87,7 +87,8 @@ Shortcuts follow the micro editor and can be changed in the settings (**File →
 - **Vim keys:** **View → Vim keys** turns on Normal, Insert and Visual modes with operators, text objects, registers, `.`, `/` and commands such as `:w` and `:%s`. Off by default; no macros or block selection.
 - **Git:** status, diff, staging single hunks, commit, branches, pull and push.
 - **Sessions:** **File → Save session** keeps your workspaces, panes and tabs under a name and updates them as you work. **File → Open session** (`Alt+L`) switches between them. The list also creates, renames (`F2`) and deletes sessions.
-- **SSH:** **File → Connect with SSH** lists the servers in `~/.ssh/config`; you can also type `user@server`. For each server you choose how to work. **Mount the folder** (needs `sshfs`) installs nothing there: files, search, Git, terminal and `F5` work on the server. **Run Yont there** copies one file to the server; completion and debugging run there too, and it stays open if the connection drops. The system's `ssh` signs in, so Yont never sees your password.
+- **SSH:** **File → Connect with SSH** lists the servers in `~/.ssh/config`; you can also type `user@server`. For each server you choose how to work. **Mount the folder** (needs `sshfs`) installs nothing there: files, search, Git, terminal and `F5` work on the server. **Run Yont there** copies one file to the server; completion and debugging run there too, and it stays open if the connection drops. The system's `ssh` signs in, so Yont never sees your password. In the server list `F2` changes the way and `Delete` forgets the server.
+- **Docker:** **Tools → Docker** lists containers, images, volumes, networks and compose projects with their ports, CPU and memory. Buttons start, stop, rebuild, show logs or open a shell; typing filters. Compose files and Dockerfiles get a **▶** button next to the line. It also works with Podman and, in an SSH workspace, with the Docker on the server. **Tools → Ports** shows which program uses which port and can stop it.
 - **Project panel:** drag files to move them, hold `Ctrl` to copy; `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` and `F2` work there too. `Ctrl+click` and `Shift+↑↓` select several files, `Ctrl+Z` undoes the last move or copy, `/` filters. Unsaved files, errors and Git state show next to the name.
 - **Settings and tools:** `Alt+Y` opens a searchable settings window, shortcuts included; every change applies at once. **Tools → Text tools** formats JSON and converts Base64, URLs, hashes, letter case, numbers and dates in the selection.
 - **Run:** `F5` or **▶** finds the project of the open file and lists what can be run: Cargo, Godot, npm, .NET, Gradle, Flutter, PlatformIO, ESP-IDF, ROS, CMake, Make, Docker or the file itself. Your choice is remembered per project; you can type your own command or the path of a tool. The arrow next to it (`Shift+F5`) opens the other options.
@@ -113,6 +114,7 @@ Shortcuts follow the micro editor and can be changed in the settings (**File →
 - Language servers can run build scripts from a project, so Yont asks once per folder.
 - `.env` and key files are never added to the copied context.
 - Recovery copies of unsaved text stay on this computer, readable only by you.
+- **File → Private mode** or `yont --private` opens Yont without writing history, sessions, layouts or recovery copies. Files you save, downloaded tools and your shell's own history are not affected. **Settings → Privacy** deletes the cache, the history, SSH servers, the settings or everything.
 
 ## Limits
 

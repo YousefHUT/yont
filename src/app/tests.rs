@@ -4266,3 +4266,255 @@ fn ssh_workspace() {
     until(&mut s, "oturum", 25, &|s| s.sh.app().root == mount && !s.sh.app().docs.is_empty());
     assert_eq!(s.sh.app().current_path().unwrap(), mount.join("iç/b.txt"));
 }
+
+/// Docker sekmesi sahte bir `docker` ile: liste, düğmeler, sorular, süzme, compose ve satır düğmeleri.
+#[cfg(unix)]
+#[test]
+fn docker_tab() {
+    use crate::app::docker::Do;
+    use std::os::unix::fs::PermissionsExt;
+    let files = [
+        ("compose.yaml", "services:\n  web:\n    image: nginx\n  db:\n    image: postgres\n"),
+        ("Dockerfile", "ARG A=1\nFROM debian\nRUN true\n"),
+        ("a.txt", "a\n"),
+    ];
+    let mut t = T::new(&files, 150, 36);
+    let bin = t.path("sahte-docker");
+    let log = t.path("log");
+    // Çağrıları yazar; `stop` ve `start` sonraki listeyi değiştirir.
+    let script = format!(
+        r#"#!/bin/sh
+echo "$*" >> {log}
+up=running; [ -e {log}.stop ] && up=exited
+case "$1" in
+  ps) printf 'aaa1\tsite-web-1\tnginx:1.27\t%s\tUp 2 hours\t0.0.0.0:8080->80/tcp\tsite\tweb\t/p/site\t/p/site/compose.yaml\n' $up
+      printf 'bbb2\teski\talpine\texited\tExited (0) 3 days ago\t\t\t\t\t\n';;
+  images) printf 'i1\tnginx\t1.27\t50MB\t3 weeks ago\ni2\t<none>\t<none>\t9MB\t2 days ago\n';;
+  volume) [ "$3" = -q ] && echo veri || printf 'veri\tlocal\nkayit\tlocal\n';;
+  network) printf 'n1\tbridge\tbridge\nn2\tsite_default\tbridge\n';;
+  stats) printf 'aaa1\t1.5%%\t34MiB / 7GiB\n';;
+  stop) touch {log}.stop;;
+  rm) echo "Error response from daemon: meşgul" >&2; exit 1;;
+  logs) echo "gunluk satiri";;
+  compose|build) echo "calisti: $*";;
+  inspect) echo '[{{"Id": "aaa1"}}]';;
+esac
+"#,
+        log = log.display()
+    );
+    std::fs::write(&bin, script).unwrap();
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    t.a.state.update(|s| {
+        s.programs.insert("docker".into(), bin);
+    });
+    let calls = |t: &T| t.read("log");
+    t.a.run(Command::Docker);
+    t.until("liste", |t| t.screen().contains("site-web-1"));
+    let s = t.screen();
+    assert!(
+        s.contains("Kapsayıcılar 2")
+            && s.contains("8080→80")
+            && s.contains("compose · 1/1 çalışıyor"),
+        "{s}"
+    );
+    // Açık klasörün henüz başlatılmamış projesi de görünür.
+    assert!(s.contains("compose · henüz başlatılmadı"), "{s}");
+    t.until("yük", |t| t.screen().contains("1.5%") && t.screen().contains("34MB"));
+    // Düğme arka planda çalışır, liste yenilenir.
+    let y = t.find("site-web-1").1;
+    let row = |t: &T, y: u16| t.screen().lines().nth(y as usize).unwrap().to_string();
+    let x = {
+        let l = row(&t, y);
+        unicode_width::UnicodeWidthStr::width(&l[..l.find("Durdur").unwrap()]) as u16
+    };
+    t.click(x + 1, y);
+    t.until("durdu", |t| t.screen().contains("compose · 0/1 çalışıyor"));
+    assert!(calls(&t).contains("stop aaa1"));
+    // Delete sorar, hata söylenir. Enter menüyü açar.
+    t.text("eski");
+    assert!(t.screen().contains("⌕ eski▏") && !t.screen().contains("site-web-1"), "{}", t.screen());
+    t.keys("delete");
+    assert!(t.screen().contains("eski kapsayıcısı silinsin mi?") && !calls(&t).contains("rm "));
+    t.keys("right enter");
+    t.until("hata", |t| t.toast().contains("meşgul"));
+    assert!(calls(&t).contains("rm bbb2"));
+    t.keys("enter");
+    assert!(t.screen().contains("Ayrıntılar") && t.screen().contains("Kimliğini kopyala"));
+    t.keys("esc esc");
+    // Bölümler: kullanılmayanlar işaretli, gömülü ağ silinemez.
+    t.keys("tab");
+    let s = t.screen();
+    assert!(
+        s.contains("nginx:1.27") && s.contains("50MB") && s.contains("Kullanılmayanları sil"),
+        "{s}"
+    );
+    t.keys("tab");
+    assert!(t.screen().contains("veri") && t.screen().contains("kullanılmıyor"));
+    t.keys("tab enter");
+    assert!(t.screen().contains("Ayrıntılar") && !t.screen().contains("Sil…"), "{}", t.screen());
+    t.keys("esc down enter");
+    assert!(t.screen().contains("Sil…"));
+    t.keys("esc tab");
+    // Günlük terminalde açılır, biten komutun çıktısı kullanıcı kapatana kadar durur.
+    t.a.docker_do(Do::Term("x".into(), vec!["logs".into(), "aaa1".into()], true));
+    t.until("günlük", |t| {
+        t.screen().contains("gunluk satiri") && t.screen().contains("Bitti · Enter")
+    });
+    t.keys("enter");
+    t.until("kapandı", |t| t.a.terms.is_empty());
+
+    // Compose ve Dockerfile satırlarında düğme vardır; kaydedilmemiş dosya önce kaydedilir.
+    t.a.open(&t.path("compose.yaml"), None);
+    t.draw();
+    let s = t.screen();
+    assert!(s.contains("services:   ▶ Hepsini başlat") && s.contains("web:   ▶ Başlat"), "{s}");
+    t.keys("ctrl+end").text("# son");
+    let (x, y) = t.find("db:   ▶");
+    t.click(x + 7, y);
+    t.until("başladı", |t| t.screen().contains("calisti: compose"));
+    assert!(
+        t.read("compose.yaml").ends_with("# son") && calls(&t).contains("compose.yaml up -d db")
+    );
+    t.keys("enter");
+    t.a.open(&t.path("Dockerfile"), None);
+    t.draw();
+    assert!(t.screen().contains("FROM debian   ▶ Derle"), "{}", t.screen());
+    // Sekme görünmüyorken Docker yoklanmaz.
+    t.settle();
+    let n = calls(&t).lines().count();
+    assert!(t.a.docker_deadline().is_none());
+    std::thread::sleep(Duration::from_millis(300));
+    t.a.tick();
+    assert_eq!(calls(&t).lines().count(), n);
+    // Oturumda sekme de saklanır.
+    t.a.run(Command::Docker);
+    let saved = t.a.session();
+    assert!(saved.panes[0].tabs.iter().any(|x| x.kind == "docker"));
+}
+
+/// Portlar: bu sürecin açtığı kapı adıyla listelenir, kapatma sorar.
+#[cfg(target_os = "linux")]
+#[test]
+fn ports_list() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let n = l.local_addr().unwrap().port();
+    let mut t = T::new(&[("a.txt", "")], 110, 30);
+    t.a.state.update(|s| {
+        s.programs.insert("docker".into(), "/bin/false".into());
+    });
+    t.a.run(Command::Ports);
+    t.until("liste", |t| t.a.overlay.is_some());
+    t.text(&n.to_string());
+    assert!(t.screen().contains("yalnızca bu bilgisayar"), "{}", t.screen());
+    t.keys("enter");
+    assert!(t.screen().contains(&format!("localhost:{n}")), "{}", t.screen());
+    t.keys("down down enter");
+    assert!(t.screen().contains("kapatılsın mı?"), "{}", t.screen());
+}
+
+/// Kayıtlı SSH tercihi listeden değiştirilir ve silinir; uzakta yont çalışmazsa bağlama yolu sunulur.
+#[cfg(unix)]
+#[test]
+fn ssh_choice_can_be_changed() {
+    use crate::remote::{Mode, local};
+    let mut t = T::new(&[("a.txt", "")], 120, 30);
+    let h = "pi@10.0.0.9";
+    let far = local(h, "/home/pi/is");
+    t.a.state.update(|s| {
+        s.ssh.insert(h.into(), Mode::Remote);
+        s.recent = vec![far, "/x".into()];
+    });
+    t.a.run(Command::Ssh);
+    t.text("10.0.0.9");
+    let s = t.screen();
+    assert!(s.contains("uzakta yont çalışır"), "{s}");
+    t.keys("f2");
+    let s = t.screen();
+    assert!(s.contains("nasıl bağlanılsın") && s.contains("Bu sunucunun kaydını sil"), "{s}");
+    // Uzakta çalıştırma başarısız: eski tercih kalmaz.
+    t.keys("esc");
+    t.a.ssh_fallback(h.into(), "/home/pi/is".into(), "eski sürüm");
+    assert!(t.a.state.ssh.is_empty());
+    t.draw();
+    let s = t.screen();
+    assert!(
+        s.contains("eski sürüm") && (s.contains("Klasörü bağla") || s.contains("sshfs")),
+        "{s}"
+    );
+    t.keys("esc");
+    // Delete sorar; kayıt ve son açılan uzak klasör gider, yerel klasör kalır.
+    t.a.state.update(|s| {
+        s.ssh.insert(h.into(), Mode::Remote);
+    });
+    t.a.run(Command::Ssh);
+    t.text("10.0.0.9").keys("delete");
+    assert!(t.screen().contains("kaydı silinsin mi?") && t.a.state.ssh.len() == 1);
+    t.keys("right enter");
+    assert!(t.a.state.ssh.is_empty() && t.toast().contains("kaydı silindi"));
+    assert_eq!(crate::config::State::load().recent, [std::path::PathBuf::from("/x")]);
+}
+
+/// Anonim kullanım ve silme, ayarlar penceresinden.
+#[test]
+fn privacy_settings() {
+    let mut t = T::new(&[("a.txt", "bir\n")], 120, 34);
+    let disk =
+        |n: &str| std::fs::read_to_string(crate::config::state_dir().join(n)).unwrap_or_default();
+    t.a.state.update(|s| s.recent = vec!["/eski".into()]);
+    t.keys("alt+y");
+    t.click_on("Gizlilik");
+    let s = t.screen();
+    assert!(s.contains("Anonim kullanım") && s.contains("Her şeyi sil…"), "{s}");
+    t.keys("home enter esc");
+    assert!(crate::config::private() && t.screen().contains(" Anonim "), "{}", t.screen());
+    // Açıkken yazılan metin, düzen ve geçmiş diske gitmez.
+    t.a.open(&t.path("a.txt"), None);
+    t.text("gizli metin");
+    t.a.state.update(|s| s.recent.insert(0, "/gizli".into()));
+    t.a.save_session();
+    let root = t.a.root.clone();
+    t.a.docs[0].d.write_recovery(&root).unwrap();
+    assert!(!disk("state.json").contains("gizli") && disk("state.json").contains("eski"));
+    assert!(!crate::config::state_dir().join("recovery").exists());
+    t.a.run(Command::Private);
+    t.draw();
+    let badge = Hit::Act(Act::Cmd(Command::Private));
+    assert!(!crate::config::private() && !t.a.hits.iter().any(|h| h.1 == badge));
+    // Geçmişi silmek önce sorar.
+    t.keys("alt+y");
+    t.click_on("Gizlilik");
+    t.click_on("Geçmişi sil…");
+    assert!(t.screen().contains("Geçmiş silinsin mi?") && disk("state.json").contains("eski"));
+    t.keys("right enter");
+    assert!(!disk("state.json").contains("eski") && t.a.state.recent.is_empty());
+    // Sıfırlanan ayar hemen varsayılanına döner.
+    t.a.setting_write(&["line_numbers"], Some("false"));
+    assert!(!t.a.cfg.line_numbers);
+    t.a.wipe_ask(crate::wipe::Part::Settings);
+    t.draw();
+    t.keys("right enter");
+    assert!(t.a.cfg.line_numbers && !crate::config::config_path().exists());
+}
+
+/// "Her şeyi sil" kaydedilmemiş dosya varken çalışmaz; çalışınca pencere kapanır ve düzen yeniden yazılmaz.
+#[test]
+fn wipe_everything_closes() {
+    use crate::wipe::Part;
+    let d = tempfile::tempdir().unwrap();
+    let f = real(&d).join("a.txt");
+    std::fs::write(&f, "a\n").unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut s = S { sh: shell::Shell::new(tx), rx };
+    s.sh.add(Some(real(&d)), (100, 30));
+    s.sh.app().open(&f, None);
+    s.sh.app().current_doc().unwrap().d.buffer.insert("x");
+    s.act(Act::Wipe(Part::All));
+    assert!(!s.sh.quit && !s.sh.wipe && !crate::config::private());
+    let id = s.sh.app().docs[0].d.id;
+    assert!(s.sh.app().save(id, false));
+    s.act(Act::Wipe(Part::All));
+    assert!(s.sh.quit && s.sh.wipe);
+    crate::wipe::all().unwrap();
+    assert!(!crate::config::state_dir().exists());
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "xa\n");
+}

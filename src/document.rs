@@ -512,6 +512,10 @@ impl Document {
 
     /// Kurtarma kopyasını yazar.
     pub fn write_recovery(&mut self, root: &Path) -> std::io::Result<()> {
+        if config::private() {
+            self.recovery_version = self.buffer.version();
+            return Ok(());
+        }
         let r = Recovery {
             path: self.path.clone(),
             root: root.into(),

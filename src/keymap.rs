@@ -46,6 +46,7 @@ commands! {
     Menu, "menu", "yont: Menü", "yont: Menu", ["alt+m"];
     AddWorkspace, "calisma-alani-ekle", "Dosya: Çalışma alanı ekle…", "File: Add workspace…", [];
     Ssh, "", "Dosya: SSH'ye bağlan…", "File: Connect with SSH…", [];
+    Private, "", "Dosya: Anonim kullanım", "File: Private mode", [];
     CloseWorkspace, "calisma-alanini-kapat", "Dosya: Çalışma alanını kapat", "File: Close workspace", [];
     OpenSession, "oturum-ac", "Dosya: Oturum aç…", "File: Open session…", ["alt+l"];
     SaveSession, "oturum-kaydet", "Dosya: Oturumu kaydet…", "File: Save session…", [];
@@ -142,6 +143,8 @@ commands! {
     MachineCode, "", "Hata ayıklama: Makine kodunu göster", "Debug: Show machine code", [];
     Server, "", "Kod: Tamamlama sunucusu…", "Code: Completion server…", [];
     Tools, "", "yont: İndirilen araçlar…", "yont: Downloaded tools…", [];
+    Docker, "", "Araçlar: Docker", "Tools: Docker", [];
+    Ports, "", "Araçlar: Portlar…", "Tools: Ports…", [];
     TextTools, "", "Araçlar: Metin araçları…", "Tools: Text tools…", [];
     SerialMonitor, "", "Kart: Seri monitör…", "Board: Serial monitor…", [];
     AsmArch, "", "Assembly: İşlemciyi seç…", "Assembly: Choose the processor…", [];

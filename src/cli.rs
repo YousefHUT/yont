@@ -15,6 +15,8 @@ pub struct Cli {
     pub last: bool,
     /// Açılacak oturumun adı.
     pub session: Option<String>,
+    /// Geçmiş ve düzen yazılmadan açılacak.
+    pub private: bool,
     /// Kabuk tamamlaması için: her satırda ad, sekme, klasörler.
     pub session_names: bool,
     /// Uygulama menüsü kaydı eklenecek.
@@ -53,6 +55,7 @@ pub fn parse(args: &[String], known: impl Fn(&str) -> bool) -> Result<Cli, Strin
                 c.session = Some(join(n));
                 it.by_ref().take(n).for_each(drop);
             }
+            "--private" => c.private = true,
             "--session-names" => c.session_names = true,
             "--setup" => c.setup = true,
             "--setup-remove" => c.setup_remove = true,
@@ -94,6 +97,7 @@ mod tests {
     #[test]
     fn options() {
         assert_eq!(p(&[]).unwrap(), Cli::default());
+        assert!(p(&["--private", "a"]).unwrap().private);
         assert!(p(&["--continue"]).unwrap().last && p(&["-c"]).unwrap().last);
         let c = p(&["-s", "kaptan", "a", "b"]).unwrap();
         assert_eq!((c.session.as_deref(), c.paths.len()), (Some("kaptan"), 2));

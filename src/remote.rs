@@ -100,7 +100,7 @@ fn root() -> PathBuf {
 
 /// Kullanıcınınki yerine okunacak `ssh` ayar dosyası; denemelerde kullanılır.
 fn own_config() -> Option<PathBuf> {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     if let Some(p) = tests::CONFIG.get() {
         return Some(p.clone());
     }
@@ -468,13 +468,12 @@ pub fn no_mount() -> Option<String> {
     crate::run::Env::system().which("sshfs").is_none().then(|| crate::tools::missing("sshfs"))
 }
 
-/// Yol bir bağlama noktası.
-pub(crate) fn mounted(p: &Path) -> bool {
+/// Sistemdeki bütün bağlama noktaları.
+fn mounts() -> Vec<PathBuf> {
     #[cfg(target_os = "linux")]
     {
         // `stat` kopmuş bağda takılır; çekirdeğin listesi takılmaz.
         let t = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
-        let want = p.to_string_lossy();
         let plain = |s: &str| {
             let b = s.as_bytes();
             let (mut out, mut i) = (Vec::new(), 0);
@@ -491,16 +490,51 @@ pub(crate) fn mounted(p: &Path) -> bool {
                     }
                 }
             }
-            String::from_utf8_lossy(&out).into_owned()
+            PathBuf::from(String::from_utf8_lossy(&out).into_owned())
         };
-        t.lines().filter_map(|l| l.split(' ').nth(1)).any(|m| plain(m) == want)
+        t.lines().filter_map(|l| l.split(' ').nth(1)).map(plain).collect()
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let Ok(o) = Command::new("mount").output() else { return false };
-        let want = format!(" on {} ", p.display());
-        String::from_utf8_lossy(&o.stdout).lines().any(|l| l.contains(&want))
+        // `kaynak on /yol (seçenekler)`
+        let Ok(o) = Command::new("mount").output() else { return Vec::new() };
+        let t = String::from_utf8_lossy(&o.stdout);
+        let path = |l: &str| Some(PathBuf::from(l.split_once(" on ")?.1.rsplit_once(" (")?.0));
+        t.lines().filter_map(path).collect()
     }
+}
+
+/// Yol bir bağlama noktası.
+pub(crate) fn mounted(p: &Path) -> bool {
+    mounts().iter().any(|m| m == p)
+}
+
+/// Yolun kendisinde ya da altında bağlı bir klasör var.
+pub(crate) fn mounted_in(p: &Path) -> bool {
+    let real = p.canonicalize().unwrap_or_else(|_| p.into());
+    mounts().iter().any(|m| m.starts_with(p) || m.starts_with(&real))
+}
+
+/// Çözülmüş bağlardan kalan boş klasörleri siler; bağlı olana ve içi dolu olana dokunmaz.
+pub(crate) fn forget_folders() {
+    // Testlerde bu klasör bütün testlerindir.
+    if !cfg!(test) {
+        sweep();
+        prune(&root());
+    }
+}
+
+/// Klasörü yalnızca içi boşsa, altındakilerden başlayarak siler.
+fn prune(p: &Path) {
+    if mounted(p) {
+        return;
+    }
+    for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            prune(&e.path());
+        }
+    }
+    let _ = std::fs::remove_dir(p);
 }
 
 /// Bağı çözer. `force` kullanımda olan ya da yanıt vermeyen bağı da bırakır.
@@ -915,6 +949,14 @@ pub fn install(host: &str, how: &Ready) -> Result<String, String> {
             Ready::Copy(_) => std::env::current_exe().map_err(io)?,
             Ready::Download(name) => crate::fetch::release(name, &tmp)?,
         };
+        // Uzak bağlantıyı tanımayan eski yayın karşıya boşuna kopyalanmaz.
+        if matches!(how, Ready::Download(_)) && !knows_far(&exe) {
+            return Err(s!(
+                "GitHub'daki yont sürümü uzakta çalışmayı henüz bilmiyor",
+                "The Yont release on GitHub cannot run remotely yet"
+            )
+            .into());
+        }
         let to = place();
         let script = format!(
             "cd && umask 077 && mkdir -p .cache/yont/bin && cat > {to}.tmp && chmod 700 {to}.tmp && mv -f {to}.tmp {to}"
@@ -925,12 +967,31 @@ pub fn install(host: &str, how: &Ready) -> Result<String, String> {
         if !o.status.success() {
             return Err(reason(&String::from_utf8_lossy(&o.stderr)));
         }
-        installed(host)?.ok_or_else(|| {
-            s!("kopyalanan yont orada çalışmadı", "the copied Yont did not run there").into()
-        })
+        if let Some(p) = installed(host)? {
+            return Ok(p);
+        }
+        let _ = uninstall(host);
+        Err(s!("kopyalanan yont orada çalışmadı", "the copied Yont did not run there").into())
     })();
     let _ = std::fs::remove_dir_all(&tmp);
     r
+}
+
+/// Program uzakta çalışabilen bir yont: karşılama satırı içindedir.
+fn knows_far(exe: &Path) -> bool {
+    let key = b"yont-far ";
+    std::fs::read(exe).is_ok_and(|b| b.windows(key.len()).any(|w| w == key))
+}
+
+/// Kopyalanmış yont'ları silen komut; klasörler yalnızca boş kaldıysa silinir.
+const UNINSTALL: &str =
+    "cd && rm -f .cache/yont/bin/yont-*; rmdir .cache/yont/bin .cache/yont 2>/dev/null; true";
+
+/// Uzağa kopyalanmış yont'ları siler; kullanıcının kendi kurduğuna dokunmaz.
+pub fn uninstall(host: &str) -> Result<(), String> {
+    let o = wait(far(host, UNINSTALL), None, Duration::from_secs(20))
+        .map_err(|e| crate::document::io_text(&e))?;
+    if o.status.success() { Ok(()) } else { Err(reason(&String::from_utf8_lossy(&o.stderr))) }
 }
 
 /// Makineye uyan yayın dosyası: buradan kopyalanan program orada açılmadıysa denenir.
@@ -1273,6 +1334,6 @@ pub fn search(l: Arc<Link>, files: Arc<Vec<String>>, q: Query, gen_id: Arc<Atomi
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "remote/tests.rs"]
 pub mod tests;

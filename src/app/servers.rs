@@ -20,7 +20,10 @@ const GODOT_CHECK: Duration = Duration::from_secs(5);
 const GODOT_REPLY: Duration = Duration::from_secs(10);
 
 /// Baytı okunur yazar.
-fn size(bytes: u64) -> String {
+pub(super) fn size(bytes: u64) -> String {
+    if bytes >= 1_000_000_000 {
+        return format!("{:.1} GB", bytes as f64 / 1e9);
+    }
     format!("{:.0} MB", (bytes as f64 / 1e6).max(1.0))
 }
 

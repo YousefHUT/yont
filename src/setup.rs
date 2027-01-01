@@ -13,7 +13,7 @@ const MENU: &str = include_str!("../assets/yont-servicemenu.desktop");
 /// yont'un yazdığı kayıtları tanıtan satır.
 const MARK: &str = "X-Yont-Setup=true";
 /// Yeni bir parça eklenince artar; ilk açılış denetimi bir kez daha çalışır.
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 /// Kurulumun yazdığı bir dosya.
 struct Part {

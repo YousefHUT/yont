@@ -1287,7 +1287,7 @@ pub fn spawn(root: PathBuf, out: Tx) -> Sender<Cmd> {
                     facts.insert(f.clone(), v);
                 }
                 cache.files.retain(|k, _| facts.contains_key(k));
-                if fresh > 0 {
+                if fresh > 0 && !config::private() {
                     let _ = config::write_atomic_with(&file, |w| {
                         serde_json::to_writer(w, &cache).map_err(Into::into)
                     });

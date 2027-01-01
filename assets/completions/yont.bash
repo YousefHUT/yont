@@ -15,7 +15,7 @@ _yont() {
             fi
         done < <(yont --session-names 2>/dev/null)
     elif [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "--session --continue --sessions --setup --setup-remove --help --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--session --continue --private --sessions --setup --setup-remove --help --version" -- "$cur"))
     fi
 }
 # With no match, bash falls back to file names.

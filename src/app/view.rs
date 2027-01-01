@@ -531,6 +531,10 @@ impl App {
             }
             x += w;
         };
+        if crate::config::private() {
+            let st = Style::new().bg(t.mauve).fg(t.deep).add_modifier(Modifier::BOLD);
+            item(self, c, s!(" Anonim ", " Private "), st, Some(Act::Cmd(Command::Private)));
+        }
         if let Some((mode, keys)) = vim {
             let col = match mode {
                 crate::vim::Mode::Normal => t.blue,
@@ -767,6 +771,7 @@ impl App {
                     r.height -= h;
                 }
                 let e = self.draw_editor(c, r, k, id, on);
+                self.draw_marks(c, k, id);
                 cur = cur.or(e);
                 // Metnin bu çizimdeki kaydırması izlensin diye sonra çizilir.
                 if let Some(a) = peek {
@@ -781,6 +786,7 @@ impl App {
             Some(Tab::Image(..)) => self.draw_image(c, r, k),
             Some(Tab::Hex(_)) => cur = self.draw_hex(c, r, k, on),
             Some(Tab::Graph) => self.draw_graph(c, r),
+            Some(Tab::Docker) => self.draw_docker(c, r),
         }
         cur
     }
@@ -2169,8 +2175,8 @@ impl App {
                         ),
                         Kind::Manage => s!("Süz · Delete siler", "Filter · Delete removes"),
                         Kind::Hosts => s!(
-                            "Süz ya da adres yaz: kullanıcı@sunucu",
-                            "Filter or type an address: user@server"
+                            "Süz ya da yaz: kullanıcı@sunucu · F2 yolu değiştirir · Delete siler",
+                            "Filter or type user@server · F2 changes how · Delete removes"
                         ),
                         Kind::Far => {
                             s!("Süz ya da yol yaz: ~/proje", "Filter or type a path: ~/project")

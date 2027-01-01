@@ -34,12 +34,16 @@ pub struct Shell {
     pub mailbox: Option<crate::handoff::Mailbox>,
     /// Oturumun yazılacağı an.
     save_due: Option<Instant>,
+    /// Kapanınca yont'un sakladığı her şey silinecek.
+    pub wipe: bool,
 }
 
 impl Shell {
     /// Klasörsüz pencereyse dışarıdan gelen dosyaları kabul eder.
     pub fn advertise(&mut self) {
-        let open = !self.quit && self.apps.get(self.active).is_some_and(|a| a.1.empty);
+        let open = !self.quit
+            && !crate::config::private()
+            && self.apps.get(self.active).is_some_and(|a| a.1.empty);
         if let Some(m) = &mut self.mailbox {
             m.advertise(open);
         }
@@ -67,6 +71,7 @@ impl Shell {
             shape: 0,
             mailbox: None,
             save_due: None,
+            wipe: false,
         }
     }
 
@@ -156,7 +161,9 @@ impl Shell {
             self.apps.iter().map(|(i, a)| (*i, a.dirty_names())).collect();
         let runs = self.apps.iter().filter(|x| x.1.is_running()).count();
         let (theme, rev) = (self.apps[self.active].1.theme.id, self.apps[self.active].1.cfg_rev);
+        let front = self.apps[self.active].0;
         for (i, a) in &mut self.apps {
+            a.front = *i == front;
             a.spaces.clone_from(&spaces);
             a.session.clone_from(&self.session);
             a.other_runs = runs - usize::from(a.is_running());
@@ -199,6 +206,30 @@ impl Shell {
             changed = true;
             let size = self.app().size;
             match r {
+                SpaceReq::SaveSession(..)
+                | SpaceReq::NewSession(..)
+                | SpaceReq::RenameSession(..)
+                    if crate::config::private() =>
+                {
+                    let t = s!(
+                        "Anonim kullanımda oturum kaydedilmez",
+                        "Sessions are not saved in private mode"
+                    );
+                    self.app().say(Level::Info, t);
+                }
+                SpaceReq::Wipe => {
+                    if self.apps.iter().any(|a| !a.1.dirty_names().is_empty()) {
+                        let t = s!(
+                            "Önce kaydedilmemiş dosyaları kaydet",
+                            "Save the unsaved files first"
+                        );
+                        self.app().say(Level::Bad, t);
+                    } else {
+                        // Kapanırken düzen yeniden yazılmasın.
+                        crate::config::set_private(true);
+                        (self.wipe, self.app().quit) = (true, true);
+                    }
+                }
                 SpaceReq::Add(p) => {
                     self.add_restored(p, size);
                 }
@@ -306,6 +337,9 @@ impl Shell {
     /// Pencerenin düzenini son pencere olarak, adlıysa oturumuna da yazar.
     pub fn persist(&mut self) {
         (self.shape, self.save_due) = (self.look(), None);
+        if crate::config::private() {
+            return;
+        }
         let mut spaces: Vec<(PathBuf, Session)> = self
             .apps
             .iter()

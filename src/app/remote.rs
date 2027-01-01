@@ -246,7 +246,7 @@ impl App {
             Some(e) => Act::CopyText(e),
             None => Act::SshMode(host.clone(), Mode::Mount),
         };
-        let items = vec![
+        let mut items = vec![
             Item::new(s!("Klasörü bağla", "Mount the folder"), mount, act),
             Item::new(
                 s!("Uzakta yont çalıştır", "Run Yont there"),
@@ -254,6 +254,10 @@ impl App {
                 Act::SshMode(host.clone(), Mode::Remote),
             ),
         ];
+        if self.state.ssh.contains_key(&host) {
+            let t = s!("Bu sunucunun kaydını sil…", "Forget this server…");
+            items.push(Item::new(t, "", Act::SshForget(host.clone(), None)));
+        }
         let title =
             f!("{host} sunucusuna nasıl bağlanılsın?", "How should {host} be opened?"; host);
         self.overlay = Some(Overlay::Pick(Picker::list(&title, items)));
@@ -265,7 +269,79 @@ impl App {
         self.state.update(|s| {
             s.ssh.insert(h, m);
         });
-        self.ssh_browse(host, String::new());
+        let h = host.clone();
+        self.ssh_ready(host, Box::new(move |a| a.ssh_browse(h, String::new())));
+    }
+
+    /// Sunucunun kaydını siler. `None` önce sorar; `Some(true)` uzağa kopyalanmış yont'u da siler.
+    pub fn ssh_forget(&mut self, host: String, how: Option<bool>) {
+        let h = host.clone();
+        let Some(far) = how else {
+            let text = f!(
+                "{host} kaydı silinsin mi?\nBağlanma tercihi ve son açılan klasörleri silinir.\n~/.ssh ayarların ve uzaktaki dosyaların kalır.",
+                "Forget {host}?\nIts connection choice and recent folders are removed.\nYour ~/.ssh settings and remote files stay."; host);
+            return self.confirm(
+                text,
+                vec![
+                    (s!("Vazgeç", "Cancel"), Act::None),
+                    (s!("Kaydı sil", "Forget"), Act::SshForget(h.clone(), Some(false))),
+                    (
+                        s!("Uzaktaki yont'u da sil", "Delete the Yont there too"),
+                        Act::SshForget(h, Some(true)),
+                    ),
+                ],
+            );
+        };
+        if far {
+            return self.ssh_ready(
+                host,
+                Box::new(move |a| {
+                    let x = h.clone();
+                    a.job(
+                        move || remote::uninstall(&x),
+                        move |a, r| match r {
+                            Ok(()) => a.ssh_forget(h, Some(false)),
+                            Err(e) => a.say(Level::Bad, e),
+                        },
+                    );
+                }),
+            );
+        }
+        crate::wipe::ssh(Some(&host));
+        self.state = crate::config::State::load();
+        self.say(Level::Good, f!("{host} kaydı silindi", "{host} was forgotten"; host));
+    }
+
+    /// Uzakta yont çalıştırılamadı: tercih unutulur, klasörü bağlama yolu sunulur.
+    pub(super) fn ssh_fallback(&mut self, host: String, dir: String, why: &str) {
+        let h = host.clone();
+        self.state.update(|s| {
+            s.ssh.remove(&h);
+        });
+        self.toast = None;
+        if let Some(no) = remote::no_mount() {
+            return self
+                .confirm(format!("{host}: {why}\n\n{no}"), vec![(s!("Tamam", "OK"), Act::None)]);
+        }
+        let text = f!(
+            "{host}: {why}\n\nKlasör bağlanarak açılsın mı? Uzağa bir şey kurulmaz.",
+            "{host}: {why}\n\nMount the folder instead? Nothing is installed there."; host, why);
+        self.confirm(
+            text,
+            vec![
+                (s!("Klasörü bağla", "Mount the folder"), Act::SshMount(host, dir)),
+                (s!("Vazgeç", "Cancel"), Act::None),
+            ],
+        );
+    }
+
+    /// Klasörü bağlama yolunu seçip açar.
+    pub fn ssh_mount(&mut self, host: String, dir: String) {
+        let h = host.clone();
+        self.state.update(|s| {
+            s.ssh.insert(h, Mode::Mount);
+        });
+        self.ssh_open(host, dir);
     }
 
     /// Uzaktaki klasörleri listeler; boş `dir` ev klasörüdür.
@@ -290,6 +366,15 @@ impl App {
                     "",
                     open(&full),
                 )];
+                // Bağlanma yolu buradan da değişir; kayıtlı tercih kullanıcıyı bir yola kilitlemesin.
+                if first {
+                    let how = match a.state.ssh.get(&host) {
+                        Some(Mode::Remote) => s!("uzakta yont çalışır", "runs Yont there"),
+                        _ => s!("klasör bağlanır", "mounts the folder"),
+                    };
+                    let t = s!("Bağlanma yolunu değiştir…", "Change how to connect…");
+                    items.push(Item::new(t, how, Act::SshAsk(host.clone())));
+                }
                 // Bu sunucuda son açılanlar yalnızca ilk ekranda görünür.
                 let recent = a.state.recent.iter().filter_map(|p| remote::parse(p));
                 let recent = recent.filter(|r| r.0 == host && r.1 != full).take(5);

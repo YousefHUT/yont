@@ -49,6 +49,13 @@ pub fn allowed(files: &[Target]) -> bool {
     !files.is_empty() && files.iter().all(|(p, _)| p.is_file() && !waits(p))
 }
 
+/// Bu bilgisayarda başka bir yont penceresi açık.
+pub fn others() -> bool {
+    let pid = |e: std::fs::DirEntry| e.file_name().to_str()?.parse::<u32>().ok();
+    let all = std::fs::read_dir(root()).into_iter().flatten().flatten().filter_map(pid);
+    all.into_iter().any(|p| p != std::process::id() && alive(p))
+}
+
 /// Dosyaları en son kullanılan uygun pencereye gönderir; alan yoksa `false`.
 pub fn send(files: &[Target], wait: Duration) -> bool {
     let mut boxes: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();

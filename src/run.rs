@@ -430,6 +430,16 @@ impl Find<'_> {
 
     /// Klasördeki işaretlere göre seçenekler; işaret yoksa hiçbir şey eklemez.
     fn project(&mut self, file: Option<&Path>, root: &Path) {
+        // Açık dosya imaj tarifiyse önce onun işleri gelir.
+        if let Some(f) =
+            file.filter(|f| f.parent() == Some(&*self.dir) && crate::docker::is_dockerfile(f))
+        {
+            let name = crate::docker::image_name(f.parent().unwrap_or(&self.dir));
+            let build = format!("{{program}} build -t {name} -f {{file}} {{folder}}");
+            self.add("docker", s!("İmajı derle", "Build the image"), &build);
+            let run = format!("{build} && {{program}} run --rm -it {name}");
+            self.add("docker", s!("Derle ve çalıştır", "Build and run"), &run);
+        }
         let names: Vec<String> = std::fs::read_dir(&self.dir)
             .into_iter()
             .flatten()
@@ -867,6 +877,7 @@ mod tests {
                 ("dj/manage.py", ""),
                 ("dj/.venv/bin/python", ""),
                 ("dc/compose.yaml", ""),
+                ("dc/Dockerfile", ""),
                 ("esp/CMakeLists.txt", "include($ENV{IDF_PATH}/tools/cmake/project.cmake)"),
                 ("pp/pyproject.toml", ""),
                 ("pp/main.py", ""),
@@ -923,6 +934,10 @@ mod tests {
         assert_eq!(t.at("mk/Makefile", &[]), ["make run", "make", "make all"]);
         assert_eq!(t.at("go/go.mod", &[])[0], "go run .");
         assert_eq!(t.at("dc/compose.yaml", &[]), ["docker compose up"]);
+        // Açık dosya imaj tarifiyse derleme önce gelir.
+        let v = t.at("dc/Dockerfile", &[]);
+        assert!(v[0].contains("docker build -t dc -f {file}") && v[1].contains("run --rm -it dc"));
+        assert_eq!((v.len(), v[2].as_str()), (3, "docker compose up"), "{v:?}");
         assert_eq!(t.at("esp/CMakeLists.txt", &[])[1], "Derle: idf.py build");
         assert_eq!(t.at("pp/src/z.txt", &[]), ["python main.py"]);
         assert_eq!(t.at("tek/a.py", &[]), ["python {file}"]);

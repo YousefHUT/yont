@@ -118,9 +118,13 @@ mod tests {
     /// Boş kapı dinlenmiyordur, açılınca dinlenir.
     #[test]
     fn ports() {
-        let p = free_port().unwrap();
-        assert!(!listening(p));
-        let _l = TcpListener::bind(("127.0.0.1", p)).unwrap();
-        assert!(listening(p));
+        // Boş kapıyı o anda yan yana koşan başka bir test alabilir; birkaç kapı denenir.
+        let works = || {
+            let p = free_port().unwrap();
+            let before = listening(p);
+            let l = TcpListener::bind(("127.0.0.1", p));
+            !before && l.is_ok() && listening(p)
+        };
+        assert!((0..5).any(|_| works()));
     }
 }

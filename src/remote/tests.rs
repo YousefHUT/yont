@@ -265,6 +265,15 @@ fn mounts_and_recovers() {
     assert_eq!(crate::git::index_text(&m, "src/b.py").unwrap(), "ara\n");
     assert_eq!(crate::git::head_text(&m, "it's \\ tuhaf.txt").unwrap(), "selam\n");
 
+    // Docker uzaktaki makinede sorulur; aynı bilgisayar olduğu için yerel listeyle aynıdır.
+    let docker = |far| crate::docker::Runner { prog: "docker".into(), far };
+    if let Ok(here) = docker(None).snapshot(None) {
+        let there = docker(Some(l.clone())).snapshot(Some(&m.join("compose.yaml"))).unwrap();
+        assert_eq!(there.images, here.images);
+        assert_eq!(there.projects[0].dir, dir.to_string_lossy());
+    }
+    assert!(crate::ports::list(Some(&l)).unwrap().iter().any(|p| p.port == s.port));
+
     // Liste yok sayılanları içermez; arama yerel aramayla aynı sonucu verir.
     let (tx, rx) = crate::test_channel();
     let cmd = watch(l.clone(), tx.clone());
@@ -352,4 +361,35 @@ fn mounts_and_recovers() {
         std::thread::sleep(Duration::from_millis(50));
     }
     assert!(!mounted(&m) && !users(&m).exists());
+}
+
+/// Eski yayın uzağa kopyalanmaz; kopyalanmış yont silinir, kullanıcının öteki dosyaları kalır.
+#[test]
+fn old_release() {
+    let t = tempfile::tempdir().unwrap();
+    let (old, new) = (t.path().join("old"), t.path().join("new"));
+    std::fs::write(&old, "yont 0.7.1").unwrap();
+    std::fs::write(&new, format!("\0\0{}\0", greeting())).unwrap();
+    assert!(!knows_far(&old) && knows_far(&new) && !knows_far(&t.path().join("yok")));
+    // Silme, başka bir ev klasöründe denenir.
+    let c = t.path().join(".cache/yont");
+    std::fs::create_dir_all(c.join("bin")).unwrap();
+    for n in ["bin/yont-0.7.1", "bin/yont-0.8.0", "benim"] {
+        std::fs::write(c.join(n), "").unwrap();
+    }
+    let sh = Command::new("sh").args(["-c", UNINSTALL]).env("HOME", t.path()).status().unwrap();
+    assert!(sh.success() && !c.join("bin").exists() && c.join("benim").exists());
+}
+
+/// Boş kalan bağlama klasörleri silinir, içi dolu olan kalır.
+#[test]
+fn prunes_empty_folders() {
+    let t = tempfile::tempdir().unwrap();
+    let r = t.path().join("ssh");
+    std::fs::create_dir_all(r.join("a/home/pi")).unwrap();
+    std::fs::create_dir_all(r.join("b/x")).unwrap();
+    std::fs::write(r.join("b/x/dosya"), "1").unwrap();
+    prune(&r);
+    assert!(!r.join("a").exists() && r.join("b/x/dosya").exists());
+    assert!(mounted_in(Path::new("/")) && !mounted_in(t.path()));
 }

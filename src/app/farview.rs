@@ -35,7 +35,7 @@ impl App {
                 let how = match r {
                     Ok(Ready::Yes(bin)) => return a.ssh_view(host, dir, bin),
                     Ok(how) => how,
-                    Err(e) => return a.say(Level::Bad, e),
+                    Err(e) => return a.ssh_fallback(host, dir, &e),
                 };
                 a.ssh_ask_copy(host, dir, how, "");
             },
@@ -88,7 +88,7 @@ impl App {
                 // Burada derlenen yont eski bir sistemde açılmayabilir; yayındaki her dağıtımda çalışır.
                 Err(e) => match remote::published(&host).filter(|_| mine) {
                     Some(how) => a.ssh_ask_copy(host, dir, how, &e),
-                    None => a.say(Level::Bad, e),
+                    None => a.ssh_fallback(host, dir, &e),
                 },
             },
         );

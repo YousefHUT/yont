@@ -445,7 +445,7 @@ pub struct SavedPane {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SavedTab {
-    /// Sekmenin türü: `file`, `image`, `hex`, `graph`; eski dosyalarda `preview`.
+    /// Sekmenin türü: `file`, `image`, `hex`, `graph`, `docker`; eski dosyalarda `preview`.
     pub kind: String,
     /// Sekmedeki dosya.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -517,13 +517,70 @@ pub struct State {
     pub ssh: BTreeMap<String, crate::remote::Mode>,
 }
 
+/// Anonim kullanımın bellekteki hâli.
+struct Memory {
+    /// Anonim kullanım açık.
+    on: bool,
+    /// Diske yazılmayan durum; `state.json` ile aynı biçimde.
+    state: Option<Vec<u8>>,
+}
+
+/// Anonim kullanımın belleğine erişir; bütün çalışma alanları aynı belleği görür.
+fn memory<R>(f: impl FnOnce(&mut Memory) -> R) -> R {
+    // Testler aynı süreçte yan yana koşar; her biri kendi belleğini kullanır.
+    #[cfg(test)]
+    {
+        thread_local! {
+            /// Bu testin belleği.
+            static M: std::cell::RefCell<Memory> =
+                const { std::cell::RefCell::new(Memory { on: false, state: None }) };
+        }
+        M.with_borrow_mut(f)
+    }
+    #[cfg(not(test))]
+    {
+        /// Sürecin belleği.
+        static M: std::sync::Mutex<Memory> =
+            std::sync::Mutex::new(Memory { on: false, state: None });
+        f(&mut M.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+
+/// Anonim kullanım açık: geçmiş, düzen ve kurtarma kopyaları diske yazılmaz.
+pub fn private() -> bool {
+    memory(|m| m.on)
+}
+
+/// Anonim kullanımı açar ya da kapatır; kapanınca bellekteki durum unutulur.
+pub fn set_private(on: bool) {
+    memory(|m| *m = Memory { on, state: None });
+}
+
 impl State {
-    /// Durumu diskten okur; okunamazsa boş başlar.
+    /// Durumu okur: anonim kullanımda bellekten, yoksa diskten. Okunamazsa boş başlar.
     pub fn load() -> Self {
+        let own = memory(|m| m.state.clone());
+        own.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(Self::disk)
+    }
+
+    /// Diskteki durum.
+    fn disk() -> Self {
         std::fs::read(state_dir().join("state.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default()
+    }
+
+    /// Kayıt siler: anonim kullanımda da diske yazar.
+    pub fn forget(f: impl Fn(&mut State)) {
+        let mut d = Self::disk();
+        f(&mut d);
+        if let Ok(b) = serde_json::to_vec_pretty(&d) {
+            let _ = write_atomic(&state_dir().join("state.json"), &b);
+        }
+        if memory(|m| m.state.is_some()) {
+            Self::load().update(f);
+        }
     }
 
     /// Başka bir yont açıkken yazdıkları kaybolmasın diye önce diski okur, değişikliği uygular, yazar.
@@ -531,6 +588,9 @@ impl State {
         *self = Self::load();
         f(self);
         if let Ok(b) = serde_json::to_vec_pretty(self) {
+            if private() {
+                return memory(|m| m.state = Some(b));
+            }
             let _ = write_atomic(&state_dir().join("state.json"), &b);
         }
     }

@@ -4,6 +4,7 @@ pub mod actions;
 mod asm;
 mod completion;
 pub mod debug;
+pub mod docker;
 mod editing;
 pub mod editor_view;
 pub mod farview;
@@ -200,6 +201,8 @@ pub enum Act {
     NoteTurn(isize),
     /// Notun seçili kodunu imlece yazar ya da kopyalar.
     NoteUse(bool),
+    /// Docker sekmesindeki iş.
+    Docker(docker::Do),
     /// Ayarlarda bölüm seçer.
     SettingsGroup(usize),
     /// Ayarı değiştirir: satırı ve yönü; 0 `Enter` gibidir.
@@ -356,8 +359,16 @@ pub enum Act {
     SshHost(String),
     /// Sunucuya nasıl bağlanılacağını sorar.
     SshAsk(String),
+    /// Sunucunun kaydını siler: `None` sorar, `Some(true)` uzaktaki yont'u da siler.
+    SshForget(String, Option<bool>),
+    /// Saklanan verinin silinmesini sorar.
+    AskWipe(crate::wipe::Part),
+    /// Saklanan veriyi siler.
+    Wipe(crate::wipe::Part),
     /// Sunucuya bağlanma yolunu seçer.
     SshMode(String, crate::remote::Mode),
+    /// Uzaktaki klasörü bağlayarak açar ve yolu hatırlar.
+    SshMount(String, String),
     /// Uzaktaki klasörün içini listeler.
     SshBrowse(String, String),
     /// Uzaktaki klasörü açar.
@@ -415,6 +426,8 @@ pub enum SpaceReq {
     RenameSession(String, String),
     /// Oturumu siler.
     DeleteSession(String),
+    /// Her şeyi silip kapanır.
+    Wipe,
 }
 
 /// Fare olayının neye değdiği.
@@ -529,6 +542,8 @@ pub enum Tab {
     Hex(Box<hexview::HexTab>),
     /// Bağlam grafı.
     Graph,
+    /// Docker kapsayıcıları ve imajları.
+    Docker,
 }
 
 impl Doc {
@@ -834,6 +849,12 @@ pub struct App {
     pub tree: Tree,
     /// Uzak bağlantı ve onu bekleyen işler.
     pub far: remote::Far,
+    /// Önbelleğin boyutu; ayarlar penceresi açılınca ölçülür.
+    pub cache_size: Option<u64>,
+    /// Docker sekmesi.
+    pub docker_view: docker::View,
+    /// Pencerede bu alan görünüyor; arkadakiler Docker'ı yoklamaz.
+    pub front: bool,
     /// Ağaçtaki seçim, pano ve dosya işlerinin geçmişi.
     pub filer: filer::Filer,
     /// Ağaç, kök satırından kapatılmış.
@@ -1066,6 +1087,9 @@ impl App {
             space_sel: None,
             filer: Default::default(),
             far,
+            cache_size: None,
+            docker_view: Default::default(),
+            front: true,
             python: None,
             vim: Default::default(),
             debug: Default::default(),
@@ -1249,6 +1273,7 @@ impl App {
             Tab::Image(p, _) => p.display().to_string(),
             Tab::Hex(h) => format!("h{}", h.f.path.display()),
             Tab::Graph => "g".into(),
+            Tab::Docker => "docker".into(),
         };
         let panes = self.panes.iter().map(|p| (p.tabs.len(), p.tabs.get(p.active).map(name)));
         (self.pane, panes.collect())
@@ -1988,6 +2013,7 @@ impl App {
             .chain(self.debug_deadline())
             .chain(self.run_deadline())
             .chain(self.server_deadline())
+            .chain(self.docker_deadline())
             .collect();
         if let Some(d) = self.outline_doc()
             && d.outline_at != d.d.buffer.version()
@@ -2058,6 +2084,7 @@ impl App {
         self.debug_tick();
         self.java_tick();
         self.server_tick();
+        self.docker_tick();
         self.update_outline();
     }
 
@@ -2159,6 +2186,7 @@ impl App {
                     }
                     ("hex", Some(f)) => self.make_hex(f, st.pos as u64),
                     ("graph" | "graf", _) => Some(Tab::Graph),
+                    ("docker", _) => Some(Tab::Docker),
                     _ => None,
                 };
                 if let Some(t) = tab {
@@ -2199,6 +2227,7 @@ impl App {
                 Tab::Image(p, _) => ("image", Some(p.clone()), 0),
                 Tab::Hex(h) => ("hex", Some(h.f.path.clone()), h.pos as usize),
                 Tab::Graph => ("graph", None, 0),
+                Tab::Docker => ("docker", None, 0),
                 Tab::View(_) => return None,
             };
             Some(SavedTab { kind: kind.into(), path, pos, preview: t.peek().name().into() })
