@@ -180,7 +180,12 @@ impl App {
         };
         let hit = markdown::resolve(t, &from, &self.files)
             .map(|f| self.root.join(f))
-            .or_else(|| if file.is_empty() { self.current_path() } else { None });
+            .or_else(|| if file.is_empty() { self.current_path() } else { None })
+            // Açılışta dosya listesi daha gelmemiş olabilir; var olan dosya yok sayılmaz.
+            .or_else(|| {
+                let p = self.root.join(&from).parent()?.join(file);
+                p.is_file().then_some(p)
+            });
         match hit {
             Some(p) => {
                 self.remember();

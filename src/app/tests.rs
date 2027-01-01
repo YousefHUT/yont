@@ -4561,3 +4561,18 @@ fn blank_session() {
     s.act(Act::Cmd(Command::BlankSession));
     assert!(s.sh.app().toast.as_ref().is_some_and(|t| t.0.contains("zaten boş")));
 }
+
+/// Dosya listesi daha gelmeden tıklanan bağlantı var olan dosyayı açar; olmayanı sorar.
+#[test]
+fn links_work_before_files_are_listed() {
+    let mut t = T::new(&[("d/a.md", "[bir](b.md) [iki](yok.md)\n"), ("d/b.md", "# B\n")], 100, 30);
+    let link = |f: &str| crate::markdown::Target::Path { file: f.into(), heading: None };
+    t.a.open(&t.path("d/a.md"), None);
+    t.a.files = Default::default();
+    t.a.follow_link(&link("b.md"));
+    assert_eq!(t.a.current_path().unwrap(), t.path("d/b.md"));
+    t.a.open(&t.path("d/a.md"), None);
+    t.a.follow_link(&link("yok.md"));
+    t.draw();
+    assert!(t.screen().contains("yok.md yok. Oluşturulsun mu?"), "{}", t.screen());
+}

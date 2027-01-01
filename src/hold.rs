@@ -15,13 +15,34 @@ pub const VERSION: u32 = 1;
 const ENTER: &[u8] =
     b"\x1b[?1049h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1015h\x1b[?1006h\x1b[?2004h\x1b[6 q\x1b[2J";
 
+/// Soket yolunun en uzun hâli: sınır macOS'ta 104, Linux'ta 108 bayttır.
+const LONGEST: usize = 100;
+
 /// Klasörün soketi. Klasörü yalnızca kullanıcı açabilir.
 fn socket(dir: &Path) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-    let at = crate::config::state_dir().join("hold");
-    let _ = std::fs::create_dir_all(&at);
-    let _ = std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0o700));
-    at.join(format!("{:016x}.sock", crate::config::hash(dir.as_os_str().as_encoded_bytes())))
+    socket_in(&crate::config::state_dir().join("hold"), dir)
+}
+
+/// `at` içindeki soket; yolu sisteme uzun gelirse `/tmp` altında kullanıcıya özel bir klasörde durur.
+fn socket_in(at: &Path, dir: &Path) -> PathBuf {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let _ = std::fs::create_dir_all(at);
+    let _ = std::fs::set_permissions(at, std::fs::Permissions::from_mode(0o700));
+    let key = at.join(dir.strip_prefix("/").unwrap_or(dir));
+    let name =
+        |p: &Path| format!("{:016x}.sock", crate::config::hash(p.as_os_str().as_encoded_bytes()));
+    let p = at.join(name(dir));
+    let Some(me) = at.metadata().ok().filter(|_| p.as_os_str().len() > LONGEST).map(|m| m.uid())
+    else {
+        return p;
+    };
+    let short = PathBuf::from(format!("/tmp/yont-{me}"));
+    let _ = std::fs::DirBuilder::new().mode(0o700).create(&short);
+    // `/tmp` herkese açıktır: başkasının kurduğu ya da bağ olan klasör kullanılmaz.
+    let own = short
+        .symlink_metadata()
+        .is_ok_and(|m| m.is_dir() && m.uid() == me && m.mode() & 0o077 == 0);
+    if own { short.join(name(&key)) } else { p }
 }
 
 /// Mesaj yazar: türü, uzunluğu, içeriği.
@@ -232,6 +253,21 @@ fn run(dir: &Path, program: &Path, args: &[&std::ffi::OsStr]) -> std::io::Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Uzun yolda soket kısa ve yalnızca kullanıcının açabildiği bir klasöre taşınır.
+    #[test]
+    fn long_paths_fit() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir_in("/tmp").unwrap();
+        let (near, deep) = (d.path().join("hold"), d.path().join("uzun".repeat(30)));
+        assert!(socket_in(&near, Path::new("/a")).starts_with(&near));
+        let at = socket_in(&deep, Path::new("/a"));
+        assert!(at.as_os_str().len() <= LONGEST && at.starts_with("/tmp"), "{at:?}");
+        assert_eq!(at.parent().unwrap().metadata().unwrap().permissions().mode() & 0o777, 0o700);
+        assert!(at == socket_in(&deep, Path::new("/a")) && at != socket_in(&deep, Path::new("/b")));
+        drop(UnixListener::bind(&at).unwrap());
+        std::fs::remove_file(at).unwrap();
+    }
 
     /// Pencere ayrılınca program sürer; yeni pencere kiplerle birlikte yeni boyu alır, eskisi düşer.
     #[test]
