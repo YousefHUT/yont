@@ -1,6 +1,6 @@
 # Maintainer: YousefHUT <73889780+YousefHUT@users.noreply.github.com>
 pkgname=yont-bin
-pkgver=0.7.1
+pkgver=0.7.2
 pkgrel=1
 pkgdesc='Terminal code editor with mouse support, Git, previews, an embedded terminal and a context graph'
 arch=('x86_64' 'aarch64')
@@ -13,14 +13,17 @@ optdepends=('git: Git panel and change tracking'
             'typescript-language-server: completion and errors for JavaScript and TypeScript'
             'gopls: completion and errors for Go'
             'lua-language-server: completion and errors for Lua'
+            'openssh: open folders on SSH servers'
+            'sshfs: mount folders from SSH servers'
+            'docker: containers, images and compose projects'
             'xdg-utils: open links and HTML pages in the browser')
 provides=('yont')
 conflicts=('yont')
 options=('!strip' '!debug')
 source_x86_64=("yont-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/yont-linux-x86_64.tar.gz")
 source_aarch64=("yont-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/yont-linux-aarch64.tar.gz")
-sha256sums_x86_64=('4e4079ab507eb6398e007cb0fc5c34fcf3b721a625126422f6c6daed9cc1f922')
-sha256sums_aarch64=('cd8afbbff61986d2aab38c8cc4650ed4b3df6a7b1e5fae28cb1bc166e3b7698c')
+sha256sums_x86_64=('b19b3c2a5585c0ed9992f844a8f4d7c361d4d607856a059b04aaeee26a290de4')
+sha256sums_aarch64=('a54d256f1209eb5ee727e60b46e0766f3c25e05ea153687f4378c871638fa08a')
 
 package() {
   install -Dm755 yont "$pkgdir/usr/bin/yont"
